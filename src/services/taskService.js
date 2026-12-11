@@ -5,6 +5,13 @@ import { fromDayKey, toDayKey } from '../utils/date';
 import { nextOccurrence } from '../utils/recurrence';
 import { ValidationError, validateTask } from '../utils/validation';
 import { logActivity } from './activityService';
+import { recordTombstone } from '../sync/tracking';
+
+/**
+ * The next occurrence of a repeating task gets an id made from its series and date,
+ * so two devices completing the same task offline create the same next task, not two.
+ */
+export const occurrenceId = (seriesId, dueDate) => `${seriesId}~${dueDate}`;
 
 const nowIso = () => new Date().toISOString();
 
@@ -95,7 +102,7 @@ function shiftReminder(reminder, fromDate, toDate) {
 
 /** Completing a repeating task schedules its next occurrence; reopening it takes that back. */
 export async function setTaskDone(id, done) {
-  return db.transaction('rw', db.tasks, db.activity, async () => {
+  return db.transaction('rw', db.tasks, db.activity, db.tombstones, async () => {
     const task = await db.tasks.get(id);
     if (!task) throw new Error('This task no longer exists.');
     const now = nowIso();
@@ -104,9 +111,10 @@ export async function setTaskDone(id, done) {
       let spawned = null;
       if (task.recurrence !== 'none' && task.dueDate && !task.spawnedNextId) {
         const nextDue = nextOccurrence(task.dueDate, task.recurrence, toDayKey());
+        const seriesId = task.seriesId || task.id;
         spawned = {
           ...task,
-          id: newId(),
+          id: occurrenceId(seriesId, nextDue),
           dueDate: nextDue,
           status: 'open',
           completedAt: null,
@@ -114,14 +122,19 @@ export async function setTaskDone(id, done) {
           updatedAt: now,
           subtasks: task.subtasks.map((s) => ({ ...s, id: newId(), done: false })),
           reminder: shiftReminder(task.reminder, task.dueDate, nextDue),
-          seriesId: task.seriesId || newId(),
+          seriesId,
           spawnedNextId: null,
           carriedOver: false,
           deadlineNotifiedFor: null,
         };
-        await db.tasks.add(spawned);
+        const existing = await db.tasks.get(spawned.id);
+        if (existing) {
+          spawned = existing; // already made on another device
+        } else {
+          await db.tasks.add(spawned);
+          await logActivity('task_recurred', spawned, nextDue);
+        }
         patch.spawnedNextId = spawned.id;
-        await logActivity('task_recurred', spawned, nextDue);
       }
       await db.tasks.update(id, patch);
       await logActivity('task_completed', task);
@@ -131,7 +144,10 @@ export async function setTaskDone(id, done) {
       if (task.spawnedNextId) {
         const next = await db.tasks.get(task.spawnedNextId);
         const untouched = next && next.status === 'open' && !next.deletedAt && next.createdAt === next.updatedAt;
-        if (untouched) await db.tasks.delete(next.id);
+        if (untouched) {
+          await db.tasks.delete(next.id);
+          await recordTombstone(db, 'tasks', next.id);
+        }
       }
       await db.tasks.update(id, { status: 'open', completedAt: null, updatedAt: now, spawnedNextId: null });
       await logActivity('task_reopened', task);
@@ -212,7 +228,11 @@ export async function restoreTask(id) {
   });
 }
 
-export const purgeTask = (id) => db.tasks.delete(id);
+export const purgeTask = (id) =>
+  db.transaction('rw', db.tasks, db.tombstones, async () => {
+    await db.tasks.delete(id);
+    await recordTombstone(db, 'tasks', id);
+  });
 
 // Reminder state changes deliberately leave updatedAt alone: they are not edits.
 async function patchReminder(id, change) {

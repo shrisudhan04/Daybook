@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BellRing, Download, Mic, Monitor, Moon, Pencil, Plus, RotateCcw, Sun, Trash2, Upload, Volume2, X, Check } from 'lucide-react';
 import { db } from '../db/database';
@@ -13,15 +13,22 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { CategoryDot, Panel } from '../components/ui/misc';
 import { addCategory, removeCategory, renameCategory, updateSettings } from '../services/settingsService';
 import { downloadJson, exportBackup, importBackup } from '../services/backupService';
-import { notificationPermission, requestNotificationPermission, showNotification } from '../services/notificationService';
+import { notificationPermission } from '../services/notificationService';
+import {
+  alertPermission, deliversInBackground, exactAlarmsAllowed, notifyNow, openExactAlarmSettings, platform, requestAlertPermission,
+} from '../platform/alerts';
 import { purgeTask, restoreTask } from '../services/taskService';
 import { purgeNote, restoreNote } from '../services/noteService';
 import { Modal } from '../components/ui/Modal';
 import { REMINDER_PRESETS } from '../utils/taskLogic';
 import { WAKE_PHRASE } from '../utils/voice';
+import { SyncPanel } from '../components/sync/SyncPanel';
 
 function voiceHint(status, on) {
-  if (status === 'unsupported') return 'This browser can’t listen for a wake phrase. Use Chrome or Edge; “Read today aloud” still works here.';
+  if (status === 'unsupported')
+    return platform === 'web'
+      ? 'This browser can’t listen for a wake phrase. Use Chrome or Edge; “Read today aloud” still works here.'
+      : 'Listening for the wake phrase works in Chrome or Edge for now, not in this app. “Read today aloud” works here.';
   if (status === 'denied') return 'The microphone is blocked for this site. Allow it in the browser’s site settings, then switch this off and on.';
   if (status === 'error') return 'The speech service isn’t answering. Daybook keeps retrying; check your connection.';
   if (status === 'speaking') return 'Speaking…';
@@ -127,7 +134,20 @@ export default function Settings() {
   const fileRef = useRef(null);
   const [newCategory, setNewCategory] = useState('');
   const [categoryError, setCategoryError] = useState('');
-  const [permission, setPermission] = useState(notificationPermission);
+  const [permission, setPermission] = useState(() => (platform === 'web' ? notificationPermission() : 'default'));
+  const [exactAlarms, setExactAlarms] = useState(true);
+
+  useEffect(() => {
+    const check = () => {
+      alertPermission().then(setPermission).catch(() => {});
+      exactAlarmsAllowed().then(setExactAlarms).catch(() => {});
+    };
+    check();
+    // Coming back from the phone's settings screen.
+    const visible = () => document.visibilityState === 'visible' && check();
+    document.addEventListener('visibilitychange', visible);
+    return () => document.removeEventListener('visibilitychange', visible);
+  }, []);
   const [pendingImport, setPendingImport] = useState(null);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
 
@@ -142,20 +162,24 @@ export default function Settings() {
 
   const toggleNotifications = async () => {
     if (settings.browserNotifications) return set({ browserNotifications: false });
-    const result = await requestNotificationPermission();
+    const result = await requestAlertPermission();
     setPermission(result);
     if (result === 'granted') {
       await set({ browserNotifications: true });
-      toast.success('Browser notifications are on.');
+      toast.success('Notifications are on.');
     } else if (result === 'denied') {
-      toast.error('Notifications are blocked for this site. Allow them in your browser’s site settings, then try again.');
+      toast.error(
+        platform === 'web'
+          ? 'Notifications are blocked for this site. Allow them in your browser’s site settings, then try again.'
+          : 'Notifications are turned off for Daybook. Turn them on in your phone’s settings, then try again.',
+      );
     }
     return undefined;
   };
 
-  const testNotification = () => {
-    const shown = showNotification('Daybook test notification', { body: 'Reminders will look like this.', tag: 'daybook-test' });
-    if (!shown) toast.error('The browser did not show a notification. Check that notifications are allowed for this site.');
+  const testNotification = async () => {
+    const shown = await notifyNow('Daybook test notification', 'Reminders will look like this.').catch(() => false);
+    if (!shown) toast.error('No notification was shown. Check that notifications are allowed for Daybook.');
   };
 
   const add = async (e) => {
@@ -228,6 +252,8 @@ export default function Settings() {
           <NameField key={settings.name} value={settings.name} />
         </Panel>
 
+        <SyncPanel />
+
         <Panel id="appearance" title="Appearance and calendar">
           <div className="settings-row">
             <div className="field">
@@ -264,12 +290,20 @@ export default function Settings() {
         <Panel id="notifications" title="Reminders and notifications">
           <div className="settings-row settings-row--split">
             <div>
-              <p className="settings-row__title">Browser notifications</p>
+              <p className="settings-row__title">{platform === 'web' ? 'Browser notifications' : 'Notifications'}</p>
               <p className="hint">
                 {permission === 'unsupported' && 'This browser does not support notifications. Reminders still appear inside Daybook.'}
-                {permission === 'denied' && 'Blocked for this site. Allow notifications in your browser’s site settings to use them.'}
-                {permission === 'default' && 'Your browser will ask for permission when you switch this on.'}
-                {permission === 'granted' && (settings.browserNotifications ? 'On. Reminders and deadlines appear as system notifications while Daybook is open.' : 'Allowed, but switched off.')}
+                {permission === 'denied' &&
+                  (platform === 'web'
+                    ? 'Blocked for this site. Allow notifications in your browser’s site settings to use them.'
+                    : 'Turned off for Daybook in your phone’s settings.')}
+                {permission === 'default' && 'You will be asked for permission when you switch this on.'}
+                {permission === 'granted' &&
+                  (settings.browserNotifications
+                    ? deliversInBackground
+                      ? 'On. Reminders and deadlines arrive as notifications even when Daybook is closed.'
+                      : 'On. Reminders and deadlines appear as system notifications while Daybook is open.'
+                    : 'Allowed, but switched off.')}
               </p>
             </div>
             <div className="settings-row__actions">
@@ -285,12 +319,22 @@ export default function Settings() {
                 className="switch"
                 disabled={permission === 'unsupported' || permission === 'denied'}
                 onClick={toggleNotifications}
-                aria-label="Browser notifications"
+                aria-label="Notifications"
               >
                 <span className="switch__thumb" />
               </button>
             </div>
           </div>
+          {platform === 'android' && settings.browserNotifications && !exactAlarms && (
+            <div className="settings-row settings-row--split">
+              <p className="hint">
+                Android may deliver reminders a few minutes late until Daybook is allowed to set exact alarms.
+              </p>
+              <Button size="sm" onClick={() => openExactAlarmSettings().catch((err) => toast.error(err.message))}>
+                Allow exact timing
+              </Button>
+            </div>
+          )}
           <div className="form-grid">
             <Field label="Warn me before a deadline" hint="For tasks with a due time.">
               <select className="input" value={settings.deadlineWarningMin} onChange={(e) => set({ deadlineWarningMin: Number(e.target.value) })}>
@@ -312,7 +356,12 @@ export default function Settings() {
             </Field>
           </div>
           <p className="hint">
-            <BellRing size={12} aria-hidden /> Reminders go off while Daybook is open in a tab. Reminders missed while it was closed appear when you come back.
+            <BellRing size={12} aria-hidden />{' '}
+            {platform === 'web'
+              ? 'Reminders go off while Daybook is open in a tab. Reminders missed while it was closed appear when you come back. Install the phone or Windows app to get them with Daybook closed.'
+              : platform === 'electron'
+                ? 'Daybook keeps running in the tray when you close its window, so reminders still arrive.'
+                : 'Your phone delivers reminders on time even when Daybook is closed.'}
           </p>
         </Panel>
 

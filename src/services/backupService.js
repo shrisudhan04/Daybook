@@ -1,4 +1,9 @@
 import { db } from '../db/database';
+import { newId } from '../utils/cx';
+import { recordTombstone } from '../sync/tracking';
+
+// Sync bookkeeping stays out of backups.
+const clean = (rows) => rows.map(({ _dirty, _mod, _syncedMod, ...rest }) => rest);
 
 const APP = 'daybook';
 
@@ -9,7 +14,15 @@ export async function exportBackup() {
     db.activity.toArray(),
     db.settings.toArray(),
   ]);
-  return { app: APP, version: 1, exportedAt: new Date().toISOString(), tasks, notes, activity, settings };
+  return {
+    app: APP,
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    tasks: clean(tasks),
+    notes: clean(notes),
+    activity: clean(activity),
+    settings: clean(settings),
+  };
 }
 
 export function downloadJson(data, filename) {
@@ -38,14 +51,21 @@ function assertBackup(data) {
 /** "merge" adds and updates records by id; "replace" clears everything first. */
 export async function importBackup(data, mode = 'merge') {
   assertBackup(data);
-  await db.transaction('rw', db.tasks, db.notes, db.activity, db.settings, async () => {
+  await db.transaction('rw', db.tasks, db.notes, db.activity, db.settings, db.tombstones, async () => {
     if (mode === 'replace') {
+      // Replacing also removes these from your other devices; rows that come back in the file are kept.
+      for (const table of ['tasks', 'notes', 'activity']) {
+        for (const id of await db.table(table).toCollection().primaryKeys()) await recordTombstone(db, table, id);
+      }
       await Promise.all([db.tasks.clear(), db.notes.clear(), db.activity.clear(), db.settings.clear()]);
     }
     await db.tasks.bulkPut(data.tasks);
     await db.notes.bulkPut(data.notes);
     const activity = Array.isArray(data.activity) ? data.activity : [];
-    await db.activity.bulkAdd(activity.map(({ id, ...rest }) => (mode === 'replace' ? { id, ...rest } : rest)));
+    // Older backups numbered their history entries; ids are strings now.
+    await db.activity.bulkPut(
+      activity.map(({ id, ...rest }) => ({ ...rest, id: mode === 'replace' && typeof id === 'string' ? id : newId() })),
+    );
     if (Array.isArray(data.settings) && (mode === 'replace' || !(await db.settings.count()))) {
       await db.settings.bulkPut(data.settings);
     }

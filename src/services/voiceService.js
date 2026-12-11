@@ -4,8 +4,11 @@
  * Chrome); speech output exists almost everywhere.
  */
 
+import { platform } from '../platform/alerts';
+
+// The Android and Windows apps' web views have the API but no speech service behind it, so it only works in a browser.
 const recognitionClass = () =>
-  typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : undefined;
+  typeof window !== 'undefined' && platform === 'web' ? window.SpeechRecognition || window.webkitSpeechRecognition : undefined;
 
 export const voiceSupport = () => ({
   listen: !!recognitionClass(),

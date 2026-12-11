@@ -7,11 +7,25 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "icons": "node scripts/make-icons.mjs && capacitor-assets generate --android --ios",
+    "desktop": "vite build && electron .",
+    "desktop:build": "vite build && electron-builder --win nsis",
+    "android:sync": "vite build && cap sync android",
+    "android:apk": "npm run android:sync && cd android && gradlew assembleDebug",
+    "android:open": "cap open android",
+    "ios:sync": "vite build && cap sync ios",
+    "ios:open": "cap open ios"
   },
   "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1",
+    "@capacitor/local-notifications": "^9.0.0",
     "@fontsource-variable/fraunces": "^5.3.1",
     "@fontsource-variable/onest": "^5.3.2",
+    "@supabase/supabase-js": "^2.120.0",
     "@tiptap/extension-placeholder": "^3.35.2",
     "@tiptap/extension-task-item": "^3.35.2",
     "@tiptap/extension-task-list": "^3.35.2",
@@ -27,9 +41,52 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.1",
     "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "fake-indexeddb": "^6.2.9",
+    "sharp": "^0.35.6",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
+  },
+  "description": "Daybook: a daily planner, notebook and task tracker for the web, Android, iPhone and Windows.",
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "app.daybook.planner",
+    "productName": "Daybook",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "build/tray.png",
+      "build/tray@2x.png",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Daybook",
+      "runAfterFinish": true
+    }
   }
 }

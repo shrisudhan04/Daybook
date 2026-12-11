@@ -8,6 +8,7 @@ import { useTheme } from '../hooks/useTheme';
 import { useShortcuts } from '../hooks/useShortcuts';
 import { useReminderEngine } from '../hooks/useReminderEngine';
 import { useVoiceAssistant } from '../hooks/useVoiceAssistant';
+import { useAlertScheduler } from '../hooks/useAlertScheduler';
 import { rolloverTasks } from '../services/taskService';
 import { updateSettings } from '../services/settingsService';
 import { plural } from '../utils/cx';
@@ -15,6 +16,7 @@ import { TaskEditorModal } from '../components/tasks/TaskEditorModal';
 import { QuickAddPalette } from '../components/tasks/QuickAddPalette';
 import { ReminderTray } from '../components/reminders/ReminderTray';
 import { PlannerContext } from './plannerContextObject';
+import { startSync } from '../sync/syncService';
 
 
 
@@ -33,6 +35,11 @@ export function PlannerProvider({ children }) {
   const [quickAdd, setQuickAdd] = useState(null); // 'task' | 'note'
 
   useTheme(settings.theme);
+
+  useEffect(() => {
+    startSync().catch((err) => toast.error(`Couldn't start sync: ${err.message}`));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // When the date changes (or on first open of a new day), unfinished tasks from
   // earlier days are flagged as carried over. They are never dropped.
@@ -65,6 +72,7 @@ export function PlannerProvider({ children }) {
 
   const activeReminders = useReminderEngine(tasks, settings, { onOpenTask: openTaskEditor, toast });
   const voice = useVoiceAssistant(tasks, settings, todayKey, toast);
+  useAlertScheduler(tasks, settings, { onOpenTask: openTaskEditor, toast });
 
   useShortcuts({
     t: () => setQuickAdd('task'),

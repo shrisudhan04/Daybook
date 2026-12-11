@@ -3,6 +3,7 @@ import { newId } from '../utils/cx';
 import { toDayKey } from '../utils/date';
 import { ValidationError, validateNote } from '../utils/validation';
 import { logActivity } from './activityService';
+import { recordTombstone } from '../sync/tracking';
 
 const nowIso = () => new Date().toISOString();
 
@@ -96,4 +97,8 @@ export async function restoreNote(id) {
   });
 }
 
-export const purgeNote = (id) => db.notes.delete(id);
+export const purgeNote = (id) =>
+  db.transaction('rw', db.notes, db.tombstones, async () => {
+    await db.notes.delete(id);
+    await recordTombstone(db, 'notes', id);
+  });

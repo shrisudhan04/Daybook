@@ -1,5 +1,6 @@
 import { db } from '../db/database';
 import { toDayKey } from '../utils/date';
+import { newId } from '../utils/cx';
 
 export const ACTIVITY_LABELS = {
   task_created: 'Added',
@@ -21,6 +22,7 @@ export const ACTIVITY_LABELS = {
 export async function logActivity(type, entity, detail = null) {
   const at = new Date();
   await db.activity.add({
+    id: newId(),
     type,
     entityId: entity.id,
     title: entity.title?.trim() || (type.startsWith('note') ? 'Untitled note' : 'Untitled task'),

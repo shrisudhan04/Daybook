@@ -1,0 +1,14 @@
+{
+  "appId": "app.daybook.planner",
+  "appName": "Daybook",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#14161c"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_daybook",
+      "iconColor": "#4f6bed"
+    }
+  }
+}

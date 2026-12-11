@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { markDeadlineNotified, markReminderFired } from '../services/taskService';
 import { showNotification } from '../services/notificationService';
+import { deliversInBackground } from '../platform/alerts';
 import { dueAt, isOpen, isReminderActive, nextReminderAt } from '../utils/taskLogic';
 import { formatTime } from '../utils/date';
 
@@ -25,7 +26,8 @@ export function useReminderEngine(tasks, settings, { onOpenTask, toast }) {
   useEffect(() => {
     if (!tasks || !settings.loaded) return;
     const now = new Date(tick);
-    const browser = settings.browserNotifications;
+    // In the phone and Windows apps the OS already delivered these (useAlertScheduler); here they only reach the tray.
+    const browser = settings.browserNotifications && !deliversInBackground;
 
     for (const task of tasks) {
       if (!isOpen(task)) continue;

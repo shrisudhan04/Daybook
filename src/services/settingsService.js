@@ -1,5 +1,7 @@
 import { db } from '../db/database';
 import { LIMITS, validateCategoryName } from '../utils/validation';
+import { DEVICE_ONLY_SETTINGS } from '../sync/merge';
+import { stamp } from '../sync/tracking';
 
 /** Category colours come from a fixed, colour-blind-checked palette, assigned slot by slot. */
 export const CATEGORY_SLOTS = 8;
@@ -35,7 +37,15 @@ export async function updateSettings(patch) {
   if (patch.name !== undefined && patch.name.length > LIMITS.name)
     throw new Error(`Keep your name under ${LIMITS.name} characters.`);
   return db.transaction('rw', db.settings, async () => {
-    const next = { ...(await getSettings()), ...patch };
+    const current = await getSettings();
+    const next = { ...current, ...patch };
+    // When each synced setting last changed, so two devices merge field by field.
+    const changed = Object.keys(patch).filter((k) => !DEVICE_ONLY_SETTINGS.includes(k));
+    if (changed.length) {
+      const at = stamp();
+      next._fieldMods = { ...(current._fieldMods || {}) };
+      for (const k of changed) next._fieldMods[k] = at;
+    }
     await db.settings.put({ key: KEY, value: next });
     return next;
   });
