@@ -67,9 +67,38 @@ function openTask(taskId) {
 
 // Windows drops click handlers of notifications that get garbage-collected, so keep them.
 const live = new Set();
-function notify({ title, body, taskId }) {
+const xml = (s) =>
+  String(s ?? '').replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]);
+
+/**
+ * A reminder set to ring as an alarm: a Windows alarm toast, which stays on screen and loops the
+ * alarm sound until it is dismissed or snoozed (Windows' own snooze).
+ */
+function alarmToast({ title, taskTitle, body }) {
+  const icon = path.join(ROOT, 'build', 'icon.png');
+  return `<toast scenario="alarm" activationType="foreground" launch="open">
+  <visual>
+    <binding template="ToastGeneric">
+      <text>${xml(taskTitle || title)}</text>
+      <text>${xml(body)}</text>
+      <text placement="attribution">Daybook alarm</text>
+      <image placement="appLogoOverride" hint-crop="circle" src="${xml(icon)}"/>
+    </binding>
+  </visual>
+  <audio src="ms-winsoundevent:Notification.Looping.Alarm" loop="true"/>
+  <actions>
+    <action activationType="system" arguments="snooze" content=""/>
+    <action activationType="system" arguments="dismiss" content=""/>
+  </actions>
+</toast>`;
+}
+
+function notify({ title, body, taskId, alarm, taskTitle }) {
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title, body, icon: path.join(ROOT, 'build', 'icon.png') });
+  const n =
+    alarm && process.platform === 'win32'
+      ? new Notification({ toastXml: alarmToast({ title, taskTitle, body }) })
+      : new Notification({ title, body, icon: path.join(ROOT, 'build', 'icon.png') });
   live.add(n);
   n.on('click', () => (taskId ? openTask(taskId) : showWindow()));
   n.on('close', () => live.delete(n));
@@ -205,7 +234,16 @@ app.whenReady().then(() => {
     if (!Array.isArray(alerts)) return;
     state.alerts = alerts
       .filter((a) => a && typeof a.key === 'string' && typeof a.at === 'string')
-      .map(({ key, at, title, body, taskId, kind }) => ({ key, at, title: String(title), body: String(body || ''), taskId, kind }));
+      .map(({ key, at, title, body, taskId, kind, alarm, taskTitle }) => ({
+        key,
+        at,
+        title: String(title),
+        body: String(body || ''),
+        taskId,
+        kind,
+        alarm: alarm === true,
+        taskTitle: taskTitle ? String(taskTitle) : undefined,
+      }));
     saveState();
     checkAlerts();
   });

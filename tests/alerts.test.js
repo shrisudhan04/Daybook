@@ -50,3 +50,12 @@ describe('upcomingAlerts', () => {
     expect(alerts[0].taskId).toBe('t0');
   });
 });
+
+describe('alarms', () => {
+  it('marks reminders set to ring as alarms, never deadline warnings', () => {
+    const alerts = upcomingAlerts([task({ reminder: { mode: 'offset', offsetMin: 30, alarm: true } })], settings, now);
+    expect(alerts.find((a) => a.kind === 'reminder')).toMatchObject({ alarm: true, taskTitle: 'Send invoice' });
+    expect(alerts.find((a) => a.kind === 'deadline').alarm).toBeUndefined();
+    expect(upcomingAlerts([task()], settings, now).find((a) => a.kind === 'reminder').alarm).toBe(false);
+  });
+});

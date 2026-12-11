@@ -98,7 +98,16 @@ export function SyncPanel() {
     <Panel id="sync" title="Sync between devices">
       {!sentTo ? (
         <form className="settings-row" onSubmit={send}>
-          <Field label="Email" hint="We email you a sign-in code. No password needed." error={error}>
+          <Field
+            label="Email"
+            hint="We email you a sign-in code. No password needed."
+            error={error}
+            addon={
+              <Button type="submit" variant="primary" disabled={busy}>
+                Send code
+              </Button>
+            }
+          >
             <input
               className="input"
               type="email"
@@ -108,13 +117,19 @@ export function SyncPanel() {
               placeholder="you@example.com"
             />
           </Field>
-          <Button type="submit" variant="primary" disabled={busy}>
-            Send code
-          </Button>
         </form>
       ) : (
         <form className="settings-row" onSubmit={verify}>
-          <Field label={`Code sent to ${sentTo}`} hint="Check your inbox, then enter the code here." error={error}>
+          <Field
+            label={`Code sent to ${sentTo}`}
+            hint="Check your inbox, then enter the code here."
+            error={error}
+            addon={
+              <Button type="submit" variant="primary" disabled={busy}>
+                Sign in
+              </Button>
+            }
+          >
             <input
               className="input"
               inputMode="numeric"
@@ -125,9 +140,6 @@ export function SyncPanel() {
               maxLength={10}
             />
           </Field>
-          <Button type="submit" variant="primary" disabled={busy}>
-            Sign in
-          </Button>
           <Button variant="ghost" onClick={() => setSentTo(null)} disabled={busy}>
             Use another email
           </Button>

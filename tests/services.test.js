@@ -91,3 +91,19 @@ describe('noteService and settings', () => {
     await expect(importBackup({ foo: 1 })).rejects.toThrow(/isn't a Daybook backup/);
   });
 });
+
+describe('alarm reminders', () => {
+  it('keeps the alarm setting through edits and onto the next repeat', async () => {
+    const t = await createTask({ title: 'Take medicine', dueDate: today, dueTime: '09:00', recurrence: 'daily', reminder: { mode: 'offset', offsetMin: 0, alarm: true } });
+    expect(t.reminder).toEqual({ mode: 'offset', offsetMin: 0, alarm: true });
+    // Snoozing, then turning the alarm off, keeps the snooze but drops the alarm.
+    await snoozeReminder(t.id, new Date(Date.now() + 600000));
+    const draft = { ...t, reminder: { mode: 'offset', offsetMin: 0, alarm: false } };
+    const edited = await updateTask(t.id, draft);
+    expect(edited.reminder.alarm).toBeUndefined();
+    expect(edited.reminder.snoozedUntil).toBeTruthy();
+    await updateTask(t.id, { ...draft, reminder: { mode: 'offset', offsetMin: 0, alarm: true } });
+    const { spawned } = await setTaskDone(t.id, true);
+    expect(spawned.reminder).toEqual({ mode: 'offset', offsetMin: 0, alarm: true });
+  });
+});

@@ -15,10 +15,13 @@ export const occurrenceId = (seriesId, dueDate) => `${seriesId}~${dueDate}`;
 
 const nowIso = () => new Date().toISOString();
 
+// alarm: true makes the reminder ring like an alarm clock (Android and Windows apps).
+const withAlarm = (r, alarm) => (alarm ? { ...r, alarm: true } : r);
+
 function normalizeReminder(reminder) {
   if (!reminder || reminder.mode === 'none') return { mode: 'none' };
-  if (reminder.mode === 'offset') return { mode: 'offset', offsetMin: Number(reminder.offsetMin) || 0 };
-  return { mode: 'custom', customAt: new Date(reminder.customAt).toISOString() };
+  if (reminder.mode === 'offset') return withAlarm({ mode: 'offset', offsetMin: Number(reminder.offsetMin) || 0 }, reminder.alarm);
+  return withAlarm({ mode: 'custom', customAt: new Date(reminder.customAt).toISOString() }, reminder.alarm);
 }
 
 const reminderConfig = (r) => JSON.stringify({ mode: r?.mode, offsetMin: r?.offsetMin, customAt: r?.customAt });
@@ -77,7 +80,8 @@ export async function updateTask(id, draft) {
     const dueChanged = existing.dueDate !== next.dueDate || existing.dueTime !== next.dueTime;
     // Keep snooze/dismiss state unless the reminder itself or the due time moved.
     if (!dueChanged && reminderConfig(existing.reminder) === reminderConfig(next.reminder)) {
-      next.reminder = existing.reminder;
+      const { alarm: _old, ...kept } = existing.reminder;
+      next.reminder = withAlarm(kept, next.reminder.alarm);
     }
     const patch = { ...next, updatedAt: nowIso() };
     if (dueChanged) {
@@ -93,11 +97,11 @@ export async function updateTask(id, draft) {
 
 function shiftReminder(reminder, fromDate, toDate) {
   if (!reminder || reminder.mode === 'none') return { mode: 'none' };
-  if (reminder.mode === 'offset') return { mode: 'offset', offsetMin: reminder.offsetMin };
+  if (reminder.mode === 'offset') return withAlarm({ mode: 'offset', offsetMin: reminder.offsetMin }, reminder.alarm);
   const days = differenceInCalendarDays(fromDayKey(toDate), fromDayKey(fromDate));
   const at = new Date(reminder.customAt);
   at.setDate(at.getDate() + days);
-  return { mode: 'custom', customAt: at.toISOString() };
+  return withAlarm({ mode: 'custom', customAt: at.toISOString() }, reminder.alarm);
 }
 
 /** Completing a repeating task schedules its next occurrence; reopening it takes that back. */

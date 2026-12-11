@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { addHours, startOfHour } from 'date-fns';
-import { ArrowUp, Bell, Check, Link2, NotebookPen, Plus, RotateCcw, Trash2, TriangleAlert, Users, X } from 'lucide-react';
+import { BellRing, ArrowUp, Bell, Check, Link2, NotebookPen, Plus, RotateCcw, Trash2, TriangleAlert, Users, X } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useClock } from '../../context/ClockContext';
 import { useToast } from '../../context/ToastContext';
@@ -17,8 +17,16 @@ import { cx, newId } from '../../utils/cx';
 import { Modal } from '../ui/Modal';
 import { Button, IconButton } from '../ui/Button';
 import { Field } from '../ui/Field';
+import { platform } from '../../platform/alerts';
 import { Segmented } from '../ui/Segmented';
 import { TaskCheck } from '../ui/TaskCheck';
+
+const ALARM_HINT =
+  platform === 'android'
+    ? 'Rings with your alarm sound until you stop or snooze it, even on the lock screen.'
+    : platform === 'electron'
+      ? 'Rings on this computer until you dismiss it.'
+      : 'Rings like an alarm in the Android and Windows apps. Here it shows as a normal reminder.';
 
 function toDraft(task) {
   const r = task.reminder || { mode: 'none' };
@@ -33,9 +41,9 @@ function toDraft(task) {
     recurrence: task.recurrence || 'none',
     reminder:
       r.mode === 'custom'
-        ? { mode: 'custom', customAt: toLocalInput(new Date(r.customAt)) }
+        ? { mode: 'custom', customAt: toLocalInput(new Date(r.customAt)), alarm: !!r.alarm }
         : r.mode === 'offset'
-          ? { mode: 'offset', offsetMin: r.offsetMin }
+          ? { mode: 'offset', offsetMin: r.offsetMin, alarm: !!r.alarm }
           : { mode: 'none' },
   };
 }
@@ -176,8 +184,8 @@ export function TaskEditorModal({ task, defaults = {}, onClose }) {
       const base = draft.dueDate
         ? reminderTarget({ dueDate: draft.dueDate, dueTime: draft.dueTime, reminder: { mode: 'offset', offsetMin: 0 } })
         : startOfHour(addHours(new Date(), 1));
-      set({ reminder: { mode: 'custom', customAt: toLocalInput(base) } });
-    } else set({ reminder: { mode: 'offset', offsetMin: Number(value) } });
+      set({ reminder: { mode: 'custom', customAt: toLocalInput(base), alarm: !!draft.reminder.alarm } });
+    } else set({ reminder: { mode: 'offset', offsetMin: Number(value), alarm: !!draft.reminder.alarm } });
   };
   const reminderPreview = reminderTarget({ dueDate: draft.dueDate, dueTime: draft.dueTime, reminder: draft.reminder });
 
@@ -356,17 +364,38 @@ export function TaskEditorModal({ task, defaults = {}, onClose }) {
                 type="datetime-local"
                 className="input"
                 value={draft.reminder.customAt || ''}
-                onChange={(e) => set({ reminder: { mode: 'custom', customAt: e.target.value } })}
+                onChange={(e) => set({ reminder: { ...draft.reminder, mode: 'custom', customAt: e.target.value } })}
               />
             </Field>
           )}
         </div>
+        {draft.reminder.mode !== 'none' && (
+          <div className="alarm-toggle">
+            <BellRing size={16} aria-hidden />
+            <span className="alarm-toggle__text">
+              <span className="alarm-toggle__title" id="alarm-label">Ring as an alarm</span>
+              <span className="hint">{ALARM_HINT}</span>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              className="switch"
+              aria-checked={!!draft.reminder.alarm}
+              aria-labelledby="alarm-label"
+              onClick={() => set({ reminder: { ...draft.reminder, alarm: !draft.reminder.alarm } })}
+            >
+              <span className="switch__thumb" />
+            </button>
+          </div>
+        )}
         {reminderPreview && !errors.reminder && (
           <p className={cx('reminder-preview', reminderPreview < now && 'is-past')}>
-            <Bell size={14} aria-hidden />
+            {draft.reminder.alarm ? <BellRing size={14} aria-hidden /> : <Bell size={14} aria-hidden />}
             {reminderPreview < now
               ? `That time has passed (${formatMoment(reminderPreview, todayKey)}), so the reminder will show as soon as you save.`
-              : `You'll be reminded ${formatMoment(reminderPreview, todayKey)}.`}
+              : draft.reminder.alarm
+                ? `The alarm will ring ${formatMoment(reminderPreview, todayKey)}.`
+                : `You'll be reminded ${formatMoment(reminderPreview, todayKey)}.`}
           </p>
         )}
 

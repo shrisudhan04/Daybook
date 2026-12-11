@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { deliversInBackground, onAlertOpened, scheduleAlerts } from '../platform/alerts';
 import { upcomingAlerts } from '../utils/alerts';
+import { setTaskDone, snoozeReminder } from '../services/taskService';
+
+const SNOOZE_MS = 10 * 60 * 1000;
 
 const TOP_UP_MS = 60 * 60 * 1000;
 
@@ -35,5 +38,22 @@ export function useAlertScheduler(tasks, settings, { onOpenTask, toast }) {
     return () => clearInterval(id);
   }, []);
 
-  useEffect(() => onAlertOpened((taskId) => onOpenTask(taskId)), [onOpenTask]);
+  // A tap opens the task; the Done and Snooze buttons on phone notifications act on it directly.
+  useEffect(
+    () =>
+      onAlertOpened((taskId, action = 'open') => {
+        if (action === 'done') {
+          setTaskDone(taskId, true)
+            .then(() => toast?.success('Marked as done.'))
+            .catch((err) => toast?.error(err.message));
+        } else if (action === 'snooze') {
+          snoozeReminder(taskId, new Date(Date.now() + SNOOZE_MS))
+            .then(() => toast?.success('Snoozed for 10 minutes.'))
+            .catch((err) => toast?.error(err.message));
+        } else {
+          onOpenTask(taskId);
+        }
+      }),
+    [onOpenTask, toast],
+  );
 }

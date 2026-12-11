@@ -37,6 +37,9 @@ await splash('assets/splash-dark.png', '#14161c');
 await png(rounded, 512, 'build/icon.png');
 await png(rounded, 32, 'build/tray.png');
 await png(rounded, 64, 'build/tray@2x.png');
+// Large icon for Android notifications and the alarm screen.
+await mkdir('android/app/src/main/res/drawable-nodpi', { recursive: true });
+await png(rounded, 256, 'android/app/src/main/res/drawable-nodpi/ic_notification_large.png');
 await png(rounded, 192, 'public/icon-192.png');
 await png(rounded, 512, 'public/icon-512.png');
 await writeFile('public/apple-touch-icon.png', await sharp(square, { density: 1200 }).resize(180, 180).png().toBuffer());

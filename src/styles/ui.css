@@ -235,6 +235,25 @@ input[type='datetime-local'].input {
   }
 }
 
+/* A control with a button on the same line (Field's addon) */
+.field__row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.field__row > .input,
+.field__row > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.field__row > .btn {
+  flex: none;
+  height: auto;
+  min-height: 36px;
+}
+
 /* Segmented control */
 .segmented {
   display: inline-flex;
@@ -299,6 +318,22 @@ input[type='datetime-local'].input {
 .segmented__opt.is-active .segmented__count {
   background: var(--accent-soft);
   color: var(--accent-text);
+}
+
+/* In a form field, a segmented control is as wide as its options; on phones it fills the row evenly. */
+.field > .segmented {
+  align-self: flex-start;
+}
+
+@media (max-width: 560px) {
+  .field > .segmented {
+    align-self: stretch;
+  }
+  .field > .segmented .segmented__opt {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 0 6px;
+  }
 }
 
 .segmented--scroll {

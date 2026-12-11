@@ -1,8 +1,11 @@
 import { cloneElement, isValidElement, useId } from 'react';
 import { cx } from '../../utils/cx';
 
-/** Label + control + hint/error, wired up with ids for screen readers. */
-export function Field({ label, hint, error, children, className, inline = false }) {
+/**
+ * Label + control + hint/error, wired up with ids for screen readers.
+ * `addon` (usually a button) sits on the same line as the control.
+ */
+export function Field({ label, hint, error, children, className, inline = false, addon }) {
   const id = useId();
   const msgId = `${id}-msg`;
   const control = isValidElement(children)
@@ -19,7 +22,14 @@ export function Field({ label, hint, error, children, className, inline = false 
           {label}
         </label>
       )}
-      {control}
+      {addon ? (
+        <div className="field__row">
+          {control}
+          {addon}
+        </div>
+      ) : (
+        control
+      )}
       {error ? (
         <p className="field__error" id={msgId} role="alert">
           {error}

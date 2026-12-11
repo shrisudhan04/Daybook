@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlarmClock, Bell, ChevronDown, ListChecks, Repeat, RotateCcw, Trash2, CornerDownRight } from 'lucide-react';
+import { AlarmClock, Bell, BellRing, ChevronDown, ListChecks, Repeat, RotateCcw, Trash2, CornerDownRight } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useClock } from '../../context/ClockContext';
 import { useToast } from '../../context/ToastContext';
@@ -98,9 +98,9 @@ export function TaskRow({ task, showDate = true, showCategory = true, dense = fa
               </span>
             )}
             {reminderAt && (
-              <span className="meta" title={`Reminder: ${reminderAt.toLocaleString()}`}>
-                <Bell size={12} aria-hidden />
-                <span className="sr-only">Has a reminder</span>
+              <span className="meta" title={`${task.reminder.alarm ? 'Alarm' : 'Reminder'}: ${reminderAt.toLocaleString()}`}>
+                {task.reminder.alarm ? <BellRing size={12} aria-hidden /> : <Bell size={12} aria-hidden />}
+                <span className="sr-only">{task.reminder.alarm ? 'Has an alarm' : 'Has a reminder'}</span>
               </span>
             )}
             {fromEarlier && task.carriedOver && <Chip tone="warning">Carried over</Chip>}

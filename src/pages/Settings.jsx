@@ -15,7 +15,8 @@ import { addCategory, removeCategory, renameCategory, updateSettings } from '../
 import { downloadJson, exportBackup, importBackup } from '../services/backupService';
 import { notificationPermission } from '../services/notificationService';
 import {
-  alertPermission, deliversInBackground, exactAlarmsAllowed, notifyNow, openExactAlarmSettings, platform, requestAlertPermission,
+  alarmStatus, alertPermission, deliversInBackground, exactAlarmsAllowed, notifyNow, openAlarmScreenSettings, openExactAlarmSettings, platform,
+  requestAlertPermission,
 } from '../platform/alerts';
 import { purgeTask, restoreTask } from '../services/taskService';
 import { purgeNote, restoreNote } from '../services/noteService';
@@ -60,12 +61,18 @@ function NameField({ value }) {
   };
   return (
     <form className="settings-row" onSubmit={save}>
-      <Field label="Your name" hint="Used in the dashboard greeting." error={error}>
+      <Field
+        label="Your name"
+        hint="Used in the dashboard greeting."
+        error={error}
+        addon={
+          <Button type="submit" variant="primary" disabled={name.trim() === value}>
+            Save name
+          </Button>
+        }
+      >
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={LIMITS.name + 10} placeholder="What should Daybook call you?" />
       </Field>
-      <Button type="submit" variant="primary" disabled={name.trim() === value}>
-        Save name
-      </Button>
     </form>
   );
 }
@@ -137,11 +144,14 @@ export default function Settings() {
   const [categoryError, setCategoryError] = useState('');
   const [permission, setPermission] = useState(() => (platform === 'web' ? notificationPermission() : 'default'));
   const [exactAlarms, setExactAlarms] = useState(true);
+  const [alarmScreen, setAlarmScreen] = useState(true);
+  const hasAlarms = tasks.some((t) => t.reminder?.alarm && t.reminder.mode !== 'none');
 
   useEffect(() => {
     const check = () => {
       alertPermission().then(setPermission).catch(() => {});
       exactAlarmsAllowed().then(setExactAlarms).catch(() => {});
+      alarmStatus().then((s) => setAlarmScreen(s.fullScreen)).catch(() => {});
     };
     check();
     // Coming back from the phone's settings screen.
@@ -340,6 +350,17 @@ export default function Settings() {
               </Button>
             </div>
           )}
+          {platform === 'android' && settings.browserNotifications && hasAlarms && !alarmScreen && (
+            <div className="settings-row settings-row--split">
+              <p className="hint">
+                Your alarms ring, but Android won't show the alarm screen over the lock screen until you allow full-screen
+                notifications for Daybook.
+              </p>
+              <Button size="sm" onClick={() => openAlarmScreenSettings().catch((err) => toast.error(err.message))}>
+                Allow alarm screen
+              </Button>
+            </div>
+          )}
           <div className="form-grid">
             <Field label="Warn me before a deadline" hint="For tasks with a due time.">
               <select className="input" value={settings.deadlineWarningMin} onChange={(e) => set({ deadlineWarningMin: Number(e.target.value) })}>
@@ -411,7 +432,15 @@ export default function Settings() {
             ))}
           </ul>
           <form className="settings-row" onSubmit={add}>
-            <Field label="New category" error={categoryError}>
+            <Field
+              label="New category"
+              error={categoryError}
+              addon={
+                <Button type="submit" icon={Plus} disabled={!newCategory.trim()}>
+                  Add category
+                </Button>
+              }
+            >
               <input
                 className="input"
                 value={newCategory}
@@ -423,9 +452,6 @@ export default function Settings() {
                 maxLength={LIMITS.categoryName + 5}
               />
             </Field>
-            <Button type="submit" icon={Plus} disabled={!newCategory.trim()}>
-              Add category
-            </Button>
           </form>
         </Panel>
 
