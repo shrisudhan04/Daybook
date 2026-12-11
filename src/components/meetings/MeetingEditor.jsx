@@ -1,0 +1,361 @@
+import { useRef, useState } from 'react';
+import {
+  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Loader, MessageCircleQuestion, Pin, PinOff, Plus, Trash2, Users, X,
+} from 'lucide-react';
+import { useClock } from '../../context/ClockContext';
+import { useToast } from '../../context/ToastContext';
+import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
+import { restoreNote, softDeleteNote, togglePin, updateNote } from '../../services/noteService';
+import { addQuestion, carryOverOpenQuestions, updateMeetingDetails, ATTENDEES_MAX } from '../../services/meetingService';
+import { activeQuestions, meetingAsText, meetingTitle, questionCounts } from '../../utils/meetings';
+import { addDaysKey, formatMoment, formatTime, fullDate, relativeDay } from '../../utils/date';
+import { cx, plural } from '../../utils/cx';
+import { RichTextEditor } from '../notes/RichTextEditor';
+import { Button, IconButton } from '../ui/Button';
+import { Modal } from '../ui/Modal';
+import { QuestionCard } from './QuestionCard';
+
+const STATUS = {
+  saved: { icon: Check, text: 'Saved' },
+  unsaved: { icon: Loader, text: 'Saving' },
+  saving: { icon: Loader, text: 'Saving' },
+  error: { icon: CircleAlert, text: "Couldn't save" },
+};
+
+export const meetingWhen = (m, todayKey) => {
+  const date = m.meeting?.date;
+  if (!date) return '';
+  const day = relativeDay(date, todayKey);
+  return m.meeting.time ? `${day}, ${formatTime(m.meeting.time)}` : day;
+};
+
+/** Attendee chips: Enter or comma adds a name, Backspace on an empty field removes the last. */
+function AttendeeInput({ attendees, suggestions, onChange }) {
+  const [value, setValue] = useState('');
+  const add = (raw) => {
+    const name = raw.trim();
+    setValue('');
+    if (!name || attendees.length >= ATTENDEES_MAX) return;
+    if (attendees.some((a) => a.toLowerCase() === name.toLowerCase())) return;
+    onChange([...attendees, name]);
+  };
+  return (
+    <div className="tag-input attendee-input">
+      <Users size={14} aria-hidden className="tag-input__icon" />
+      {attendees.map((a) => (
+        <span key={a} className="tag attendee">
+          {a}
+          <button type="button" aria-label={`Remove ${a}`} onClick={() => onChange(attendees.filter((x) => x !== a))}>
+            <X size={12} aria-hidden />
+          </button>
+        </span>
+      ))}
+      <input
+        className="tag-input__field"
+        value={value}
+        list="attendee-suggestions"
+        onChange={(e) => (e.target.value.endsWith(',') ? add(e.target.value.slice(0, -1)) : setValue(e.target.value))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            add(value);
+          } else if (e.key === 'Backspace' && !value && attendees.length) {
+            onChange(attendees.slice(0, -1));
+          }
+        }}
+        onBlur={() => value && add(value)}
+        placeholder={attendees.length ? 'Add someone' : 'Who is attending?'}
+        aria-label="Add an attendee"
+      />
+      <datalist id="attendee-suggestions">
+        {suggestions
+          .filter((s) => !attendees.includes(s))
+          .map((s) => (
+            <option key={s} value={s} />
+          ))}
+      </datalist>
+    </div>
+  );
+}
+
+/** Edits one meeting: details, questions to discuss with their answers, and free-form minutes. */
+export function MeetingEditor({ meeting: m, meetings, focusQuestionId, onClose, onOpenMeeting }) {
+  const { todayKey } = useClock();
+  const toast = useToast();
+  const [title, setTitle] = useState(m.title);
+  const [status, setStatus] = useState('saved');
+  const [error, setError] = useState('');
+  const [draftQuestion, setDraftQuestion] = useState('');
+  const [followUp, setFollowUp] = useState(null); // { date, time } while the dialog is open
+  const pending = useRef({});
+  const addRef = useRef(null);
+
+  const [scheduleSave, flush] = useDebouncedCallback(async () => {
+    const patch = pending.current;
+    pending.current = {};
+    if (!Object.keys(patch).length) return;
+    setStatus('saving');
+    try {
+      await updateNote(m.id, patch);
+      setStatus('saved');
+      setError('');
+    } catch (err) {
+      setStatus('error');
+      setError(err.message);
+      pending.current = { ...patch, ...pending.current };
+    }
+  }, 600);
+
+  const queue = (patch) => {
+    pending.current = { ...pending.current, ...patch };
+    setStatus('unsaved');
+    scheduleSave();
+  };
+
+  const run = (promise) => promise.catch((err) => toast.error(err.message));
+
+  const saveDetails = (patch) => run(updateMeetingDetails(m.id, patch));
+
+  const submitQuestion = async (e) => {
+    e.preventDefault();
+    if (!draftQuestion.trim()) return;
+    try {
+      await addQuestion(m.id, draftQuestion);
+      setDraftQuestion('');
+      addRef.current?.focus();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const remove = async () => {
+    flush();
+    try {
+      await softDeleteNote(m.id);
+      onClose();
+      toast.push({
+        message: `"${meetingTitle(m)}" moved to trash.`,
+        action: { label: 'Undo', onClick: () => run(restoreNote(m.id)) },
+      });
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const copy = async () => {
+    flush();
+    try {
+      await navigator.clipboard.writeText(meetingAsText(m, { formatDate: fullDate }));
+      toast.success('Meeting copied as text.');
+    } catch {
+      toast.error("Couldn't copy to the clipboard.");
+    }
+  };
+
+  const createFollowUp = async () => {
+    flush();
+    try {
+      const next = await carryOverOpenQuestions(m.id, followUp);
+      setFollowUp(null);
+      onOpenMeeting(next.id);
+      toast.success(counts.open ? `Follow-up meeting added with ${plural(counts.open, 'open question')}.` : 'Follow-up meeting added.');
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const questions = activeQuestions(m);
+  const counts = questionCounts(m);
+  const knownPeople = [...new Set(meetings.flatMap((x) => x.meeting?.attendees || []))].sort((a, b) => a.localeCompare(b));
+  const carriedLabel = (id) => {
+    const target = meetings.find((x) => x.id === id);
+    return target ? { id, label: `${meetingTitle(target)} (${meetingWhen(target, todayKey)})` } : null;
+  };
+  const s = STATUS[status];
+  const progress = counts.total ? Math.round((counts.answered / counts.total) * 100) : 0;
+
+  return (
+    <article className="note-editor meeting-editor" aria-label="Meeting editor">
+      <div className="note-editor__bar">
+        <IconButton icon={ArrowLeft} label="Back to meetings" className="mobile-only" onClick={() => { flush(); onClose(); }} />
+        <span className={cx('save-status', `save-status--${status}`)} role="status" title={error || undefined}>
+          <s.icon size={14} aria-hidden />
+          {s.text}
+          {status === 'error' && error ? `: ${error}` : ''}
+        </span>
+        <span className="note-editor__bar-actions">
+          <IconButton icon={Copy} label="Copy as text" onClick={copy} />
+          <IconButton
+            icon={m.pinned ? PinOff : Pin}
+            label={m.pinned ? 'Unpin meeting' : 'Pin meeting'}
+            active={m.pinned}
+            onClick={() => run(togglePin(m.id))}
+          />
+          <IconButton icon={Trash2} label="Delete meeting" tone="danger" onClick={remove} />
+        </span>
+      </div>
+
+      <input
+        className="note-editor__title"
+        value={title}
+        onChange={(e) => {
+          setTitle(e.target.value);
+          queue({ title: e.target.value });
+        }}
+        onBlur={flush}
+        placeholder="Untitled meeting"
+        aria-label="Meeting title"
+        maxLength={200}
+      />
+
+      <div className="meeting-details">
+        <label className="meeting-details__field">
+          <span>Date</span>
+          <input
+            className="input input--sm"
+            type="date"
+            value={m.meeting.date || ''}
+            onChange={(e) => e.target.value && saveDetails({ date: e.target.value })}
+          />
+        </label>
+        <label className="meeting-details__field">
+          <span>Time</span>
+          <input
+            className="input input--sm"
+            type="time"
+            value={m.meeting.time || ''}
+            onChange={(e) => saveDetails({ time: e.target.value })}
+          />
+        </label>
+        <AttendeeInput
+          attendees={m.meeting.attendees || []}
+          suggestions={knownPeople}
+          onChange={(attendees) => saveDetails({ attendees })}
+        />
+      </div>
+
+      <section className="meeting-section" aria-labelledby={`questions-${m.id}`}>
+        <header className="meeting-section__head">
+          <h2 id={`questions-${m.id}`}>
+            <MessageCircleQuestion size={18} aria-hidden />
+            Questions to discuss
+          </h2>
+          {counts.total > 0 && (
+            <span className="meeting-progress" aria-label={`${counts.answered} of ${counts.total} answered`}>
+              <span className="meeting-progress__bar" aria-hidden>
+                <span style={{ width: `${progress}%` }} />
+              </span>
+              {counts.answered} of {counts.total} answered
+            </span>
+          )}
+        </header>
+
+        {questions.length > 0 ? (
+          <ol className="questions">
+            {questions.map((q, i) => (
+              <QuestionCard
+                key={q.id}
+                meetingId={m.id}
+                question={q}
+                index={i}
+                count={questions.length}
+                carriedTo={q.carriedTo ? carriedLabel(q.carriedTo) : null}
+                onOpenMeeting={(id) => {
+                  flush();
+                  onOpenMeeting(id);
+                }}
+                autoFocus={q.id === focusQuestionId}
+              />
+            ))}
+          </ol>
+        ) : (
+          <p className="hint">Add the queries you want to raise. Write the answers in as you get them.</p>
+        )}
+
+        <form className="question-add" onSubmit={submitQuestion}>
+          <input
+            ref={addRef}
+            className="input"
+            value={draftQuestion}
+            onChange={(e) => setDraftQuestion(e.target.value)}
+            placeholder="Add a question to discuss"
+            aria-label="New question"
+            maxLength={2000}
+          />
+          <Button type="submit" icon={Plus} disabled={!draftQuestion.trim()}>
+            Add
+          </Button>
+        </form>
+
+        {(counts.open > 0 || questions.length > 0) && (
+          <div className="meeting-followup">
+            <Button
+              size="sm"
+              icon={CalendarPlus}
+              onClick={() => {
+                flush();
+                setFollowUp({ date: addDaysKey(m.meeting.date || todayKey, 7), time: m.meeting.time || '' });
+              }}
+            >
+              {counts.open ? `Follow-up meeting with ${plural(counts.open, 'open question')}` : 'Plan a follow-up meeting'}
+            </Button>
+          </div>
+        )}
+      </section>
+
+      <section className="meeting-section" aria-label="Minutes">
+        <header className="meeting-section__head">
+          <h2>Minutes</h2>
+        </header>
+        <RichTextEditor content={m.content} onChange={(content, contentText) => queue({ content, contentText })} />
+      </section>
+
+      <p className="note-editor__footer">
+        Created {formatMoment(new Date(m.createdAt), todayKey)}. Last edited {formatMoment(new Date(m.updatedAt), todayKey)}.
+      </p>
+
+      {followUp && (
+        <Modal
+          title="Plan a follow-up meeting"
+          size="sm"
+          onRequestClose={() => setFollowUp(null)}
+          footer={
+            <>
+              <Button onClick={() => setFollowUp(null)}>Cancel</Button>
+              <Button variant="primary" onClick={createFollowUp} disabled={!followUp.date}>
+                Add meeting
+              </Button>
+            </>
+          }
+        >
+          <p className="hint">
+            {counts.open
+              ? `The ${plural(counts.open, 'open question')} will move to the new meeting, along with the attendees.`
+              : 'The attendees will be copied to the new meeting.'}
+          </p>
+          <div className="meeting-details">
+            <label className="meeting-details__field">
+              <span>Date</span>
+              <input
+                className="input"
+                type="date"
+                value={followUp.date}
+                data-autofocus
+                onChange={(e) => setFollowUp({ ...followUp, date: e.target.value })}
+              />
+            </label>
+            <label className="meeting-details__field">
+              <span>Time</span>
+              <input
+                className="input"
+                type="time"
+                value={followUp.time}
+                onChange={(e) => setFollowUp({ ...followUp, time: e.target.value })}
+              />
+            </label>
+          </div>
+        </Modal>
+      )}
+    </article>
+  );
+}

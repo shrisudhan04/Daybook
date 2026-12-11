@@ -1,0 +1,252 @@
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { MessageCircleQuestion, Pin, Plus, Search, SearchX, Users, X } from 'lucide-react';
+import { usePlanner } from '../context/plannerContextObject';
+import { useClock } from '../context/ClockContext';
+import { useToast } from '../context/ToastContext';
+import { PageHeader } from '../components/layout/PageHeader';
+import { MeetingEditor, meetingWhen } from '../components/meetings/MeetingEditor';
+import { Button } from '../components/ui/Button';
+import { EmptyState } from '../components/ui/misc';
+import { Segmented } from '../components/ui/Segmented';
+import { createMeeting } from '../services/meetingService';
+import {
+  matchesMeeting, meetingTitle, openQuestionsByMeeting, questionCounts, splitMeetings,
+} from '../utils/meetings';
+import { cx, plural } from '../utils/cx';
+
+export default function Meetings() {
+  const { meetings, loading } = usePlanner();
+  const { todayKey } = useClock();
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const selectedId = params.get('id');
+  const focusQuestionId = params.get('q');
+
+  const [query, setQuery] = useState('');
+  const [view, setView] = useState('all');
+
+  const matching = useMemo(() => meetings.filter((m) => matchesMeeting(m, query)), [meetings, query]);
+  const { upcoming, past } = useMemo(() => splitMeetings(matching, todayKey), [matching, todayKey]);
+  const openGroups = useMemo(() => openQuestionsByMeeting(matching), [matching]);
+  const openTotal = useMemo(
+    () => openQuestionsByMeeting(meetings).reduce((n, g) => n + g.questions.length, 0),
+    [meetings],
+  );
+
+  const selected = meetings.find((m) => m.id === selectedId);
+  const select = (id, questionId) => setParams(id ? { id, ...(questionId ? { q: questionId } : {}) } : {}, { replace: !id });
+
+  const newMeeting = async () => {
+    try {
+      const m = await createMeeting({ date: todayKey });
+      select(m.id);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  if (loading) return <div className="page page--loading" aria-busy="true" />;
+
+  const renderItem = (m) => {
+    const c = questionCounts(m);
+    const people = m.meeting?.attendees || [];
+    return (
+      <li key={m.id}>
+        <button
+          type="button"
+          className={cx('note-item meeting-item', m.id === selectedId && 'is-selected')}
+          onClick={() => select(m.id)}
+          aria-current={m.id === selectedId ? 'true' : undefined}
+        >
+          <span className="note-item__title">
+            {m.pinned && <Pin size={12} aria-label="Pinned" />}
+            {meetingTitle(m)}
+          </span>
+          <span className="meeting-item__when">{meetingWhen(m, todayKey)}</span>
+          <span className="note-item__meta">
+            {people.length > 0 && (
+              <span className="meeting-item__people">
+                <Users size={12} aria-hidden />
+                {people.length <= 2 ? people.join(', ') : `${people.slice(0, 2).join(', ')} +${people.length - 2}`}
+              </span>
+            )}
+            {c.total > 0 && (
+              <span className={cx('chip', c.open ? 'chip--warning' : 'chip--success')}>
+                {c.open ? `${c.open} open` : 'All answered'}
+                {c.total > 0 && ` · ${c.answered}/${c.total}`}
+              </span>
+            )}
+          </span>
+        </button>
+      </li>
+    );
+  };
+
+  const group = (label, list) =>
+    list.length > 0 && (
+      <>
+        {label && <h3 className="task-group__label">{label}</h3>}
+        <ul className="note-items">{list.map(renderItem)}</ul>
+      </>
+    );
+
+  const pinnedFirst = (list) => [...list.filter((m) => m.pinned), ...list.filter((m) => !m.pinned)];
+  const listFor = { upcoming: pinnedFirst(upcoming), past: pinnedFirst(past) };
+  const nothing =
+    view === 'questions' ? openGroups.length === 0 : view === 'all' ? matching.length === 0 : listFor[view].length === 0;
+
+  return (
+    <div className={cx('page page--notes page--meetings', selectedId && 'has-selection')}>
+      <PageHeader
+        title="Meetings"
+        subtitle={
+          meetings.length
+            ? `${plural(meetings.length, 'meeting')}${openTotal ? `, ${plural(openTotal, 'open question')}` : ''}`
+            : 'Questions to raise, the answers you got, and the minutes'
+        }
+        actions={
+          <Button variant="primary" icon={Plus} onClick={newMeeting}>
+            New meeting
+          </Button>
+        }
+      />
+
+      {meetings.length === 0 && !selectedId ? (
+        <div className="notes-empty-canvas">
+          <EmptyState
+            icon={Users}
+            title="No meetings yet"
+            action={
+              <Button variant="primary" icon={Plus} onClick={newMeeting}>
+                Add your first meeting
+              </Button>
+            }
+          >
+            List the questions you want to discuss before a meeting, write the answers in as you get them, and carry
+            anything unanswered to the next one.
+          </EmptyState>
+        </div>
+      ) : (
+        <div className="notes-layout">
+          <aside className="notes-list" aria-label="Meetings list">
+            <div className="notes-search">
+              <Search size={16} aria-hidden />
+              <input
+                className="input input--bare"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search meetings, people, questions"
+                aria-label="Search meetings"
+              />
+              {query && (
+                <button type="button" className="notes-search__clear" onClick={() => setQuery('')} aria-label="Clear search">
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            <Segmented
+              size="sm"
+              label="Which meetings"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'upcoming', label: 'Upcoming' },
+                { value: 'past', label: 'Past' },
+                { value: 'questions', label: 'Open questions', count: openTotal || null },
+              ]}
+            />
+
+            {nothing ? (
+              <EmptyState
+                icon={view === 'questions' && !query ? MessageCircleQuestion : SearchX}
+                title={
+                  query
+                    ? 'Nothing matches'
+                    : view === 'questions'
+                      ? 'No open questions'
+                      : view === 'upcoming'
+                        ? 'No upcoming meetings'
+                        : 'No past meetings'
+                }
+                compact
+                action={query && <Button size="sm" onClick={() => setQuery('')}>Clear search</Button>}
+              >
+                {view === 'questions' && !query ? 'Every question has an answer.' : 'Try another word or view.'}
+              </EmptyState>
+            ) : (
+              <div className="notes-list__scroll">
+                {view === 'questions' ? (
+                  openGroups.map(({ meeting: m, questions }) => (
+                    <section key={m.id} className="open-group">
+                      <button type="button" className="open-group__head" onClick={() => select(m.id)}>
+                        <span>{meetingTitle(m)}</span>
+                        <span className="open-group__when">{meetingWhen(m, todayKey)}</span>
+                      </button>
+                      <ul className="open-group__list">
+                        {questions.map((q) => (
+                          <li key={q.id}>
+                            <button
+                              type="button"
+                              className={cx('open-question', selectedId === m.id && focusQuestionId === q.id && 'is-selected')}
+                              onClick={() => select(m.id, q.id)}
+                            >
+                              {q.text || 'Untitled question'}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ))
+                ) : view === 'all' ? (
+                  <>
+                    {group('Upcoming', listFor.upcoming)}
+                    {group('Past', listFor.past)}
+                  </>
+                ) : (
+                  group(null, listFor[view])
+                )}
+              </div>
+            )}
+          </aside>
+
+          <section className="note-pane">
+            {selected ? (
+              <MeetingEditor
+                key={selected.id}
+                meeting={selected}
+                meetings={meetings}
+                focusQuestionId={focusQuestionId}
+                onClose={() => select(null)}
+                onOpenMeeting={(id) => select(id)}
+              />
+            ) : selectedId ? (
+              <EmptyState
+                icon={SearchX}
+                title="This meeting isn't available"
+                action={<Button onClick={() => select(null)}>Back to meetings</Button>}
+              >
+                It may have been moved to the trash. You can restore it from Settings.
+              </EmptyState>
+            ) : (
+              <EmptyState
+                icon={Users}
+                title="Pick a meeting or add a new one"
+                action={
+                  <Button variant="primary" icon={Plus} onClick={newMeeting}>
+                    New meeting
+                  </Button>
+                }
+              >
+                Everything saves automatically as you type.
+              </EmptyState>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

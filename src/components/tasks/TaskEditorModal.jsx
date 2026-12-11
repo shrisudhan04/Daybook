@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { addHours, startOfHour } from 'date-fns';
-import { ArrowUp, Bell, Check, Link2, NotebookPen, Plus, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
+import { ArrowUp, Bell, Check, Link2, NotebookPen, Plus, RotateCcw, Trash2, TriangleAlert, Users, X } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useClock } from '../../context/ClockContext';
 import { useToast } from '../../context/ToastContext';
@@ -12,6 +12,7 @@ import { PRIORITIES, REMINDER_PRESETS, defaultReminderFor, reminderSelectValue, 
 import { RECURRENCE_OPTIONS } from '../../utils/recurrence';
 import { LIMITS, validateTask } from '../../utils/validation';
 import { noteTitle } from '../../utils/notes';
+import { meetingTitle } from '../../utils/meetings';
 import { cx, newId } from '../../utils/cx';
 import { Modal } from '../ui/Modal';
 import { Button, IconButton } from '../ui/Button';
@@ -57,7 +58,7 @@ function newDraft(defaults, settings, todayKey) {
 const PRIORITY_OPTIONS = PRIORITIES.map((p) => ({ ...p, tone: p.value }));
 
 export function TaskEditorModal({ task, defaults = {}, onClose }) {
-  const { settings, notes } = usePlanner();
+  const { settings, notes, meetings } = usePlanner();
   const { todayKey, now } = useClock();
   const toast = useToast();
   const navigate = useNavigate();
@@ -181,7 +182,7 @@ export function TaskEditorModal({ task, defaults = {}, onClose }) {
   const reminderPreview = reminderTarget({ dueDate: draft.dueDate, dueTime: draft.dueTime, reminder: draft.reminder });
 
   // Linked notes (stored on the notes, so they work from both sides)
-  const linkedNotes = isEdit ? notes.filter((n) => n.linkedTaskIds?.includes(task.id)) : [];
+  const linkedNotes = isEdit ? [...notes, ...meetings].filter((n) => n.linkedTaskIds?.includes(task.id)) : [];
   const linkableNotes = isEdit
     ? notes.filter((n) => !n.linkedTaskIds?.includes(task.id)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     : [];
@@ -203,7 +204,7 @@ export function TaskEditorModal({ task, defaults = {}, onClose }) {
       return;
     }
     onClose();
-    navigate(`/notes?id=${id}`);
+    navigate(meetings.some((m) => m.id === id) ? `/meetings?id=${id}` : `/notes?id=${id}`);
   };
 
   const footer = (
@@ -430,8 +431,8 @@ export function TaskEditorModal({ task, defaults = {}, onClose }) {
                 {linkedNotes.map((n) => (
                   <li key={n.id}>
                     <button type="button" className="linked-list__open" onClick={() => openNote(n.id)}>
-                      <NotebookPen size={14} aria-hidden />
-                      {noteTitle(n)}
+                      {n.kind === 'meeting' ? <Users size={14} aria-hidden /> : <NotebookPen size={14} aria-hidden />}
+                      {n.kind === 'meeting' ? `Meeting: ${meetingTitle(n)}` : noteTitle(n)}
                     </button>
                     <IconButton
                       icon={X}

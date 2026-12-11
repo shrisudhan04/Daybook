@@ -16,6 +16,10 @@ export const ACTIVITY_LABELS = {
   note_updated: 'Edited note',
   note_deleted: 'Moved note to trash',
   note_restored: 'Restored note',
+  meeting_created: 'Added meeting',
+  meeting_updated: 'Edited meeting',
+  meeting_deleted: 'Moved meeting to trash',
+  meeting_restored: 'Restored meeting',
 };
 
 /** Appends to the history log. Call inside a transaction that includes db.activity. */
@@ -25,7 +29,7 @@ export async function logActivity(type, entity, detail = null) {
     id: newId(),
     type,
     entityId: entity.id,
-    title: entity.title?.trim() || (type.startsWith('note') ? 'Untitled note' : 'Untitled task'),
+    title: entity.title?.trim() || (type.startsWith('note') ? 'Untitled note' : type.startsWith('meeting') ? 'Untitled meeting' : 'Untitled task'),
     detail,
     at: at.toISOString(),
     day: toDayKey(at),

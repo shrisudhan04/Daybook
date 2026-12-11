@@ -7,6 +7,9 @@ import { recordTombstone } from '../sync/tracking';
 
 const nowIso = () => new Date().toISOString();
 
+// Meetings are notes too (kind: 'meeting'); their history entries say "meeting".
+const kindOf = (note) => (note.kind === 'meeting' ? 'meeting' : 'note');
+
 function cleanTags(tags = []) {
   const seen = new Set();
   return tags
@@ -25,6 +28,7 @@ export async function createNote(input = {}) {
     category: input.category || null,
     pinned: !!input.pinned,
     linkedTaskIds: input.linkedTaskIds || [],
+    ...(input.kind ? { kind: input.kind, meeting: input.meeting } : {}),
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
@@ -33,7 +37,7 @@ export async function createNote(input = {}) {
   if (Object.keys(errors).length) throw new ValidationError(errors);
   await db.transaction('rw', db.notes, db.activity, async () => {
     await db.notes.add(note);
-    await logActivity('note_created', note);
+    await logActivity(`${kindOf(note)}_created`, note);
   });
   return note;
 }
@@ -54,9 +58,9 @@ export async function updateNote(id, patch) {
     const loggedToday = await db.activity
       .where('entityId')
       .equals(id)
-      .filter((a) => a.day === today && (a.type === 'note_updated' || a.type === 'note_created'))
+      .filter((a) => a.day === today && (a.type.endsWith('_updated') || a.type.endsWith('_created')))
       .count();
-    if (!loggedToday) await logActivity('note_updated', next);
+    if (!loggedToday) await logActivity(`${kindOf(next)}_updated`, next);
     return next;
   });
 }
@@ -84,7 +88,7 @@ export async function softDeleteNote(id) {
     const note = await db.notes.get(id);
     if (!note) return;
     await db.notes.update(id, { deletedAt: nowIso() });
-    await logActivity('note_deleted', note);
+    await logActivity(`${kindOf(note)}_deleted`, note);
   });
 }
 
@@ -93,7 +97,7 @@ export async function restoreNote(id) {
     const note = await db.notes.get(id);
     if (!note) throw new Error('This note was deleted permanently.');
     await db.notes.update(id, { deletedAt: null });
-    await logActivity('note_restored', note);
+    await logActivity(`${kindOf(note)}_restored`, note);
   });
 }
 

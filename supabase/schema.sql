@@ -20,6 +20,12 @@ create index if not exists daybook_records_pull on public.daybook_records (user_
 
 alter table public.daybook_records enable row level security;
 
+-- Newer Supabase projects no longer give API roles access to new tables by
+-- default. Signed-in users get exactly what sync needs; the policies below still
+-- limit them to their own rows. Signed-out visitors get nothing.
+revoke all on public.daybook_records from anon;
+grant select, insert, update on public.daybook_records to authenticated;
+
 drop policy if exists "own rows: read" on public.daybook_records;
 create policy "own rows: read" on public.daybook_records
   for select to authenticated using (user_id = (select auth.uid()));

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { format } from 'date-fns';
-import { CalendarSearch, ChevronLeft, ChevronRight, NotebookPen } from 'lucide-react';
+import { CalendarSearch, ChevronLeft, ChevronRight, NotebookPen, Users } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -16,6 +16,7 @@ import { RANGES, completedByCategory, productivity, streak } from '../utils/stat
 import { addDaysKey, fullDate, relativeDay, toDayKey } from '../utils/date';
 import { completedDay, isOpen } from '../utils/taskLogic';
 import { noteExcerpt, noteTitle } from '../utils/notes';
+import { meetingTitle } from '../utils/meetings';
 import { plural } from '../utils/cx';
 
 const SERIES = [
@@ -24,7 +25,7 @@ const SERIES = [
 ];
 
 export default function History() {
-  const { tasks, notes, settings, loading } = usePlanner();
+  const { tasks, notes, meetings, settings, loading } = usePlanner();
   const { now, todayKey } = useClock();
   const navigate = useNavigate();
   const [range, setRange] = useState('day');
@@ -49,9 +50,12 @@ export default function History() {
     .filter((t) => completedDay(t) === day && t.dueDate !== day)
     .sort((a, b) => a.completedAt.localeCompare(b.completedAt));
   const activity = useLiveQuery(() => activityForDay(day), [day]) || [];
-  const editedNoteIds = new Set(activity.filter((a) => a.type.startsWith('note_')).map((a) => a.entityId));
-  const notesThatDay = notes
-    .filter((n) => toDayKey(new Date(n.createdAt)) === day || editedNoteIds.has(n.id))
+  const editedNoteIds = new Set(
+    activity.filter((a) => a.type.startsWith('note_') || a.type.startsWith('meeting_')).map((a) => a.entityId),
+  );
+  // Notes written or edited that day, and meetings held, written or edited that day.
+  const notesThatDay = [...notes, ...meetings]
+    .filter((n) => toDayKey(new Date(n.createdAt)) === day || editedNoteIds.has(n.id) || n.meeting?.date === day)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const doneOfPlanned = plannedThatDay.filter((t) => !isOpen(t)).length;
 
@@ -169,15 +173,19 @@ export default function History() {
           </section>
 
           <section aria-label="Notes from that day">
-            <h3 className="task-group__label">Notes written or edited</h3>
+            <h3 className="task-group__label">Notes and meetings</h3>
             {notesThatDay.length ? (
               <ul className="mini-notes">
                 {notesThatDay.map((n) => (
                   <li key={n.id}>
-                    <button type="button" className="mini-note" onClick={() => navigate(`/notes?id=${n.id}`)}>
+                    <button
+                      type="button"
+                      className="mini-note"
+                      onClick={() => navigate(n.kind === 'meeting' ? `/meetings?id=${n.id}` : `/notes?id=${n.id}`)}
+                    >
                       <span className="mini-note__title">
-                        <NotebookPen size={12} aria-hidden />
-                        {noteTitle(n)}
+                        {n.kind === 'meeting' ? <Users size={12} aria-hidden /> : <NotebookPen size={12} aria-hidden />}
+                        {n.kind === 'meeting' ? `Meeting: ${meetingTitle(n)}` : noteTitle(n)}
                       </span>
                       {noteExcerpt(n, 90) && <span className="mini-note__excerpt">{noteExcerpt(n, 90)}</span>}
                     </button>
@@ -185,7 +193,7 @@ export default function History() {
                 ))}
               </ul>
             ) : (
-              <p className="hint">No notes from this day.</p>
+              <p className="hint">No notes or meetings from this day.</p>
             )}
           </section>
 

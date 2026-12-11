@@ -27,7 +27,12 @@ import { startSync } from '../sync/syncService';
 export function PlannerProvider({ children }) {
   const settings = useSettings();
   const tasks = useLiveQuery(() => db.tasks.filter((t) => !t.deletedAt).toArray(), []);
-  const notes = useLiveQuery(() => db.notes.filter((n) => !n.deletedAt).toArray(), []);
+  const allNotes = useLiveQuery(() => db.notes.filter((n) => !n.deletedAt).toArray(), []);
+  // Meetings are stored as notes but shown on their own page.
+  const [notes, meetings] = useMemo(
+    () => (allNotes ? [allNotes.filter((n) => n.kind !== 'meeting'), allNotes.filter((n) => n.kind === 'meeting')] : []),
+    [allNotes],
+  );
   const { todayKey } = useClock();
   const toast = useToast();
 
@@ -85,6 +90,7 @@ export function PlannerProvider({ children }) {
       settings,
       tasks: tasks ?? [],
       notes: notes ?? [],
+      meetings: meetings ?? [],
       loading: tasks === undefined || notes === undefined || !settings.loaded,
       openTaskEditor,
       closeTaskEditor,
@@ -92,7 +98,7 @@ export function PlannerProvider({ children }) {
       activeReminders,
       voice,
     }),
-    [settings, tasks, notes, openTaskEditor, closeTaskEditor, openQuickAdd, activeReminders, voice],
+    [settings, tasks, notes, meetings, openTaskEditor, closeTaskEditor, openQuickAdd, activeReminders, voice],
   );
 
   const editingTask = editor?.taskId ? (tasks || []).find((t) => t.id === editor.taskId) : null;
