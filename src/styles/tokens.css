@@ -1,0 +1,134 @@
+/*
+  Daybook tokens.
+  Cool "paper" surfaces with an ink-blue accent: a planner page, not a SaaS console.
+  Fraunces carries dates and page titles; Onest does the work everywhere else.
+*/
+:root {
+  --font-ui: 'Onest Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.375rem;
+  --text-xl: 1.875rem;
+  --text-2xl: 2.5rem;
+  --text-hero: clamp(4.5rem, 9vw, 7.5rem);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
+
+  --sidebar-w: 244px;
+  --content-max: 1240px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur: 160ms;
+
+  /* Light */
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --surface-2: #f7f8fa;
+  --surface-sunken: #e5e9f0;
+  --border: #dde2ea;
+  --border-strong: #c3cad6;
+  --text: #182034;
+  --text-2: #4a5468;
+  --text-3: #6f788b;
+  --accent: #2f55d4;
+  --accent-hover: #2445b4;
+  --accent-soft: #e6ecfc;
+  --accent-text: #2442a8;
+  --on-accent: #ffffff;
+  --marker: #fff0a8; /* highlighter for "now" and today */
+  --marker-text: #5c4a00;
+  --focus: #2f55d4;
+
+  --danger: #c4372f;
+  --danger-soft: #fbe9e7;
+  --warning: #9a6a00;
+  --warning-soft: #fdf1d8;
+  --success: #1f7a44;
+  --success-soft: #e3f3e9;
+
+  --prio-high: #d4402f;
+  --prio-medium: #d08a00;
+  --prio-low: #6f88a8;
+
+  /* Category slots, fixed order (validated categorical palette) */
+  --cat-1: #257de0;
+  --cat-2: #f47230;
+  --cat-3: #00b894;
+  --cat-4: #f2a600;
+  --cat-5: #ee7fac;
+  --cat-6: #008a17;
+  --cat-7: #6a4ce2;
+  --cat-8: #ec4647;
+
+  --chart-done: #257de0;
+  --chart-open: #f47230;
+  --chart-grid: #e3e7ee;
+
+  --shadow-1: 0 1px 2px rgba(24, 32, 52, 0.06);
+  --shadow-pop: 0 18px 40px -12px rgba(24, 32, 52, 0.28), 0 2px 6px rgba(24, 32, 52, 0.08);
+  --backdrop: rgba(16, 22, 38, 0.42);
+}
+
+:root[data-theme='dark'] {
+  --bg: #0d1220;
+  --surface: #141a2a;
+  --surface-2: #192033;
+  --surface-sunken: #0a0e19;
+  --border: #242d43;
+  --border-strong: #36415e;
+  --text: #e5e9f3;
+  --text-2: #a8b1c5;
+  --text-3: #8089a0;
+  --accent: #7f97f8;
+  --accent-hover: #9aadfb;
+  --accent-soft: #1d2850;
+  --accent-text: #a9b9fb;
+  --on-accent: #0d1220;
+  --marker: #4a4114;
+  --marker-text: #fbe68a;
+  --focus: #9aadfb;
+
+  --danger: #f2766d;
+  --danger-soft: #3a1c1d;
+  --warning: #f0b43c;
+  --warning-soft: #352a12;
+  --success: #4fc17e;
+  --success-soft: #15301f;
+
+  --prio-high: #f2766d;
+  --prio-medium: #f0b43c;
+  --prio-low: #8ea3c2;
+
+  --cat-1: #338ced;
+  --cat-2: #e76624;
+  --cat-3: #00a888;
+  --cat-4: #d28e05;
+  --cat-5: #e24d8b;
+  --cat-6: #0aac23;
+  --cat-7: #9887ef;
+  --cat-8: #eb6263;
+
+  --chart-done: #338ced;
+  --chart-open: #e76624;
+  --chart-grid: #222a3e;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-pop: 0 18px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --backdrop: rgba(3, 6, 14, 0.62);
+}

@@ -1,0 +1,193 @@
+import { useMemo, useState } from 'react';
+import { addDays, addMonths, addWeeks, endOfWeek, format, startOfWeek } from 'date-fns';
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { usePlanner } from '../context/plannerContextObject';
+import { useClock } from '../context/ClockContext';
+import { useToast } from '../context/ToastContext';
+import { PageHeader } from '../components/layout/PageHeader';
+import { MonthView } from '../components/calendar/MonthView';
+import { WeekView } from '../components/calendar/WeekView';
+import { DayView } from '../components/calendar/DayView';
+import { CalendarReminder, indexByDay } from '../components/calendar/CalendarItems';
+import { TaskRow } from '../components/tasks/TaskRow';
+import { Segmented } from '../components/ui/Segmented';
+import { Button, IconButton } from '../components/ui/Button';
+import { EmptyState } from '../components/ui/misc';
+import { rescheduleTask } from '../services/taskService';
+import { fromDayKey, fullDate, relativeDayInline, toDayKey } from '../utils/date';
+
+const VIEWS = [
+  { value: 'month', label: 'Month' },
+  { value: 'week', label: 'Week' },
+  { value: 'day', label: 'Day' },
+];
+
+function readSaved() {
+  try {
+    return localStorage.getItem('daybook-calendar-view') || 'month';
+  } catch {
+    return 'month';
+  }
+}
+
+export default function Calendar() {
+  const { tasks, settings, loading, openTaskEditor } = usePlanner();
+  const { now, todayKey } = useClock();
+  const toast = useToast();
+  const [view, setViewState] = useState(readSaved);
+  const [cursor, setCursor] = useState(todayKey);
+  const [selected, setSelected] = useState(todayKey);
+  const weekStartsOn = settings.weekStartsOn;
+
+  const index = useMemo(() => indexByDay(tasks), [tasks]);
+
+  const setView = (v) => {
+    setViewState(v);
+    try {
+      localStorage.setItem('daybook-calendar-view', v);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const step = (dir) => {
+    const date = fromDayKey(cursor);
+    const next = view === 'month' ? addMonths(date, dir) : view === 'week' ? addWeeks(date, dir) : addDays(date, dir);
+    setCursor(toDayKey(next));
+    if (view === 'day') setSelected(toDayKey(next));
+  };
+  const goToday = () => {
+    setCursor(todayKey);
+    setSelected(todayKey);
+  };
+
+  const create = (dueDate, dueTime = null) => openTaskEditor(null, { dueDate, dueTime });
+
+  const onDropTask = async (id, dueDate, dueTime) => {
+    const task = tasks.find((t) => t.id === id);
+    if (!task || (task.dueDate === dueDate && (dueTime === undefined || task.dueTime === dueTime))) return;
+    try {
+      await rescheduleTask(id, dueDate, dueTime);
+      toast.success(`Moved "${task.title}" to ${relativeDayInline(dueDate, todayKey)}.`);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const openDay = (key) => {
+    setCursor(key);
+    setSelected(key);
+    setView('day');
+  };
+
+  const date = fromDayKey(cursor);
+  const title =
+    view === 'month'
+      ? format(date, 'MMMM yyyy')
+      : view === 'week'
+        ? `${format(startOfWeek(date, { weekStartsOn }), 'MMM d')} to ${format(endOfWeek(date, { weekStartsOn }), 'MMM d, yyyy')}`
+        : fullDate(cursor);
+
+  if (loading) return <div className="page page--loading" aria-busy="true" />;
+
+  const agendaTasks = index.byDay.get(selected) || [];
+  const agendaReminders = index.reminders.get(selected) || [];
+
+  return (
+    <div className="page page--calendar">
+      <PageHeader
+        title="Calendar"
+        subtitle="Drag a task to another day to reschedule it. Double-click a day to add one."
+        actions={
+          <Button variant="primary" icon={Plus} onClick={() => create(view === 'month' ? selected : cursor)}>
+            New task
+          </Button>
+        }
+      />
+      <div className="cal-toolbar">
+        <div className="cal-toolbar__nav">
+          <IconButton icon={ChevronLeft} label={`Previous ${view}`} onClick={() => step(-1)} />
+          <IconButton icon={ChevronRight} label={`Next ${view}`} onClick={() => step(1)} />
+          <Button size="sm" icon={CalendarDays} onClick={goToday}>
+            Today
+          </Button>
+          <h2 className="cal-toolbar__title" aria-live="polite">
+            {title}
+          </h2>
+        </div>
+        <Segmented label="Calendar view" value={view} onChange={setView} options={VIEWS} />
+      </div>
+
+      <div className="cal-legend" aria-hidden>
+        <span><i className="swatch swatch--high" />High</span>
+        <span><i className="swatch swatch--medium" />Medium</span>
+        <span><i className="swatch swatch--low" />Low</span>
+        <span><i className="swatch swatch--overdue" />Overdue</span>
+        <span><i className="swatch swatch--reminder" />Reminder</span>
+      </div>
+
+      {view === 'month' && (
+        <div className="cal-month-layout">
+          <MonthView
+            cursor={cursor}
+            index={index}
+            now={now}
+            todayKey={todayKey}
+            weekStartsOn={weekStartsOn}
+            selected={selected}
+            onSelect={setSelected}
+            onCreate={create}
+            onOpen={openTaskEditor}
+            onDropTask={onDropTask}
+          />
+          <aside className="agenda" aria-label={`Agenda for ${fullDate(selected)}`}>
+            <header className="agenda__header">
+              <h3>{fullDate(selected)}</h3>
+              <Button size="sm" icon={Plus} onClick={() => create(selected)}>
+                Add
+              </Button>
+            </header>
+            {agendaTasks.length ? (
+              <ul className="task-list">
+                {agendaTasks.map((t) => (
+                  <TaskRow key={t.id} task={t} showDate={false} dense />
+                ))}
+              </ul>
+            ) : (
+              <EmptyState icon={CalendarDays} title="Nothing planned" compact>
+                {selected < todayKey ? 'No tasks were due on this day.' : 'Add a task for this day.'}
+              </EmptyState>
+            )}
+            {agendaReminders.length > 0 && (
+              <div className="agenda__reminders">
+                <h4 className="task-group__label">Reminders</h4>
+                {agendaReminders.map((r) => (
+                  <CalendarReminder key={r.task.id} item={r} onOpen={openTaskEditor} />
+                ))}
+              </div>
+            )}
+            <Button size="sm" variant="ghost" onClick={() => openDay(selected)}>
+              Open day view
+            </Button>
+          </aside>
+        </div>
+      )}
+      {view === 'week' && (
+        <WeekView
+          cursor={cursor}
+          index={index}
+          now={now}
+          todayKey={todayKey}
+          weekStartsOn={weekStartsOn}
+          onCreate={create}
+          onOpen={openTaskEditor}
+          onOpenDay={openDay}
+          onDropTask={onDropTask}
+        />
+      )}
+      {view === 'day' && (
+        <DayView dayKey={cursor} index={index} now={now} todayKey={todayKey} onCreate={create} onOpen={openTaskEditor} onDropTask={onDropTask} />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,94 @@
+import { Bell, Repeat } from 'lucide-react';
+import { formatTime, toDayKey } from '../../utils/date';
+import { isOpen, isOverdue, reminderTarget } from '../../utils/taskLogic';
+import { cx } from '../../utils/cx';
+
+export const DRAG_TYPE = 'application/x-daybook-task';
+
+/** Indexes tasks by due day, and reminders by the day they go off when that differs from the due day. */
+export function indexByDay(tasks) {
+  const byDay = new Map();
+  const reminders = new Map();
+  for (const t of tasks) {
+    if (t.dueDate) {
+      if (!byDay.has(t.dueDate)) byDay.set(t.dueDate, []);
+      byDay.get(t.dueDate).push(t);
+    }
+    const at = isOpen(t) ? reminderTarget(t) : null;
+    if (at) {
+      const day = toDayKey(at);
+      if (day !== t.dueDate) {
+        if (!reminders.has(day)) reminders.set(day, []);
+        reminders.get(day).push({ task: t, at });
+      }
+    }
+  }
+  for (const list of byDay.values()) {
+    list.sort((a, b) => Number(!isOpen(a)) - Number(!isOpen(b)) || (a.dueTime || '99').localeCompare(b.dueTime || '99'));
+  }
+  return { byDay, reminders };
+}
+
+export function CalendarTask({ task, now, onOpen, showTime = true, draggable = true }) {
+  const done = !isOpen(task);
+  const overdue = isOverdue(task, now);
+  return (
+    <button
+      type="button"
+      className={cx('cal-task', `cal-task--${task.priority}`, done && 'is-done', overdue && 'is-overdue')}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen(task);
+      }}
+      draggable={draggable && !done}
+      onDragStart={(e) => {
+        e.dataTransfer.setData(DRAG_TYPE, task.id);
+        e.dataTransfer.effectAllowed = 'move';
+      }}
+      title={`${task.title}${task.dueTime ? ` at ${formatTime(task.dueTime)}` : ''}${overdue ? ' (overdue)' : ''}`}
+    >
+      {showTime && task.dueTime && <span className="cal-task__time">{formatTime(task.dueTime).replace(':00', '')}</span>}
+      <span className="cal-task__title">{task.title}</span>
+      {task.recurrence !== 'none' && <Repeat size={11} aria-label="Repeats" />}
+    </button>
+  );
+}
+
+export function CalendarReminder({ item, onOpen }) {
+  return (
+    <button
+      type="button"
+      className="cal-reminder"
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen(item.task);
+      }}
+      title={`Reminder: ${item.task.title}`}
+    >
+      <Bell size={11} aria-hidden />
+      <span className="cal-task__time">{formatTime(`${String(item.at.getHours()).padStart(2, '0')}:${String(item.at.getMinutes()).padStart(2, '0')}`).replace(':00', '')}</span>
+      <span className="cal-task__title">{item.task.title}</span>
+    </button>
+  );
+}
+
+/** Props that turn an element into a drop target for rescheduling. */
+export function dropTarget(onDropTask, setOver, key) {
+  return {
+    onDragOver: (e) => {
+      if (![...e.dataTransfer.types].includes(DRAG_TYPE)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      setOver(key);
+    },
+    onDragLeave: () => setOver((k) => (k === key ? null : k)),
+    onDrop: (e) => {
+      const id = e.dataTransfer.getData(DRAG_TYPE);
+      setOver(null);
+      if (id) {
+        e.preventDefault();
+        onDropTask(id, key);
+      }
+    },
+  };
+}

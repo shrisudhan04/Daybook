@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "daybook",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "C:/Users/ShriSudhanBoobathi/Projects/daily-planner", "run", "dev"],
+      "port": 5174
+    }
+  ]
+}

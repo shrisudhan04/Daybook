@@ -1,0 +1,100 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db/database';
+import { useClock } from './ClockContext';
+import { useToast } from './ToastContext';
+import { useSettings } from '../hooks/useSettings';
+import { useTheme } from '../hooks/useTheme';
+import { useShortcuts } from '../hooks/useShortcuts';
+import { useReminderEngine } from '../hooks/useReminderEngine';
+import { rolloverTasks } from '../services/taskService';
+import { updateSettings } from '../services/settingsService';
+import { plural } from '../utils/cx';
+import { TaskEditorModal } from '../components/tasks/TaskEditorModal';
+import { QuickAddPalette } from '../components/tasks/QuickAddPalette';
+import { ReminderTray } from '../components/reminders/ReminderTray';
+import { PlannerContext } from './plannerContextObject';
+
+
+
+/**
+ * App-wide state: live tasks and notes from IndexedDB, settings, the task editor,
+ * the quick-add palette, reminders, and the daily rollover of unfinished tasks.
+ */
+export function PlannerProvider({ children }) {
+  const settings = useSettings();
+  const tasks = useLiveQuery(() => db.tasks.filter((t) => !t.deletedAt).toArray(), []);
+  const notes = useLiveQuery(() => db.notes.filter((n) => !n.deletedAt).toArray(), []);
+  const { todayKey } = useClock();
+  const toast = useToast();
+
+  const [editor, setEditor] = useState(null); // { taskId, defaults }
+  const [quickAdd, setQuickAdd] = useState(null); // 'task' | 'note'
+
+  useTheme(settings.theme);
+
+  // When the date changes (or on first open of a new day), unfinished tasks from
+  // earlier days are flagged as carried over. They are never dropped.
+  useEffect(() => {
+    if (!settings.loaded) return;
+    let cancelled = false;
+    rolloverTasks(todayKey)
+      .then((count) => {
+        if (cancelled) return;
+        if (count > 0) {
+          toast.push({ message: `${plural(count, 'unfinished task')} from earlier carried over to Pending.`, duration: 6000 });
+        }
+        if (settings.lastRolloverDay !== todayKey) return updateSettings({ lastRolloverDay: todayKey });
+        return null;
+      })
+      .catch((err) => toast.error(`Couldn't carry over unfinished tasks: ${err.message}`));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayKey, settings.loaded]);
+
+  const openTaskEditor = useCallback((taskOrId = null, defaults = {}) => {
+    const taskId = typeof taskOrId === 'string' ? taskOrId : taskOrId?.id ?? null;
+    setQuickAdd(null);
+    setEditor({ taskId, defaults, key: Date.now() });
+  }, []);
+  const closeTaskEditor = useCallback(() => setEditor(null), []);
+  const openQuickAdd = useCallback((mode = 'task') => setQuickAdd(mode), []);
+
+  const activeReminders = useReminderEngine(tasks, settings, { onOpenTask: openTaskEditor, toast });
+
+  useShortcuts({
+    t: () => setQuickAdd('task'),
+    n: () => setQuickAdd('note'),
+    'mod+k': () => setQuickAdd((m) => m || 'task'),
+  });
+
+  const value = useMemo(
+    () => ({
+      settings,
+      tasks: tasks ?? [],
+      notes: notes ?? [],
+      loading: tasks === undefined || notes === undefined || !settings.loaded,
+      openTaskEditor,
+      closeTaskEditor,
+      openQuickAdd,
+      activeReminders,
+    }),
+    [settings, tasks, notes, openTaskEditor, closeTaskEditor, openQuickAdd, activeReminders],
+  );
+
+  const editingTask = editor?.taskId ? (tasks || []).find((t) => t.id === editor.taskId) : null;
+
+  return (
+    <PlannerContext.Provider value={value}>
+      {children}
+      {editor && (editor.taskId === null || editingTask) && (
+        <TaskEditorModal key={editor.key} task={editingTask} defaults={editor.defaults} onClose={closeTaskEditor} />
+      )}
+      {quickAdd && <QuickAddPalette mode={quickAdd} onModeChange={setQuickAdd} onClose={() => setQuickAdd(null)} />}
+      <ReminderTray reminders={activeReminders} />
+    </PlannerContext.Provider>
+  );
+}
+

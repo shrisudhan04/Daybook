@@ -1,0 +1,424 @@
+import { useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { BellRing, Download, Monitor, Moon, Pencil, Plus, RotateCcw, Sun, Trash2, Upload, X, Check } from 'lucide-react';
+import { db } from '../db/database';
+import { usePlanner } from '../context/plannerContextObject';
+import { useClock } from '../context/ClockContext';
+import { useToast } from '../context/ToastContext';
+import { PageHeader } from '../components/layout/PageHeader';
+import { Segmented } from '../components/ui/Segmented';
+import { Button, IconButton } from '../components/ui/Button';
+import { Field } from '../components/ui/Field';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { CategoryDot, Panel } from '../components/ui/misc';
+import { addCategory, removeCategory, renameCategory, updateSettings } from '../services/settingsService';
+import { downloadJson, exportBackup, importBackup } from '../services/backupService';
+import { notificationPermission, requestNotificationPermission, showNotification } from '../services/notificationService';
+import { purgeTask, restoreTask } from '../services/taskService';
+import { purgeNote, restoreNote } from '../services/noteService';
+import { Modal } from '../components/ui/Modal';
+import { REMINDER_PRESETS } from '../utils/taskLogic';
+import { LIMITS } from '../utils/validation';
+import { formatMoment } from '../utils/date';
+import { noteTitle } from '../utils/notes';
+import { plural } from '../utils/cx';
+
+function NameField({ value }) {
+  const toast = useToast();
+  const [name, setName] = useState(value);
+  const [error, setError] = useState('');
+  const save = async (e) => {
+    e.preventDefault();
+    if (name.trim().length > LIMITS.name) return setError(`Keep it under ${LIMITS.name} characters.`);
+    try {
+      await updateSettings({ name: name.trim() });
+      setError('');
+      toast.success(name.trim() ? `Saved. Hello, ${name.trim()}.` : 'Name removed from the greeting.');
+    } catch (err) {
+      setError(err.message);
+    }
+    return undefined;
+  };
+  return (
+    <form className="settings-row" onSubmit={save}>
+      <Field label="Your name" hint="Used in the dashboard greeting." error={error}>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={LIMITS.name + 10} placeholder="What should Daybook call you?" />
+      </Field>
+      <Button type="submit" variant="primary" disabled={name.trim() === value}>
+        Save name
+      </Button>
+    </form>
+  );
+}
+
+function CategoryRow({ category, usage }) {
+  const toast = useToast();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(category.name);
+  const [error, setError] = useState('');
+  const [confirm, setConfirm] = useState(false);
+
+  const save = async (e) => {
+    e.preventDefault();
+    try {
+      if (name.trim() !== category.name) await renameCategory(category.name, name);
+      setEditing(false);
+      setError('');
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  const remove = async () => {
+    try {
+      await removeCategory(category.name);
+      toast.push({ message: `Deleted the "${category.name}" category.` });
+    } catch (err) {
+      toast.error(err.message);
+    }
+    setConfirm(false);
+  };
+
+  return (
+    <li className="category-row">
+      <CategoryDot slot={category.slot} />
+      {editing ? (
+        <form className="category-row__form" onSubmit={save}>
+          <input className="input input--sm" value={name} onChange={(e) => setName(e.target.value)} aria-label="Category name" autoFocus />
+          <IconButton icon={Check} label="Save name" type="submit" />
+          <IconButton icon={X} label="Cancel" onClick={() => { setEditing(false); setName(category.name); setError(''); }} />
+          {error && <p className="field__error">{error}</p>}
+        </form>
+      ) : (
+        <>
+          <span className="category-row__name">{category.name}</span>
+          <span className="hint">{usage ? plural(usage, 'item') : 'Unused'}</span>
+          <IconButton icon={Pencil} label={`Rename ${category.name}`} onClick={() => setEditing(true)} />
+          <IconButton icon={Trash2} label={`Delete ${category.name}`} tone="danger" onClick={() => setConfirm(true)} />
+        </>
+      )}
+      {confirm && (
+        <ConfirmDialog
+          title={`Delete "${category.name}"?`}
+          message={usage ? `${plural(usage, 'task or note', 'tasks and notes')} will keep their content but lose this category.` : 'Nothing uses this category yet.'}
+          confirmLabel="Delete category"
+          onConfirm={remove}
+          onCancel={() => setConfirm(false)}
+        />
+      )}
+    </li>
+  );
+}
+
+export default function Settings() {
+  const { settings, tasks, notes } = usePlanner();
+  const { todayKey } = useClock();
+  const toast = useToast();
+  const fileRef = useRef(null);
+  const [newCategory, setNewCategory] = useState('');
+  const [categoryError, setCategoryError] = useState('');
+  const [permission, setPermission] = useState(notificationPermission);
+  const [pendingImport, setPendingImport] = useState(null);
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
+
+  const trashedTasks = useLiveQuery(() => db.tasks.filter((t) => !!t.deletedAt).toArray(), []) || [];
+  const trashedNotes = useLiveQuery(() => db.notes.filter((n) => !!n.deletedAt).toArray(), []) || [];
+  const trash = [
+    ...trashedTasks.map((t) => ({ kind: 'task', id: t.id, title: t.title, deletedAt: t.deletedAt })),
+    ...trashedNotes.map((n) => ({ kind: 'note', id: n.id, title: noteTitle(n), deletedAt: n.deletedAt })),
+  ].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+
+  const set = (patch) => updateSettings(patch).catch((err) => toast.error(err.message));
+
+  const toggleNotifications = async () => {
+    if (settings.browserNotifications) return set({ browserNotifications: false });
+    const result = await requestNotificationPermission();
+    setPermission(result);
+    if (result === 'granted') {
+      await set({ browserNotifications: true });
+      toast.success('Browser notifications are on.');
+    } else if (result === 'denied') {
+      toast.error('Notifications are blocked for this site. Allow them in your browser’s site settings, then try again.');
+    }
+    return undefined;
+  };
+
+  const testNotification = () => {
+    const shown = showNotification('Daybook test notification', { body: 'Reminders will look like this.', tag: 'daybook-test' });
+    if (!shown) toast.error('The browser did not show a notification. Check that notifications are allowed for this site.');
+  };
+
+  const add = async (e) => {
+    e.preventDefault();
+    try {
+      await addCategory(newCategory);
+      setNewCategory('');
+      setCategoryError('');
+    } catch (err) {
+      setCategoryError(err.message);
+    }
+  };
+
+  const doExport = async () => {
+    try {
+      const data = await exportBackup();
+      downloadJson(data, `daybook-backup-${todayKey}.json`);
+      toast.success(`Exported ${plural(data.tasks.length, 'task')} and ${plural(data.notes.length, 'note')}.`);
+    } catch (err) {
+      toast.error(`Export failed: ${err.message}`);
+    }
+  };
+
+  const pickFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (data?.app !== 'daybook') throw new Error("This file isn't a Daybook backup. Choose a file exported from Settings.");
+      setPendingImport({ data, name: file.name });
+    } catch (err) {
+      toast.error(err instanceof SyntaxError ? 'That file is not valid JSON.' : err.message);
+    }
+  };
+
+  const runImport = async (mode) => {
+    try {
+      const result = await importBackup(pendingImport.data, mode);
+      toast.success(`Imported ${plural(result.tasks, 'task')} and ${plural(result.notes, 'note')}.`);
+    } catch (err) {
+      toast.error(err.message);
+    }
+    setPendingImport(null);
+  };
+
+  const restore = (item) =>
+    (item.kind === 'task' ? restoreTask(item.id) : restoreNote(item.id))
+      .then(() => toast.success(`Restored "${item.title}".`))
+      .catch((err) => toast.error(err.message));
+  const purge = (item) => (item.kind === 'task' ? purgeTask(item.id) : purgeNote(item.id)).catch((err) => toast.error(err.message));
+  const emptyTrash = async () => {
+    try {
+      await Promise.all(trash.map(purge));
+      toast.push({ message: `Deleted ${plural(trash.length, 'item')} permanently.` });
+    } catch (err) {
+      toast.error(err.message);
+    }
+    setConfirmEmpty(false);
+  };
+
+  const usage = (name) => tasks.filter((t) => t.category === name).length + notes.filter((n) => n.category === name).length;
+
+  return (
+    <div className="page page--settings">
+      <PageHeader title="Settings" showSettingsLink={false} />
+
+      <div className="settings">
+        <Panel id="profile" title="Profile">
+          <NameField key={settings.name} value={settings.name} />
+        </Panel>
+
+        <Panel id="appearance" title="Appearance and calendar">
+          <div className="settings-row">
+            <div className="field">
+              <span className="field__label">Theme</span>
+              <Segmented
+                label="Theme"
+                value={settings.theme}
+                onChange={(theme) => set({ theme })}
+                options={[
+                  { value: 'light', label: 'Light', icon: Sun },
+                  { value: 'dark', label: 'Dark', icon: Moon },
+                  { value: 'system', label: 'System', icon: Monitor },
+                ]}
+              />
+            </div>
+          </div>
+          <div className="settings-row">
+            <div className="field">
+              <span className="field__label">Week starts on</span>
+              <Segmented
+                label="Week starts on"
+                value={settings.weekStartsOn}
+                onChange={(weekStartsOn) => set({ weekStartsOn })}
+                options={[
+                  { value: 1, label: 'Monday' },
+                  { value: 0, label: 'Sunday' },
+                  { value: 6, label: 'Saturday' },
+                ]}
+              />
+            </div>
+          </div>
+        </Panel>
+
+        <Panel id="notifications" title="Reminders and notifications">
+          <div className="settings-row settings-row--split">
+            <div>
+              <p className="settings-row__title">Browser notifications</p>
+              <p className="hint">
+                {permission === 'unsupported' && 'This browser does not support notifications. Reminders still appear inside Daybook.'}
+                {permission === 'denied' && 'Blocked for this site. Allow notifications in your browser’s site settings to use them.'}
+                {permission === 'default' && 'Your browser will ask for permission when you switch this on.'}
+                {permission === 'granted' && (settings.browserNotifications ? 'On. Reminders and deadlines appear as system notifications while Daybook is open.' : 'Allowed, but switched off.')}
+              </p>
+            </div>
+            <div className="settings-row__actions">
+              {permission === 'granted' && settings.browserNotifications && (
+                <Button size="sm" onClick={testNotification}>
+                  Send a test
+                </Button>
+              )}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.browserNotifications && permission === 'granted'}
+                className="switch"
+                disabled={permission === 'unsupported' || permission === 'denied'}
+                onClick={toggleNotifications}
+                aria-label="Browser notifications"
+              >
+                <span className="switch__thumb" />
+              </button>
+            </div>
+          </div>
+          <div className="form-grid">
+            <Field label="Warn me before a deadline" hint="For tasks with a due time.">
+              <select className="input" value={settings.deadlineWarningMin} onChange={(e) => set({ deadlineWarningMin: Number(e.target.value) })}>
+                <option value={0}>Don't warn me</option>
+                <option value={15}>15 minutes before</option>
+                <option value={30}>30 minutes before</option>
+                <option value={60}>1 hour before</option>
+                <option value={120}>2 hours before</option>
+              </select>
+            </Field>
+            <Field label="Default reminder for new tasks" hint="Applied to new tasks that have a due date.">
+              <select className="input" value={settings.defaultReminder} onChange={(e) => set({ defaultReminder: e.target.value })}>
+                {REMINDER_PRESETS.filter((o) => o.value !== 'custom').map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <p className="hint">
+            <BellRing size={12} aria-hidden /> Reminders go off while Daybook is open in a tab. Reminders missed while it was closed appear when you come back.
+          </p>
+        </Panel>
+
+        <Panel id="categories" title="Categories">
+          <ul className="category-list">
+            {settings.categories.map((c) => (
+              <CategoryRow key={c.name} category={c} usage={usage(c.name)} />
+            ))}
+          </ul>
+          <form className="settings-row" onSubmit={add}>
+            <Field label="New category" error={categoryError}>
+              <input
+                className="input"
+                value={newCategory}
+                onChange={(e) => {
+                  setNewCategory(e.target.value);
+                  setCategoryError('');
+                }}
+                placeholder="e.g. Errands"
+                maxLength={LIMITS.categoryName + 5}
+              />
+            </Field>
+            <Button type="submit" icon={Plus} disabled={!newCategory.trim()}>
+              Add category
+            </Button>
+          </form>
+        </Panel>
+
+        <Panel id="data" title="Your data">
+          <p className="hint">
+            Everything is stored in this browser&apos;s IndexedDB database on this device, so it survives refreshes and restarts.
+            Export a backup to move it to another browser or keep a copy.
+          </p>
+          <div className="settings-row settings-row--buttons">
+            <Button icon={Download} onClick={doExport}>
+              Export backup
+            </Button>
+            <Button icon={Upload} onClick={() => fileRef.current?.click()}>
+              Import backup
+            </Button>
+            <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={pickFile} />
+          </div>
+        </Panel>
+
+        <Panel
+          id="trash"
+          title="Trash"
+          action={
+            trash.length > 0 ? (
+              <Button size="sm" variant="ghost-danger" icon={Trash2} onClick={() => setConfirmEmpty(true)}>
+                Empty trash
+              </Button>
+            ) : null
+          }
+        >
+          {trash.length ? (
+            <ul className="trash-list">
+              {trash.map((item) => (
+                <li key={`${item.kind}-${item.id}`} className="trash-item">
+                  <span className="chip">{item.kind === 'task' ? 'Task' : 'Note'}</span>
+                  <span className="trash-item__title">{item.title}</span>
+                  <span className="hint">Deleted {formatMoment(new Date(item.deletedAt), todayKey)}</span>
+                  <Button size="sm" icon={RotateCcw} onClick={() => restore(item)}>
+                    Restore
+                  </Button>
+                  <IconButton icon={Trash2} label={`Delete "${item.title}" permanently`} tone="danger" onClick={() => purge(item)} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="hint">Deleted tasks and notes stay here until you remove them for good.</p>
+          )}
+        </Panel>
+
+        <Panel id="shortcuts" title="Keyboard shortcuts">
+          <dl className="shortcuts">
+            <div><dt><kbd>T</kbd></dt><dd>Quick add a task</dd></div>
+            <div><dt><kbd>N</kbd></dt><dd>Quick note</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Open quick add from anywhere</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Enter</kbd></dt><dd>Save the task or note you are writing</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>Close a dialog</dd></div>
+          </dl>
+        </Panel>
+      </div>
+
+      {pendingImport && (
+        <Modal
+          title="Import this backup?"
+          size="sm"
+          onRequestClose={() => setPendingImport(null)}
+          footer={
+            <>
+              <Button onClick={() => setPendingImport(null)}>Cancel</Button>
+              <Button variant="danger" onClick={() => runImport('replace')}>
+                Replace my data
+              </Button>
+              <Button variant="primary" onClick={() => runImport('merge')} data-autofocus>
+                Merge into my data
+              </Button>
+            </>
+          }
+        >
+          <p className="confirm__message">
+            "{pendingImport.name}" has {plural(pendingImport.data.tasks.length, 'task')} and {plural(pendingImport.data.notes.length, 'note')}.
+          </p>
+          <p className="hint">Merge keeps your current data and adds or updates items from the file. Replace deletes everything here first.</p>
+        </Modal>
+      )}
+      {confirmEmpty && (
+        <ConfirmDialog
+          title="Empty the trash?"
+          message={`${plural(trash.length, 'item')} will be deleted permanently. This can't be undone.`}
+          confirmLabel="Delete permanently"
+          onConfirm={emptyTrash}
+          onCancel={() => setConfirmEmpty(false)}
+        />
+      )}
+    </div>
+  );
+}

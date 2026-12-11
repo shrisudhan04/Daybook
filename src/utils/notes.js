@@ -1,0 +1,61 @@
+const escapeHtml = (s) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/**
+ * Turns a quick plain-text note into rich-text HTML. The first line is the title;
+ * lines starting "- " become bullets and "[ ] " / "[x] " become checklist items.
+ */
+export function noteFromPlainText(text) {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  while (lines.length && !lines[0].trim()) lines.shift();
+  const title = (lines.shift() || '').trim().slice(0, 200);
+  const html = [];
+  let list = null;
+  const close = () => {
+    if (list) html.push(list === 'task' ? '</ul>' : '</ul>');
+    list = null;
+  };
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    const task = line.match(/^\s*\[( |x|X)?\]\s+(.*)$/);
+    const bullet = line.match(/^\s*[-*]\s+(.*)$/);
+    if (task) {
+      if (list !== 'task') {
+        close();
+        html.push('<ul data-type="taskList">');
+        list = 'task';
+      }
+      const checked = (task[1] || '').toLowerCase() === 'x';
+      html.push(`<li data-type="taskItem" data-checked="${checked}"><p>${escapeHtml(task[2])}</p></li>`);
+    } else if (bullet) {
+      if (list !== 'bullet') {
+        close();
+        html.push('<ul>');
+        list = 'bullet';
+      }
+      html.push(`<li><p>${escapeHtml(bullet[1])}</p></li>`);
+    } else {
+      close();
+      if (line.trim()) html.push(`<p>${escapeHtml(line)}</p>`);
+    }
+  }
+  close();
+  return { title, content: html.join(''), contentText: lines.join('\n').trim() };
+}
+
+export const noteTitle = (note) => note.title?.trim() || 'Untitled note';
+
+export function noteExcerpt(note, length = 140) {
+  const text = (note.contentText || '').replace(/\s+/g, ' ').trim();
+  return text.length > length ? `${text.slice(0, length).trimEnd()}…` : text;
+}
+
+export function matchesNote(note, query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [note.title, note.contentText, note.category, ...(note.tags || [])]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+    .includes(q);
+}

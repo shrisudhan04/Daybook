@@ -1,0 +1,41 @@
+import { lazy, Suspense } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { ClockProvider } from './context/ClockContext';
+import { ToastProvider } from './context/ToastContext';
+import { PlannerProvider } from './context/PlannerContext';
+import { ErrorBoundary } from './components/ui/misc';
+import { AppLayout } from './components/layout/AppLayout';
+import Dashboard from './pages/Dashboard';
+import Tasks from './pages/Tasks';
+
+// The dashboard and task list load first; the rest (including the rich-text editor) load on demand.
+const Notes = lazy(() => import('./pages/Notes'));
+const Calendar = lazy(() => import('./pages/Calendar'));
+const History = lazy(() => import('./pages/History'));
+const Settings = lazy(() => import('./pages/Settings'));
+const loading = <div className="page page--loading" aria-busy="true" />;
+const later = (element) => <Suspense fallback={loading}>{element}</Suspense>;
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <ClockProvider>
+        <ToastProvider>
+          <PlannerProvider>
+            <Routes>
+              <Route element={<AppLayout />}>
+                <Route index element={<Dashboard />} />
+                <Route path="tasks" element={<Tasks />} />
+                <Route path="notes" element={later(<Notes />)} />
+                <Route path="calendar" element={later(<Calendar />)} />
+                <Route path="history" element={later(<History />)} />
+                <Route path="settings" element={later(<Settings />)} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Routes>
+          </PlannerProvider>
+        </ToastProvider>
+      </ClockProvider>
+    </ErrorBoundary>
+  );
+}

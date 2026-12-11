@@ -1,0 +1,343 @@
+.history-range {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.history-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+/* Chart */
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.chart__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.chart__legend {
+  display: flex;
+  gap: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.chart__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.chart__plot {
+  display: flex;
+  gap: var(--space-2);
+  height: 260px;
+}
+
+.chart__axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-bottom: 24px;
+  margin-top: -7px;
+  font-size: 0.6875rem;
+  color: var(--text-3);
+  text-align: right;
+  min-width: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.chart__grids {
+  position: absolute;
+  inset: 0 0 24px 0;
+}
+
+.chart__grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--chart-grid);
+}
+
+.chart__grid:first-child {
+  background: var(--border-strong);
+}
+
+.chart__bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+}
+
+.chart__col {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding-bottom: 24px;
+  border-radius: var(--radius-xs);
+}
+
+.chart__col:hover,
+.chart__col.is-active {
+  background: color-mix(in srgb, var(--surface-sunken) 55%, transparent);
+}
+
+.chart__stack {
+  width: min(28px, 70%);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+  transition: height 300ms var(--ease);
+}
+
+.chart__seg {
+  display: block;
+  min-height: 2px;
+  flex-basis: 0;
+}
+
+.chart__label {
+  position: absolute;
+  bottom: 4px;
+  font-size: 0.6875rem;
+  color: var(--text-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__tip {
+  position: absolute;
+  bottom: calc(100% - 20px);
+  left: 50%;
+  z-index: 6;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-xs);
+  text-align: left;
+  pointer-events: none;
+  transform: translateX(-20%);
+}
+
+.chart__tip--left {
+  transform: translateX(-85%);
+}
+
+.chart__tip strong {
+  font-size: var(--text-sm);
+}
+
+.chart__tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+}
+
+.chart__tip-row b {
+  margin-left: auto;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__caption {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+.bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.bar-list__row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.bar-list__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+
+.bar-list__track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+
+.bar-list__fill {
+  display: block;
+  height: 100%;
+  background: var(--chart-done);
+  border-radius: 4px;
+}
+
+.bar-list__value {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-list__value small {
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+/* Look back */
+.lookback__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.lookback__nav .input {
+  width: auto;
+}
+
+.lookback__title {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 560;
+}
+
+.lookback__summary {
+  color: var(--text-2);
+  margin-top: calc(var(--space-3) * -1);
+}
+
+.lookback__cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.lookback__cols > section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.activity {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-left: 2px solid var(--border);
+  margin-left: 4px;
+}
+
+.activity__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0 10px 14px;
+  font-size: var(--text-sm);
+}
+
+.activity__item::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 9px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+}
+
+.activity__item--task_completed::before {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.activity__item--task_carried::before {
+  border-color: var(--warning);
+}
+
+.activity__item--task_deleted::before,
+.activity__item--note_deleted::before {
+  border-color: var(--danger);
+}
+
+.activity__item time {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.activity__item q {
+  font-weight: 550;
+}
+
+@media (max-width: 1080px) {
+  .history-grid,
+  .lookback__cols {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .chart__plot {
+    height: 220px;
+  }
+  .chart__label {
+    font-size: 0.625rem;
+  }
+  /* Label every other period, always keeping the latest. */
+  .chart__col:nth-last-child(even) .chart__label {
+    visibility: hidden;
+  }
+  .lookback .panel__header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

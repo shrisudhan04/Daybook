@@ -1,0 +1,192 @@
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { NotebookPen, Pin, Plus, Search, SearchX } from 'lucide-react';
+import { usePlanner } from '../context/plannerContextObject';
+import { useClock } from '../context/ClockContext';
+import { useToast } from '../context/ToastContext';
+import { PageHeader } from '../components/layout/PageHeader';
+import { NoteEditor } from '../components/notes/NoteEditor';
+import { Button } from '../components/ui/Button';
+import { CategoryTag, EmptyState } from '../components/ui/misc';
+import { Segmented } from '../components/ui/Segmented';
+import { createNote } from '../services/noteService';
+import { matchesNote, noteExcerpt, noteTitle } from '../utils/notes';
+import { relativeDay, toDayKey } from '../utils/date';
+import { cx, plural } from '../utils/cx';
+
+export default function Notes() {
+  const { notes, settings, loading } = usePlanner();
+  const { todayKey } = useClock();
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const selectedId = params.get('id');
+
+  const [query, setQuery] = useState('');
+  const [scope, setScope] = useState('all');
+  const [category, setCategory] = useState('all');
+  const [tag, setTag] = useState('');
+
+  const allTags = useMemo(
+    () => [...new Set(notes.flatMap((n) => n.tags))].sort((a, b) => a.localeCompare(b)),
+    [notes],
+  );
+
+  const visible = useMemo(
+    () =>
+      notes
+        .filter((n) => matchesNote(n, query))
+        .filter((n) => scope !== 'pinned' || n.pinned)
+        .filter((n) => scope !== 'linked' || n.linkedTaskIds.length > 0)
+        .filter((n) => category === 'all' || (category === 'none' ? !n.category : n.category === category))
+        .filter((n) => !tag || n.tags.includes(tag))
+        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt)),
+    [notes, query, scope, category, tag],
+  );
+
+  const selected = notes.find((n) => n.id === selectedId);
+  const select = (id) => setParams(id ? { id } : {}, { replace: !id });
+
+  const newNote = async () => {
+    try {
+      const note = await createNote({
+        category: category !== 'all' && category !== 'none' ? category : null,
+        tags: tag ? [tag] : [],
+      });
+      select(note.id);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  if (loading) return <div className="page page--loading" aria-busy="true" />;
+
+  const filtering = query || scope !== 'all' || category !== 'all' || tag;
+  const pinned = visible.filter((n) => n.pinned);
+  const rest = visible.filter((n) => !n.pinned);
+
+  const renderItem = (n) => (
+    <li key={n.id}>
+      <button
+        type="button"
+        className={cx('note-item', n.id === selectedId && 'is-selected')}
+        onClick={() => select(n.id)}
+        aria-current={n.id === selectedId ? 'true' : undefined}
+      >
+        <span className="note-item__title">
+          {n.pinned && <Pin size={12} aria-label="Pinned" />}
+          {noteTitle(n)}
+        </span>
+        {noteExcerpt(n) && <span className="note-item__excerpt">{noteExcerpt(n, 110)}</span>}
+        <span className="note-item__meta">
+          <span>{relativeDay(toDayKey(new Date(n.updatedAt)), todayKey)}</span>
+          <CategoryTag name={n.category} categories={settings.categories} />
+          {n.tags.slice(0, 3).map((t) => (
+            <span key={t} className="tag tag--plain">
+              #{t}
+            </span>
+          ))}
+        </span>
+      </button>
+    </li>
+  );
+
+  return (
+    <div className={cx('page page--notes', selectedId && 'has-selection')}>
+      <PageHeader
+        title="Notes"
+        subtitle={plural(notes.length, 'note')}
+        actions={
+          <Button variant="primary" icon={Plus} onClick={newNote}>
+            New note
+          </Button>
+        }
+      />
+      <div className="notes-layout">
+        <aside className="notes-list" aria-label="Notes list">
+          <div className="filter-bar__search">
+            <Search size={16} aria-hidden />
+            <input
+              className="input input--bare"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search titles, text and tags"
+              aria-label="Search notes"
+            />
+          </div>
+          <Segmented
+            size="sm"
+            label="Which notes"
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'pinned', label: 'Pinned' },
+              { value: 'linked', label: 'Linked to tasks' },
+            ]}
+          />
+          <div className="notes-list__filters">
+            <select className="input input--sm" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filter by category">
+              <option value="all">Any category</option>
+              {settings.categories.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
+              <option value="none">No category</option>
+            </select>
+            <select className="input input--sm" value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Filter by tag" disabled={!allTags.length}>
+              <option value="">{allTags.length ? 'Any tag' : 'No tags yet'}</option>
+              {allTags.map((t) => (
+                <option key={t} value={t}>
+                  #{t}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {visible.length === 0 ? (
+            filtering ? (
+              <EmptyState icon={SearchX} title="No notes match" compact>
+                Try another word, or clear the filters.
+              </EmptyState>
+            ) : (
+              <EmptyState icon={NotebookPen} title="No notes yet" compact action={<Button icon={Plus} onClick={newNote}>Write the first one</Button>}>
+                Capture ideas, meeting notes and checklists here.
+              </EmptyState>
+            )
+          ) : (
+            <div className="notes-list__scroll">
+              {pinned.length > 0 && (
+                <>
+                  <h3 className="task-group__label">Pinned</h3>
+                  <ul className="note-items">{pinned.map(renderItem)}</ul>
+                </>
+              )}
+              {rest.length > 0 && (
+                <>
+                  {pinned.length > 0 && <h3 className="task-group__label">Others</h3>}
+                  <ul className="note-items">{rest.map(renderItem)}</ul>
+                </>
+              )}
+            </div>
+          )}
+        </aside>
+
+        <section className="note-pane">
+          {selected ? (
+            <NoteEditor key={selected.id} note={selected} allTags={allTags} onClose={() => select(null)} />
+          ) : selectedId ? (
+            <EmptyState icon={SearchX} title="This note isn't available" action={<Button onClick={() => select(null)}>Back to notes</Button>}>
+              It may have been moved to the trash. You can restore it from Settings.
+            </EmptyState>
+          ) : (
+            <EmptyState icon={NotebookPen} title="Pick a note or start a new one" action={<Button variant="primary" icon={Plus} onClick={newNote}>New note</Button>}>
+              Notes save automatically as you type.
+            </EmptyState>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
