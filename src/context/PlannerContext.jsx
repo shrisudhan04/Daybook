@@ -7,6 +7,7 @@ import { useSettings } from '../hooks/useSettings';
 import { useTheme } from '../hooks/useTheme';
 import { useShortcuts } from '../hooks/useShortcuts';
 import { useReminderEngine } from '../hooks/useReminderEngine';
+import { useVoiceAssistant } from '../hooks/useVoiceAssistant';
 import { rolloverTasks } from '../services/taskService';
 import { updateSettings } from '../services/settingsService';
 import { plural } from '../utils/cx';
@@ -63,6 +64,7 @@ export function PlannerProvider({ children }) {
   const openQuickAdd = useCallback((mode = 'task') => setQuickAdd(mode), []);
 
   const activeReminders = useReminderEngine(tasks, settings, { onOpenTask: openTaskEditor, toast });
+  const voice = useVoiceAssistant(tasks, settings, todayKey, toast);
 
   useShortcuts({
     t: () => setQuickAdd('task'),
@@ -80,8 +82,9 @@ export function PlannerProvider({ children }) {
       closeTaskEditor,
       openQuickAdd,
       activeReminders,
+      voice,
     }),
-    [settings, tasks, notes, openTaskEditor, closeTaskEditor, openQuickAdd, activeReminders],
+    [settings, tasks, notes, openTaskEditor, closeTaskEditor, openQuickAdd, activeReminders, voice],
   );
 
   const editingTask = editor?.taskId ? (tasks || []).find((t) => t.id === editor.taskId) : null;

@@ -1,8 +1,9 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useMemo } from 'react';
 import {
-  CalendarDays, History, LayoutDashboard, ListTodo, Moon, NotebookPen, Plus, Settings, StickyNote, Sun,
+  CalendarDays, History, LayoutDashboard, ListTodo, Mic, Moon, NotebookPen, Plus, Settings, StickyNote, Sun,
 } from 'lucide-react';
+import { WAKE_PHRASE } from '../../utils/voice';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useClock } from '../../context/ClockContext';
 import { updateSettings } from '../../services/settingsService';
@@ -29,7 +30,7 @@ const TITLES = {
 };
 
 export function AppLayout() {
-  const { tasks, settings, openQuickAdd } = usePlanner();
+  const { tasks, settings, openQuickAdd, voice } = usePlanner();
   const { todayKey } = useClock();
   const { pathname } = useLocation();
 
@@ -86,6 +87,17 @@ export function AppLayout() {
         </nav>
 
         <div className="sidebar__footer">
+          {(voice.status === 'listening' || voice.status === 'speaking') && (
+            <button
+              type="button"
+              className={cx('voice-status', voice.status === 'speaking' && 'is-speaking')}
+              onClick={voice.readToday}
+              title={`Listening for “${WAKE_PHRASE}”. Click to hear today's tasks.`}
+            >
+              <Mic size={16} aria-hidden />
+              <span>{voice.status === 'speaking' ? 'Speaking…' : `Say “${WAKE_PHRASE}”`}</span>
+            </button>
+          )}
           <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}>
             {isDark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
             <span>{isDark ? 'Light theme' : 'Dark theme'}</span>

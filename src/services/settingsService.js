@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS = {
   theme: 'system',
   weekStartsOn: 1,
   browserNotifications: false,
+  voiceAssistant: false,
   deadlineWarningMin: 60,
   defaultReminder: 'none',
   categories: DEFAULT_CATEGORIES,

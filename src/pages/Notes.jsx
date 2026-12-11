@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { NotebookPen, Pin, Plus, Search, SearchX } from 'lucide-react';
+import { NotebookPen, Pin, Plus, Search, SearchX, X } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -58,9 +58,17 @@ export default function Notes() {
     }
   };
 
+  const clearFilters = () => {
+    setQuery('');
+    setScope('all');
+    setCategory('all');
+    setTag('');
+  };
+
   if (loading) return <div className="page page--loading" aria-busy="true" />;
 
-  const filtering = query || scope !== 'all' || category !== 'all' || tag;
+  const hasNotes = notes.length > 0;
+  const filtering = Boolean(query || scope !== 'all' || category !== 'all' || tag);
   const pinned = visible.filter((n) => n.pinned);
   const rest = visible.filter((n) => !n.pinned);
 
@@ -101,92 +109,150 @@ export default function Notes() {
           </Button>
         }
       />
-      <div className="notes-layout">
-        <aside className="notes-list" aria-label="Notes list">
-          <div className="filter-bar__search">
-            <Search size={16} aria-hidden />
-            <input
-              className="input input--bare"
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search titles, text and tags"
-              aria-label="Search notes"
-            />
-          </div>
-          <Segmented
-            size="sm"
-            label="Which notes"
-            value={scope}
-            onChange={setScope}
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'pinned', label: 'Pinned' },
-              { value: 'linked', label: 'Linked to tasks' },
-            ]}
-          />
-          <div className="notes-list__filters">
-            <select className="input input--sm" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filter by category">
-              <option value="all">Any category</option>
-              {settings.categories.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {c.name}
-                </option>
-              ))}
-              <option value="none">No category</option>
-            </select>
-            <select className="input input--sm" value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Filter by tag" disabled={!allTags.length}>
-              <option value="">{allTags.length ? 'Any tag' : 'No tags yet'}</option>
-              {allTags.map((t) => (
-                <option key={t} value={t}>
-                  #{t}
-                </option>
-              ))}
-            </select>
-          </div>
 
-          {visible.length === 0 ? (
-            filtering ? (
-              <EmptyState icon={SearchX} title="No notes match" compact>
+      {!hasNotes && !selectedId ? (
+        <div className="notes-empty-canvas">
+          <EmptyState
+            icon={NotebookPen}
+            title="No notes yet"
+            action={
+              <Button variant="primary" icon={Plus} onClick={newNote}>
+                Write the first one
+              </Button>
+            }
+          >
+            Capture ideas, meeting notes and checklists here. Notes save automatically as you type.
+          </EmptyState>
+        </div>
+      ) : (
+        <div className="notes-layout">
+          <aside className="notes-list" aria-label="Notes list">
+            <div className="notes-search">
+              <Search size={16} aria-hidden />
+              <input
+                className="input input--bare"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search titles, text and tags"
+                aria-label="Search notes"
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="notes-search__clear"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear search"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            <Segmented
+              size="sm"
+              label="Which notes"
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'pinned', label: 'Pinned' },
+                { value: 'linked', label: 'Linked to tasks' },
+              ]}
+            />
+
+            <div className="notes-list__filters">
+              <select
+                className="input input--sm"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                aria-label="Filter by category"
+              >
+                <option value="all">Any category</option>
+                {settings.categories.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {c.name}
+                  </option>
+                ))}
+                <option value="none">No category</option>
+              </select>
+
+              <select
+                className="input input--sm"
+                value={tag}
+                onChange={(e) => setTag(e.target.value)}
+                aria-label="Filter by tag"
+                disabled={!allTags.length}
+              >
+                <option value="">{allTags.length ? 'Any tag' : 'No tags yet'}</option>
+                {allTags.map((t) => (
+                  <option key={t} value={t}>
+                    #{t}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {visible.length === 0 ? (
+              <EmptyState
+                icon={SearchX}
+                title="No notes match"
+                compact
+                action={
+                  filtering && (
+                    <Button size="sm" onClick={clearFilters}>
+                      Clear filters
+                    </Button>
+                  )
+                }
+              >
                 Try another word, or clear the filters.
               </EmptyState>
             ) : (
-              <EmptyState icon={NotebookPen} title="No notes yet" compact action={<Button icon={Plus} onClick={newNote}>Write the first one</Button>}>
-                Capture ideas, meeting notes and checklists here.
-              </EmptyState>
-            )
-          ) : (
-            <div className="notes-list__scroll">
-              {pinned.length > 0 && (
-                <>
-                  <h3 className="task-group__label">Pinned</h3>
-                  <ul className="note-items">{pinned.map(renderItem)}</ul>
-                </>
-              )}
-              {rest.length > 0 && (
-                <>
-                  {pinned.length > 0 && <h3 className="task-group__label">Others</h3>}
-                  <ul className="note-items">{rest.map(renderItem)}</ul>
-                </>
-              )}
-            </div>
-          )}
-        </aside>
+              <div className="notes-list__scroll">
+                {pinned.length > 0 && (
+                  <>
+                    <h3 className="task-group__label">Pinned</h3>
+                    <ul className="note-items">{pinned.map(renderItem)}</ul>
+                  </>
+                )}
+                {rest.length > 0 && (
+                  <>
+                    {pinned.length > 0 && <h3 className="task-group__label">Others</h3>}
+                    <ul className="note-items">{rest.map(renderItem)}</ul>
+                  </>
+                )}
+              </div>
+            )}
+          </aside>
 
-        <section className="note-pane">
-          {selected ? (
-            <NoteEditor key={selected.id} note={selected} allTags={allTags} onClose={() => select(null)} />
-          ) : selectedId ? (
-            <EmptyState icon={SearchX} title="This note isn't available" action={<Button onClick={() => select(null)}>Back to notes</Button>}>
-              It may have been moved to the trash. You can restore it from Settings.
-            </EmptyState>
-          ) : (
-            <EmptyState icon={NotebookPen} title="Pick a note or start a new one" action={<Button variant="primary" icon={Plus} onClick={newNote}>New note</Button>}>
-              Notes save automatically as you type.
-            </EmptyState>
-          )}
-        </section>
-      </div>
+          <section className="note-pane">
+            {selected ? (
+              <NoteEditor key={selected.id} note={selected} allTags={allTags} onClose={() => select(null)} />
+            ) : selectedId ? (
+              <EmptyState
+                icon={SearchX}
+                title="This note isn't available"
+                action={<Button onClick={() => select(null)}>Back to notes</Button>}
+              >
+                It may have been moved to the trash. You can restore it from Settings.
+              </EmptyState>
+            ) : (
+              <EmptyState
+                icon={NotebookPen}
+                title="Pick a note or start a new one"
+                action={
+                  <Button variant="primary" icon={Plus} onClick={newNote}>
+                    New note
+                  </Button>
+                }
+              >
+                Notes save automatically as you type.
+              </EmptyState>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

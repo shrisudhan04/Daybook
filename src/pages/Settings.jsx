@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BellRing, Download, Monitor, Moon, Pencil, Plus, RotateCcw, Sun, Trash2, Upload, X, Check } from 'lucide-react';
+import { BellRing, Download, Mic, Monitor, Moon, Pencil, Plus, RotateCcw, Sun, Trash2, Upload, Volume2, X, Check } from 'lucide-react';
 import { db } from '../db/database';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
@@ -18,6 +18,17 @@ import { purgeTask, restoreTask } from '../services/taskService';
 import { purgeNote, restoreNote } from '../services/noteService';
 import { Modal } from '../components/ui/Modal';
 import { REMINDER_PRESETS } from '../utils/taskLogic';
+import { WAKE_PHRASE } from '../utils/voice';
+
+function voiceHint(status, on) {
+  if (status === 'unsupported') return 'This browser can’t listen for a wake phrase. Use Chrome or Edge; “Read today aloud” still works here.';
+  if (status === 'denied') return 'The microphone is blocked for this site. Allow it in the browser’s site settings, then switch this off and on.';
+  if (status === 'error') return 'The speech service isn’t answering. Daybook keeps retrying; check your connection.';
+  if (status === 'speaking') return 'Speaking…';
+  if (status === 'listening') return `On. Say “${WAKE_PHRASE}” any time Daybook is open.`;
+  if (on) return 'Starting the microphone…';
+  return 'Off. Your browser will ask for the microphone when you switch this on.';
+}
 import { LIMITS } from '../utils/validation';
 import { formatMoment } from '../utils/date';
 import { noteTitle } from '../utils/notes';
@@ -110,7 +121,7 @@ function CategoryRow({ category, usage }) {
 }
 
 export default function Settings() {
-  const { settings, tasks, notes } = usePlanner();
+  const { settings, tasks, notes, voice } = usePlanner();
   const { todayKey } = useClock();
   const toast = useToast();
   const fileRef = useRef(null);
@@ -302,6 +313,40 @@ export default function Settings() {
           </div>
           <p className="hint">
             <BellRing size={12} aria-hidden /> Reminders go off while Daybook is open in a tab. Reminders missed while it was closed appear when you come back.
+          </p>
+        </Panel>
+
+        <Panel id="voice" title="Voice assistant">
+          <div className="settings-row settings-row--split">
+            <div>
+              <p className="settings-row__title">Listen for “{WAKE_PHRASE}”</p>
+              <p className="hint">{voiceHint(voice.status, settings.voiceAssistant)}</p>
+            </div>
+            <div className="settings-row__actions">
+              <Button size="sm" icon={Volume2} onClick={voice.readToday}>
+                Read today aloud
+              </Button>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={!!settings.voiceAssistant}
+                className="switch"
+                disabled={!voice.supported}
+                onClick={() => set({ voiceAssistant: !settings.voiceAssistant })}
+                aria-label={`Listen for ${WAKE_PHRASE}`}
+              >
+                <span className="switch__thumb" />
+              </button>
+            </div>
+          </div>
+          <ul className="hint voice-examples">
+            <li>“{WAKE_PHRASE}” reads out what’s left today.</li>
+            <li>“{WAKE_PHRASE}, add call the bank at 4 p.m.” adds a task for today.</li>
+            <li>“{WAKE_PHRASE}, add submit report tomorrow high priority” works with days, times and priority.</li>
+          </ul>
+          <p className="hint">
+            <Mic size={12} aria-hidden /> The microphone stays on while Daybook is open. Chrome and Edge send what they hear
+            to their own speech service to turn it into text; Daybook keeps only the commands it acts on.
           </p>
         </Panel>
 

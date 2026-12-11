@@ -35,6 +35,14 @@
   gap: var(--space-3);
 }
 
+.voice-examples {
+  margin-top: var(--space-3);
+  padding-left: 1.2em;
+  list-style: disc;
+  display: grid;
+  gap: 2px;
+}
+
 .settings-row--buttons {
   align-items: center;
 }
