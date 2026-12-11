@@ -24,6 +24,7 @@ import { Modal } from '../components/ui/Modal';
 import { REMINDER_PRESETS } from '../utils/taskLogic';
 import { WAKE_PHRASE } from '../utils/voice';
 import { SyncPanel } from '../components/sync/SyncPanel';
+import { hasHomeScreen, pinWidget } from '../platform/home';
 
 function voiceHint(status, on) {
   if (status === 'unsupported')
@@ -390,6 +391,33 @@ export default function Settings() {
                 : 'Your phone delivers reminders on time even when Daybook is closed.'}
           </p>
         </Panel>
+
+        {hasHomeScreen && (
+          <Panel id="home-screen" title="Home screen">
+            <div className="settings-row settings-row--split">
+              <div>
+                <p className="settings-row__title">Today widget</p>
+                <p className="hint">See today's tasks on your home screen, tick them off and add new ones without opening Daybook.</p>
+              </div>
+              <div className="settings-row__actions">
+                <Button
+                  size="sm"
+                  icon={Plus}
+                  onClick={() =>
+                    pinWidget()
+                      .then((asked) => !asked && toast.push({ message: 'Long-press your home screen, tap Widgets, then find Daybook.', duration: 7000 }))
+                      .catch((err) => toast.error(err.message))
+                  }
+                >
+                  Add to home screen
+                </Button>
+              </div>
+            </div>
+            <p className="hint">
+              To save something from another app, tap Share there and choose Daybook. When you select text, Add to Daybook is in the menu too.
+            </p>
+          </Panel>
+        )}
 
         <Panel id="voice" title="Voice assistant">
           <div className="settings-row settings-row--split">

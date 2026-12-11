@@ -52,7 +52,7 @@ function newDraft(defaults, settings, todayKey) {
   const dueDate = 'dueDate' in defaults ? defaults.dueDate : todayKey;
   return {
     title: defaults.title || '',
-    description: '',
+    description: defaults.description || '',
     dueDate,
     dueTime: defaults.dueTime || null,
     priority: defaults.priority || 'medium',

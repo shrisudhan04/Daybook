@@ -9,12 +9,15 @@ import { useShortcuts } from '../hooks/useShortcuts';
 import { useReminderEngine } from '../hooks/useReminderEngine';
 import { useVoiceAssistant } from '../hooks/useVoiceAssistant';
 import { useAlertScheduler } from '../hooks/useAlertScheduler';
+import { useHomeScreen } from '../hooks/useHomeScreen';
+import { useBackButton } from '../hooks/useBackButton';
 import { rolloverTasks } from '../services/taskService';
 import { updateSettings } from '../services/settingsService';
 import { plural } from '../utils/cx';
 import { TaskEditorModal } from '../components/tasks/TaskEditorModal';
 import { QuickAddPalette } from '../components/tasks/QuickAddPalette';
 import { ReminderTray } from '../components/reminders/ReminderTray';
+import { ShareSheet } from '../components/share/ShareSheet';
 import { PlannerContext } from './plannerContextObject';
 import { startSync } from '../sync/syncService';
 
@@ -40,6 +43,7 @@ export function PlannerProvider({ children }) {
   const [quickAdd, setQuickAdd] = useState(null); // 'task' | 'note'
 
   useTheme(settings.theme);
+  useBackButton();
 
   useEffect(() => {
     startSync().catch((err) => toast.error(`Couldn't start sync: ${err.message}`));
@@ -78,6 +82,12 @@ export function PlannerProvider({ children }) {
   const activeReminders = useReminderEngine(tasks, settings, { onOpenTask: openTaskEditor, toast });
   const voice = useVoiceAssistant(tasks, settings, todayKey, toast);
   useAlertScheduler(tasks, settings, { onOpenTask: openTaskEditor, toast });
+  // The widget's + starts fresh: whatever editor was left open closes first.
+  const quickAddFromWidget = useCallback(() => {
+    setEditor(null);
+    setQuickAdd('task');
+  }, []);
+  const [shared, clearShared] = useHomeScreen(tasks, settings, todayKey, { openQuickAdd: quickAddFromWidget, toast });
 
   useShortcuts({
     t: () => setQuickAdd('task'),
@@ -111,6 +121,7 @@ export function PlannerProvider({ children }) {
       )}
       {quickAdd && <QuickAddPalette mode={quickAdd} onModeChange={setQuickAdd} onClose={() => setQuickAdd(null)} />}
       <ReminderTray reminders={activeReminders} />
+      {shared && <ShareSheet shared={shared} onClose={clearShared} openTaskEditor={openTaskEditor} toast={toast} />}
     </PlannerContext.Provider>
   );
 }

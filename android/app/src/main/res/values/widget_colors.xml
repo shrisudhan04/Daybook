@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Today widget in Daybook's light theme (src/styles/tokens.css). values-night holds the dark one. -->
+<resources>
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_text">#182034</color>
+    <color name="widget_text_2">#4A5468</color>
+    <color name="widget_text_3">#6F788B</color>
+    <color name="widget_border">#C3CAD6</color>
+    <color name="widget_accent">#2F55D4</color>
+    <color name="widget_on_accent">#FFFFFF</color>
+    <color name="widget_danger">#C4372F</color>
+    <color name="widget_prio_high">#D4402F</color>
+    <color name="widget_prio_medium">#D08A00</color>
+    <color name="widget_prio_low">#A9B8CB</color>
+</resources>
