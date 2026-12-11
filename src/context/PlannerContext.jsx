@@ -11,6 +11,7 @@ import { useVoiceAssistant } from '../hooks/useVoiceAssistant';
 import { useAlertScheduler } from '../hooks/useAlertScheduler';
 import { useHomeScreen } from '../hooks/useHomeScreen';
 import { useBackButton } from '../hooks/useBackButton';
+import { useAppUpdate } from '../hooks/useAppUpdate';
 import { rolloverTasks } from '../services/taskService';
 import { updateSettings } from '../services/settingsService';
 import { plural } from '../utils/cx';
@@ -18,6 +19,7 @@ import { TaskEditorModal } from '../components/tasks/TaskEditorModal';
 import { QuickAddPalette } from '../components/tasks/QuickAddPalette';
 import { ReminderTray } from '../components/reminders/ReminderTray';
 import { ShareSheet } from '../components/share/ShareSheet';
+import { UpdateDialog } from '../components/update/UpdateDialog';
 import { PlannerContext } from './plannerContextObject';
 import { startSync } from '../sync/syncService';
 
@@ -44,6 +46,7 @@ export function PlannerProvider({ children }) {
 
   useTheme(settings.theme);
   useBackButton();
+  const update = useAppUpdate();
 
   useEffect(() => {
     startSync().catch((err) => toast.error(`Couldn't start sync: ${err.message}`));
@@ -107,8 +110,9 @@ export function PlannerProvider({ children }) {
       openQuickAdd,
       activeReminders,
       voice,
+      update,
     }),
-    [settings, tasks, notes, meetings, openTaskEditor, closeTaskEditor, openQuickAdd, activeReminders, voice],
+    [settings, tasks, notes, meetings, openTaskEditor, closeTaskEditor, openQuickAdd, activeReminders, voice, update],
   );
 
   const editingTask = editor?.taskId ? (tasks || []).find((t) => t.id === editor.taskId) : null;
@@ -121,6 +125,7 @@ export function PlannerProvider({ children }) {
       )}
       {quickAdd && <QuickAddPalette mode={quickAdd} onModeChange={setQuickAdd} onClose={() => setQuickAdd(null)} />}
       <ReminderTray reminders={activeReminders} />
+      {update.offer && update.latest && <UpdateDialog update={update} />}
       {shared && <ShareSheet shared={shared} onClose={clearShared} openTaskEditor={openTaskEditor} toast={toast} />}
     </PlannerContext.Provider>
   );

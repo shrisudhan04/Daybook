@@ -17,6 +17,7 @@ the cloud copy (Supabase) keeps them in step.
 - [Run it](#run-it)
 - [Set up cloud sync (Supabase)](#set-up-cloud-sync-supabase)
 - [Android](#android)
+- [Releases and in-app updates](#releases-and-in-app-updates)
 - [iPhone (needs a Mac)](#iphone-needs-a-mac)
 - [Windows app](#windows-app)
 - [How reminders work](#how-reminders-work)
@@ -85,6 +86,49 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
   later, also tap **Allow exact timing** if Daybook shows it. Otherwise Android may deliver reminders a few minutes late.
 - For the Play Store, build a signed release (`Build → Generate Signed App Bundle` in Android Studio) and keep the
   keystore safe: every update must be signed with the same key.
+
+## Releases and in-app updates
+
+The phone app updates itself from this repository's GitHub Releases. When Daybook opens (at most twice a day), and from
+**Settings → About Daybook → Check for updates**, it reads the latest release. If that release has a newer version and an
+asset named `Daybook-android.apk`, Daybook offers it, downloads it from GitHub and hands it to Android to install. Your
+tasks and notes stay as they are.
+
+Before installing, Daybook checks that the download is Daybook, has a newer build number, and is signed with the same key
+as the app on the phone. Anything else is refused. Android asks once to **allow Daybook to install apps**, and confirms
+each update. Google Play Protect may also offer to scan it. That's normal for apps from outside the Play Store.
+
+**Once: make the release key.** Run this in your own terminal and choose the password yourself:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\android-release-key.ps1
+```
+
+It writes `%USERPROFILE%\.daybook\daybook-release.jks` and `signing.properties`, outside this repository. **Back
+that folder up.** Without the key, no phone can update; every phone would have to uninstall Daybook first, losing what
+isn't synced. To keep the key elsewhere, point `DAYBOOK_SIGNING` at its `signing.properties`.
+
+**Once: sign in the GitHub CLI.** Run `winget install GitHub.cli`, then `gh auth login`.
+
+**Each release:**
+
+```powershell
+npm version patch --no-git-tag-version    # or minor / major
+git commit -am "Daybook 1.1.1"
+git push
+npm run release:android -- --notes "What changed"
+```
+
+The script refuses to publish uncommitted or unpushed work, or a version that is already released. It builds the signed
+APK (`release/Daybook-android.apk`) and publishes it as release `v<version>`. If you built the Windows installer first
+(`npm run desktop:build`), it attaches that too. Use `--no-publish` to build the signed APK without publishing.
+
+The version comes from `package.json`. Android's build number is derived from it (1.2.3 → 10203), so every release
+must raise the version.
+
+Moving a phone from a debug build (`npm run android:apk`) to the release build needs one uninstall, because the keys
+differ. Export a backup first (**Settings → Your data → Export backup**), then install the release APK and import the
+backup.
 
 ## iPhone (needs a Mac)
 

@@ -1,7 +1,7 @@
 {
   "name": "daily-planner",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,7 @@
     "icons": "node scripts/make-icons.mjs && capacitor-assets generate --android --ios",
     "desktop": "vite build && electron .",
     "desktop:build": "vite build && electron-builder --win nsis",
+    "release:android": "node scripts/release-android.mjs",
     "android:sync": "vite build && cap sync android",
     "android:apk": "npm run android:sync && cd android && gradlew assembleDebug",
     "android:open": "cap open android",

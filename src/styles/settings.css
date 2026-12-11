@@ -139,3 +139,35 @@
     align-items: flex-start;
   }
 }
+
+/* The phone app's update offer (components/update/UpdateDialog.jsx) */
+.update-dialog__notes {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  max-height: 12em;
+  overflow: auto;
+}
+
+.update-dialog__progress {
+  margin-top: 14px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.update-dialog__progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.update-dialog__progress span.is-unknown {
+  opacity: 0.5;
+}

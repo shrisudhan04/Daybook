@@ -25,6 +25,7 @@ import { REMINDER_PRESETS } from '../utils/taskLogic';
 import { WAKE_PHRASE } from '../utils/voice';
 import { SyncPanel } from '../components/sync/SyncPanel';
 import { hasHomeScreen, pinWidget } from '../platform/home';
+import { RELEASES_PAGE } from '../platform/updates';
 
 function voiceHint(status, on) {
   if (status === 'unsupported')
@@ -136,8 +137,28 @@ function CategoryRow({ category, usage }) {
   );
 }
 
+/** What Settings says about updates on this device. */
+function updateHint(update) {
+  if (!update.supported) return `Each version is listed on GitHub: ${RELEASES_PAGE.replace('https://', '')}`;
+  switch (update.status) {
+    case 'checking':
+      return 'Looking for a newer version…';
+    case 'current':
+      return update.latest ? "You have the newest version." : 'No versions have been published yet.';
+    case 'available':
+      return `Daybook ${update.latest.version} is ready to install.`;
+    case 'downloading':
+    case 'installing':
+      return 'Updating…';
+    case 'error':
+      return update.error;
+    default:
+      return 'Daybook checks for a new version when it opens.';
+  }
+}
+
 export default function Settings() {
-  const { settings, tasks, notes, voice } = usePlanner();
+  const { settings, tasks, notes, voice, update } = usePlanner();
   const { todayKey } = useClock();
   const toast = useToast();
   const fileRef = useRef(null);
@@ -527,6 +548,28 @@ export default function Settings() {
           ) : (
             <p className="hint">Deleted tasks and notes stay here until you remove them for good.</p>
           )}
+        </Panel>
+
+        <Panel id="about" title="About Daybook">
+          <div className="settings-row settings-row--split">
+            <div>
+              <p className="settings-row__title">Version {update.current}</p>
+              <p className="hint">{updateHint(update)}</p>
+            </div>
+            {update.supported && (
+              <div className="settings-row__actions">
+                {update.status === 'available' ? (
+                  <Button size="sm" variant="primary" icon={Download} onClick={update.show}>
+                    Update to {update.latest.version}
+                  </Button>
+                ) : (
+                  <Button size="sm" icon={RotateCcw} onClick={() => update.check()} disabled={update.status === 'checking'}>
+                    {update.status === 'checking' ? 'Checking…' : 'Check for updates'}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
         </Panel>
 
         <Panel id="shortcuts" title="Keyboard shortcuts">
