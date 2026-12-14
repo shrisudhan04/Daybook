@@ -3,6 +3,7 @@ import { Mark } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extension-placeholder';
+import { TextSelection } from '@tiptap/pm/state';
 import { Bold, Italic, RemoveFormatting, Underline } from 'lucide-react';
 import { fromDoc, questionRuns, QUESTION_COLORS, toDoc } from '../../utils/questionFormat';
 import { cx } from '../../utils/cx';
@@ -56,6 +57,20 @@ const EXTENSIONS = [
   Light,
   QuestionColor,
 ];
+
+/**
+ * A long press on a phone selects a word and focuses the text in one go. The editor would then
+ * put its own cursor back, so take over what was selected first.
+ */
+function keepTouchSelection(view) {
+  if (view.isDestroyed) return;
+  const s = window.getSelection();
+  if (!s || s.isCollapsed || !view.dom.contains(s.anchorNode) || !view.dom.contains(s.focusNode)) return;
+  const anchor = view.posAtDOM(s.anchorNode, s.anchorOffset);
+  const head = view.posAtDOM(s.focusNode, s.focusOffset);
+  const { selection, doc, tr } = view.state;
+  if (selection.anchor !== anchor || selection.head !== head) view.dispatch(tr.setSelection(TextSelection.create(doc, anchor, head)));
+}
 
 function Tool({ label, active, onClick, children }) {
   return (
@@ -132,6 +147,14 @@ export const QuestionTextEditor = forwardRef(function QuestionTextEditor(
     shouldRerenderOnTransaction: true,
     editorProps: {
       attributes: { class: cx('question-edit', className), role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'true' },
+      handleDOMEvents: {
+        focus: (view) => {
+          // The editor restores its cursor 20 ms after focus.
+          setTimeout(() => keepTouchSelection(view), 0);
+          setTimeout(() => keepTouchSelection(view), 10);
+          return false;
+        },
+      },
       handleKeyDown: (view, e) => {
         if (e.key !== 'Enter' || e.shiftKey || view.composing || !handlers.current.onEnter) return false;
         handlers.current.onEnter();
