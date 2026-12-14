@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { AlignLeft, ArrowLeft, CalendarDays, Check, ChevronRight, GripVertical, Hash, Plus, Tag, Trash2 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import { useReorder } from '../../hooks/useReorder';
 import { lostByColumns, setColumns } from '../../services/moduleService';
 import {
   cellText, COLORS, COLUMN_TYPES, defaultStatuses, isSection, liveRows, mainColumn, newColumn, newOption, optionsFrom, TABLE_LIMITS,
@@ -9,28 +10,155 @@ import { cx, plural } from '../../utils/cx';
 import { Button, IconButton } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Modal } from '../ui/Modal';
+import { Popup } from '../ui/Popup';
 import { Select } from '../ui/Select';
 
-const COLOR_OPTIONS = COLORS.map((c) => ({ value: c, label: c[0].toUpperCase() + c.slice(1), dot: c }));
 const MOST_FROM_VALUES = 30;
-
-const swap = (list, i, by) => {
-  const next = [...list];
-  [next[i], next[i + by]] = [next[i + by], next[i]];
-  return next;
+const TYPES = {
+  text: { icon: AlignLeft, tone: 'grey' },
+  number: { icon: Hash, tone: 'blue' },
+  date: { icon: CalendarDays, tone: 'orange' },
+  status: { icon: Tag, tone: 'purple' },
 };
+const colorName = (c) => c[0].toUpperCase() + c.slice(1);
 
-/** A table's own columns, and the statuses and colours of its status columns. Nothing changes until Save. */
+/** The dot of a status: click it to choose another colour. */
+function ColorPicker({ value, label, onChange }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const step = (by) => onChange(COLORS[(COLORS.indexOf(value) + by + COLORS.length) % COLORS.length]);
+  const onKey = (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') step(1);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') step(-1);
+    else if (e.key === 'Enter' || e.key === ' ') setOpen(false);
+    else {
+      if (e.key === 'Tab') setOpen(false);
+      return false;
+    }
+    return true;
+  };
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        className={cx('color-dot', `status--${value}`)}
+        aria-label={`Colour of ${label || 'this status'}: ${colorName(value)}`}
+        aria-haspopup="true"
+        aria-expanded={open}
+        title="Change the colour"
+        onClick={() => setOpen(!open)}
+      />
+      {open && (
+        <Popup anchor={ref} onClose={() => setOpen(false)} onKey={onKey} className="swatches" role="radiogroup" aria-label="Colour">
+          {COLORS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="radio"
+              tabIndex={-1}
+              aria-checked={c === value}
+              aria-label={colorName(c)}
+              title={colorName(c)}
+              className={cx('color-dot', `status--${c}`, c === value && 'is-active')}
+              onClick={() => {
+                onChange(c);
+                setOpen(false);
+              }}
+            >
+              {c === value && <Check size={14} strokeWidth={3} aria-hidden />}
+            </button>
+          ))}
+        </Popup>
+      )}
+    </>
+  );
+}
+
+function Grip({ label, ...rest }) {
+  return (
+    <button type="button" className="grip" aria-label={`Move ${label}: drag, or use the up and down arrow keys`} title="Drag to move" {...rest}>
+      <GripVertical size={16} aria-hidden />
+    </button>
+  );
+}
+
+/** The statuses of one column, with how they will look. */
+function Statuses({ options, onChange }) {
+  const { listRef, handle, dragging } = useReorder(options, onChange);
+  const [added, setAdded] = useState(null);
+  const change = (id, patch) => onChange(options.map((o) => (o.id === id ? { ...o, ...patch } : o)));
+  const add = () => {
+    const unused = COLORS.find((c) => !options.some((o) => o.color === c));
+    const option = newOption('', unused);
+    setAdded(option.id);
+    onChange([...options, option]);
+  };
+  return (
+    <>
+      <div className="status-preview" aria-label="How the statuses look">
+        <span className="status-preview__label">Looks like</span>
+        {options.map((o) => (
+          <span key={o.id} className={cx('status-tag', `status--${o.color}`)}>
+            {o.done && <Check size={12} strokeWidth={3} aria-hidden />} {o.label || 'New status'}
+          </span>
+        ))}
+      </div>
+      <ul className="statuses" ref={listRef}>
+        {options.map((o, k) => (
+          <li key={o.id} className={cx('statuses__row', dragging === o.id && 'is-dragging')}>
+            <Grip label={o.label || 'this status'} {...handle(k)} />
+            <ColorPicker value={o.color} label={o.label} onChange={(color) => change(o.id, { color })} />
+            <input
+              className="input input--sm statuses__name"
+              autoFocus={o.id === added}
+              value={o.label}
+              maxLength={TABLE_LIMITS.label}
+              placeholder="Status name"
+              aria-label={`Name of status ${k + 1}`}
+              onChange={(e) => change(o.id, { label: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                e.preventDefault(); // adds another instead of saving the dialog
+                if (o.label.trim()) add();
+              }}
+            />
+            <button
+              type="button"
+              className={cx('statuses__done', o.done && 'is-active')}
+              aria-pressed={o.done}
+              aria-label={`${o.label || 'This status'} counts as done`}
+              title="Rows with this status count as completed"
+              onClick={() => change(o.id, { done: !o.done })}
+            >
+              {o.done && <Check size={12} strokeWidth={3} aria-hidden />} {o.done ? 'Done' : 'Not done'}
+            </button>
+            <IconButton icon={Trash2} tone="danger" label="Remove status" disabled={options.length === 1} onClick={() => onChange(options.filter((x) => x !== o))} />
+          </li>
+        ))}
+      </ul>
+      <Button size="sm" variant="ghost" icon={Plus} className="columns__add" onClick={add}>
+        Add status
+      </Button>
+    </>
+  );
+}
+
+/**
+ * A table's own columns, and the statuses and colours of its status columns. Nothing changes until Save.
+ * The columns are on one side and the chosen one on the other; a phone shows one side at a time.
+ */
 export function ColumnsDialog({ entry, onClose }) {
   const toast = useToast();
   const [columns, setDraft] = useState(entry.table.columns);
   const [main, setMain] = useState(mainColumn(entry.table)?.id ?? null);
   const [saving, setSaving] = useState(false);
+  const [chosen, setChosen] = useState(main ?? columns[0].id);
+  const [detail, setDetail] = useState(false); // on a phone: the chosen column instead of the list
+  const [added, setAdded] = useState(null);
+  const { listRef, handle, dragging } = useReorder(columns, setDraft);
 
   const change = (id, patch) => setDraft((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-  const changeOption = (column, id, patch) =>
-    change(column.id, { options: column.options.map((o) => (o.id === id ? { ...o, ...patch } : o)) });
-
   /** Turning a column into a status column makes a status of each value it already has. */
   const changeType = (column, type) => {
     if (type !== 'status' || column.options) return change(column.id, { type });
@@ -48,6 +176,24 @@ export function ColumnsDialog({ entry, onClose }) {
     problem = err.message;
   }
   const statusColumns = columns.filter((c) => c.type === 'status');
+
+  const column = columns.find((c) => c.id === chosen) || columns[0];
+  const choose = (id) => {
+    setChosen(id);
+    setDetail(true);
+  };
+  const addColumn = () => {
+    const next = newColumn();
+    setDraft([...columns, next]);
+    setAdded(next.id);
+    choose(next.id);
+  };
+  const removeColumn = () => {
+    const i = columns.indexOf(column);
+    setDraft(columns.filter((c) => c !== column));
+    setChosen((columns[i + 1] || columns[i - 1]).id);
+    setDetail(false);
+  };
 
   const save = async (e) => {
     e.preventDefault();
@@ -85,77 +231,68 @@ export function ColumnsDialog({ entry, onClose }) {
         </>
       }
     >
-      <form id="columns-form" className="columns" onSubmit={save}>
-        {statusColumns.length > 1 && (
-          <Field label="Count progress from">
-            <Select
-              value={statusColumns.some((c) => c.id === main) ? main : statusColumns[0].id}
-              options={statusColumns.map((c) => ({ value: c.id, label: c.name || 'Unnamed column' }))}
-              onChange={setMain}
-            />
-          </Field>
-        )}
-        <p className="hint">Rows with a status marked Done count as completed.</p>
-        <ul className="columns__list">
-          {columns.map((c, i) => (
-            <li key={c.id} className="column">
-              <div className="column__row">
-                <input
-                  className="input column__name"
-                  value={c.name}
-                  maxLength={TABLE_LIMITS.name}
-                  placeholder="Column name"
-                  aria-label={`Name of column ${i + 1}`}
-                  onChange={(e) => change(c.id, { name: e.target.value })}
-                />
-                <Select className="column__type" aria-label={`Type of column ${i + 1}`} value={c.type} options={COLUMN_TYPES} onChange={(type) => changeType(c, type)} />
-                <span className="column__tools">
-                  <IconButton icon={ArrowUp} label="Move column left" disabled={i === 0} onClick={() => setDraft(swap(columns, i, -1))} />
-                  <IconButton icon={ArrowDown} label="Move column right" disabled={i === columns.length - 1} onClick={() => setDraft(swap(columns, i, 1))} />
-                  <IconButton icon={Trash2} tone="danger" label="Remove column" disabled={columns.length === 1} onClick={() => setDraft(columns.filter((x) => x !== c))} />
-                </span>
-              </div>
-              {c.type === 'status' && (
-                <div className="statuses">
-                  {c.options.map((o, k) => (
-                    <div key={o.id} className="statuses__row">
-                      <input
-                        className="input input--sm statuses__name"
-                        value={o.label}
-                        maxLength={TABLE_LIMITS.label}
-                        placeholder="Status name"
-                        aria-label={`Name of status ${k + 1}`}
-                        onChange={(e) => changeOption(c, o.id, { label: e.target.value })}
-                      />
-                      <Select className="input--sm statuses__color" aria-label={`Colour of ${o.label || 'this status'}`} value={o.color} options={COLOR_OPTIONS} onChange={(color) => changeOption(c, o.id, { color })} />
-                      <button
-                        type="button"
-                        className={cx('pill statuses__done', o.done && 'is-active')}
-                        aria-pressed={o.done}
-                        aria-label={`${o.label || 'This status'} counts as done`}
-                        title="Rows with this status count as completed"
-                        onClick={() => changeOption(c, o.id, { done: !o.done })}
-                      >
-                        <Check size={12} aria-hidden style={o.done ? undefined : { visibility: 'hidden' }} /> Done
-                      </button>
-                      <span className="column__tools">
-                        <IconButton icon={ArrowUp} label="Move status up" disabled={k === 0} onClick={() => change(c.id, { options: swap(c.options, k, -1) })} />
-                        <IconButton icon={ArrowDown} label="Move status down" disabled={k === c.options.length - 1} onClick={() => change(c.id, { options: swap(c.options, k, 1) })} />
-                        <IconButton icon={Trash2} tone="danger" label="Remove status" disabled={c.options.length === 1} onClick={() => change(c.id, { options: c.options.filter((x) => x !== o) })} />
-                      </span>
-                    </div>
-                  ))}
-                  <Button size="sm" variant="ghost" icon={Plus} onClick={() => change(c.id, { options: [...c.options, newOption()] })}>
-                    Add status
-                  </Button>
-                </div>
+      <form id="columns-form" className={cx('columns', detail && 'is-detail')} onSubmit={save}>
+        <div className="columns__side">
+          <ul className="columns__list" ref={listRef} aria-label="Columns">
+            {columns.map((c, i) => {
+              const { icon: Icon, tone } = TYPES[c.type];
+              return (
+                <li key={c.id} className={cx('column', c === column && 'is-active', dragging === c.id && 'is-dragging')}>
+                  <Grip label={c.name || 'this column'} {...handle(i)} />
+                  <button type="button" className="column__open" aria-current={c === column ? 'true' : undefined} onClick={() => choose(c.id)}>
+                    <span className={cx('type-icon', `status--${tone}`)} aria-hidden>
+                      <Icon size={16} />
+                    </span>
+                    <span className={cx('column__label', !c.name.trim() && 'is-empty')}>{c.name.trim() || 'New column'}</span>
+                    <ChevronRight size={16} className="column__arrow" aria-hidden />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <Button size="sm" variant="ghost" icon={Plus} className="columns__add" disabled={columns.length >= TABLE_LIMITS.columns} onClick={addColumn}>
+            Add column
+          </Button>
+        </div>
+
+        <section className="columns__detail" key={column.id} aria-label={column.name || 'New column'}>
+          <button type="button" className="module-back columns__back" onClick={() => setDetail(false)}>
+            <ArrowLeft size={16} aria-hidden /> All columns
+          </button>
+          <div className="columns__fields">
+            <Field label="Column name">
+              <input
+                className="input"
+                autoFocus={column.id === added}
+                value={column.name}
+                maxLength={TABLE_LIMITS.name}
+                placeholder="Column name"
+                onChange={(ev) => change(column.id, { name: ev.target.value })}
+              />
+            </Field>
+            <Field label="Type">
+              <Select value={column.type} options={COLUMN_TYPES} onChange={(type) => changeType(column, type)} />
+            </Field>
+          </div>
+          {column.type === 'status' && (
+            <>
+              <Statuses options={column.options} onChange={(options) => change(column.id, { options })} />
+              {statusColumns.length > 1 && (
+                <Field label="Count progress from">
+                  <Select
+                    value={statusColumns.some((c) => c.id === main) ? main : statusColumns[0].id}
+                    options={statusColumns.map((c) => ({ value: c.id, label: c.name || 'Unnamed column' }))}
+                    onChange={setMain}
+                  />
+                </Field>
               )}
-            </li>
-          ))}
-        </ul>
-        <Button icon={Plus} disabled={columns.length >= TABLE_LIMITS.columns} onClick={() => setDraft([...columns, newColumn()])}>
-          Add column
-        </Button>
+              <p className="hint">Rows with a status marked Done count as completed.</p>
+            </>
+          )}
+          <Button size="sm" variant="ghost" icon={Trash2} className="columns__remove" disabled={columns.length === 1} onClick={removeColumn}>
+            Remove this column
+          </Button>
+        </section>
       </form>
     </Modal>
   );
