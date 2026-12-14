@@ -8,7 +8,7 @@
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_daybook",
-      "iconColor": "#4f6bed"
+      "iconColor": "#2F55D4"
     }
   }
 }
