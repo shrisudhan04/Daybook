@@ -1,3 +1,11 @@
+import { newId } from './cx';
+
+/** Opens a new note. It is saved once something is written in it. */
+export const newNotePath = () => `/notes?id=${newId()}&new=1`;
+
+/** Nothing written: no title and no text. A category, tags or formatting alone don't count. */
+export const isEmptyNote = (note) => !note.title?.trim() && !note.contentText?.trim();
+
 const escapeHtml = (s) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 

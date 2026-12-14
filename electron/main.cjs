@@ -74,6 +74,13 @@ function showWindow() {
   win.focus();
 }
 
+/** Opens Daybook. If its window was closed, the page starts on a new note; a minimised one comes back as it was. */
+function openDaybook() {
+  const closed = win && !win.isVisible() && !win.isMinimized();
+  showWindow();
+  if (closed) win.webContents.send('opened');
+}
+
 // What was clicked on the cards waits here until the page listens, so a click is never lost.
 let pageReady = false;
 const clicks = [];
@@ -176,7 +183,7 @@ function createTray() {
   tray.setToolTip('Daybook');
   const menu = () =>
     Menu.buildFromTemplate([
-      { label: 'Open Daybook', click: showWindow },
+      { label: 'Open Daybook', click: openDaybook },
       { type: 'separator' },
       {
         label: 'Start with Windows',
@@ -207,10 +214,10 @@ function createTray() {
       },
     ]);
   tray.setContextMenu(menu());
-  tray.on('click', showWindow);
+  tray.on('click', openDaybook);
 }
 
-app.on('second-instance', showWindow);
+app.on('second-instance', openDaybook);
 app.on('before-quit', () => {
   quitting = true;
 });
@@ -285,7 +292,7 @@ app.whenReady().then(() => {
     saveState();
   }
 
-  desktopKey = createDesktopKey({ root: ROOT, packaged: app.isPackaged, onPress: showWindow });
+  desktopKey = createDesktopKey({ root: ROOT, packaged: app.isPackaged, onPress: openDaybook });
   desktopKey.set(state.desktopKey);
 
   createTray();

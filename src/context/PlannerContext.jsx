@@ -11,6 +11,7 @@ import { useReminderEngine } from '../hooks/useReminderEngine';
 import { useVoiceAssistant } from '../hooks/useVoiceAssistant';
 import { useAlertScheduler } from '../hooks/useAlertScheduler';
 import { useHomeScreen } from '../hooks/useHomeScreen';
+import { useOpenOnNewNote } from '../hooks/useOpenOnNewNote';
 import { useBackButton } from '../hooks/useBackButton';
 import { useAppUpdate } from '../hooks/useAppUpdate';
 import { rolloverTasks } from '../services/taskService';
@@ -49,6 +50,7 @@ export function PlannerProvider({ children }) {
 
   useTheme(settings.theme);
   useBackButton();
+  useOpenOnNewNote();
   const update = useAppUpdate();
 
   useEffect(() => {

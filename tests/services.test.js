@@ -4,7 +4,7 @@ import { db } from '../src/db/database';
 import {
   createTask, rolloverTasks, setTaskDone, softDeleteTask, restoreTask, updateTask, snoozeReminder, dismissReminder,
 } from '../src/services/taskService';
-import { createNote, updateNote, linkNoteToTask } from '../src/services/noteService';
+import { createNote, discardIfEmpty, updateNote, linkNoteToTask } from '../src/services/noteService';
 import { addCategory, renameCategory, getSettings } from '../src/services/settingsService';
 import { exportBackup, importBackup } from '../src/services/backupService';
 import { toDayKey, addDaysKey } from '../src/utils/date';
@@ -71,6 +71,18 @@ describe('noteService and settings', () => {
     const t = await createTask({ title: 'T' });
     await linkNoteToTask(n.id, t.id);
     expect(await db.notes.where('linkedTaskIds').equals(t.id).count()).toBe(1);
+  });
+
+  it('removes a note left empty with its history, and keeps a written one', async () => {
+    const empty = await createNote({ id: 'new-1', title: 'Plan', category: 'Work' });
+    expect(empty.id).toBe('new-1');
+    await updateNote(empty.id, { title: ' ', content: '<ul><li><p></p></li></ul>', contentText: '\n' });
+    const written = await createNote({ contentText: 'Milk' });
+    await discardIfEmpty(empty.id);
+    await discardIfEmpty(written.id);
+    expect((await db.notes.toArray()).map((n) => n.id)).toEqual([written.id]);
+    expect(await db.activity.where('entityId').equals(empty.id).count()).toBe(0);
+    expect((await db.tombstones.toArray()).map((t) => t.kind).sort()).toEqual(['activity', 'note']);
   });
 
   it('renames categories everywhere they are used', async () => {

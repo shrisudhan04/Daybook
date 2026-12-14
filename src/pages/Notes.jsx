@@ -1,16 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Files, NotebookPen, Pin, Plus, Search, SearchX, X } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
-import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
 import { NoteEditor } from '../components/notes/NoteEditor';
 import { Button } from '../components/ui/Button';
 import { Select } from '../components/ui/Select';
 import { CategoryTag, EmptyState, SectionBadge } from '../components/ui/misc';
 import { Segmented } from '../components/ui/Segmented';
-import { createNote } from '../services/noteService';
+import { newId } from '../utils/cx';
 import { matchesNote, noteExcerpt, noteTitle } from '../utils/notes';
 import { relativeDay, toDayKey } from '../utils/date';
 import { cx, plural } from '../utils/cx';
@@ -18,7 +17,6 @@ import { cx, plural } from '../utils/cx';
 export default function Notes() {
   const { notes, settings, loading } = usePlanner();
   const { todayKey } = useClock();
-  const toast = useToast();
   const [params, setParams] = useSearchParams();
   const selectedId = params.get('id');
 
@@ -44,20 +42,32 @@ export default function Notes() {
     [notes, query, scope, category, tag],
   );
 
-  const selected = notes.find((n) => n.id === selectedId);
-  const select = (id) => setParams(id ? { id } : {}, { replace: !id });
-
-  const newNote = async () => {
-    try {
-      const note = await createNote({
+  // A new note (?new) lives only in the editor until something is written in it.
+  const isNew = params.has('new');
+  const draft = useMemo(
+    () =>
+      isNew && {
+        id: selectedId,
+        title: '',
+        content: '',
+        contentText: '',
+        pinned: false,
+        linkedTaskIds: [],
         category: category !== 'all' && category !== 'none' ? category : null,
         tags: tag ? [tag] : [],
-      });
-      select(note.id);
-    } catch (err) {
-      toast.error(err.message);
-    }
-  };
+      },
+    // The filters in use when it was started.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selectedId, isNew],
+  );
+  const saved = notes.find((n) => n.id === selectedId);
+  const selected = saved || draft;
+  useEffect(() => {
+    if (saved && isNew) setParams({ id: saved.id }, { replace: true });
+  }, [saved, isNew, setParams]);
+  const select = (id) => setParams(id ? { id } : {}, { replace: !id });
+
+  const newNote = () => setParams({ id: newId(), new: '1' });
 
   const clearFilters = () => {
     setQuery('');
@@ -185,7 +195,11 @@ export default function Notes() {
               />
             </div>
 
-            {visible.length === 0 ? (
+            {!hasNotes ? (
+              <EmptyState icon={NotebookPen} title="No notes yet" compact>
+                What you write is saved here.
+              </EmptyState>
+            ) : visible.length === 0 ? (
               <EmptyState
                 icon={SearchX}
                 title="No notes match"
@@ -228,7 +242,7 @@ export default function Notes() {
 
           <section className="note-pane">
             {selected ? (
-              <NoteEditor key={selected.id} note={selected} allTags={allTags} onClose={() => select(null)} />
+              <NoteEditor key={selected.id} note={selected} isNew={!saved} allTags={allTags} onClose={() => select(null)} />
             ) : selectedId ? (
               <EmptyState
                 icon={SearchX}

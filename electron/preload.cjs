@@ -12,6 +12,12 @@ contextBridge.exposeInMainWorld('daybookDesktop', {
   /** The Windows alarm sounds to choose from, and the one in use. */
   alarmSounds: () => ipcRenderer.invoke('alarm:sounds'),
   setAlarmSound: (id) => ipcRenderer.invoke('alarm:set-sound', id),
+  /** Calls back when Daybook is opened from the tray, the desktop or its icon after its window was closed. */
+  onOpened(callback) {
+    const handler = () => callback();
+    ipcRenderer.on('opened', handler);
+    return () => ipcRenderer.removeListener('opened', handler);
+  },
   /** Calls back with (task id, 'open' | 'done' | 'snooze') when a button on a reminder card is clicked. */
   onOpenTask(callback) {
     const handler = (_event, taskId, action) => callback(taskId, action);

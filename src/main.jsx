@@ -5,6 +5,9 @@ import '@fontsource-variable/fraunces';
 import '@fontsource-variable/onest';
 import './styles/index.css';
 import App from './App';
+import { openOnNewNote } from './hooks/useOpenOnNewNote';
+
+openOnNewNote();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

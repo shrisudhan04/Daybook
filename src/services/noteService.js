@@ -1,6 +1,7 @@
 import { db } from '../db/database';
 import { newId } from '../utils/cx';
 import { toDayKey } from '../utils/date';
+import { isEmptyNote } from '../utils/notes';
 import { ValidationError, validateNote } from '../utils/validation';
 import { logActivity } from './activityService';
 import { recordTombstone } from '../sync/tracking';
@@ -20,7 +21,7 @@ function cleanTags(tags = []) {
 export async function createNote(input = {}) {
   const now = nowIso();
   const note = {
-    id: newId(),
+    id: input.id || newId(),
     title: (input.title || '').trim(),
     content: input.content || '',
     contentText: input.contentText || '',
@@ -64,6 +65,21 @@ export async function updateNote(id, patch) {
       .count();
     if (!loggedToday) await logActivity(`${kindOf(next)}_updated`, next);
     return next;
+  });
+}
+
+/** Removes a note that was started and left empty, with its history, as if it had never been made. */
+export async function discardIfEmpty(id) {
+  return db.transaction('rw', db.notes, db.activity, db.tombstones, async () => {
+    const note = await db.notes.get(id);
+    if (!note || note.deletedAt || !isEmptyNote(note)) return;
+    const log = await db.activity.where('entityId').equals(id).primaryKeys();
+    for (const key of log) {
+      await db.activity.delete(key);
+      await recordTombstone(db, 'activity', key);
+    }
+    await db.notes.delete(id);
+    await recordTombstone(db, 'notes', id);
   });
 }
 
