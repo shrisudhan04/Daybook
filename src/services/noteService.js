@@ -7,8 +7,8 @@ import { recordTombstone } from '../sync/tracking';
 
 const nowIso = () => new Date().toISOString();
 
-// Meetings are notes too (kind: 'meeting'); their history entries say "meeting".
-const kindOf = (note) => (note.kind === 'meeting' ? 'meeting' : 'note');
+// Meetings, modules and their tables are notes too (see `kind`); their history entries say which.
+const kindOf = (note) => note.kind || 'note';
 
 function cleanTags(tags = []) {
   const seen = new Set();
@@ -28,7 +28,7 @@ export async function createNote(input = {}) {
     category: input.category || null,
     pinned: !!input.pinned,
     linkedTaskIds: input.linkedTaskIds || [],
-    ...(input.kind ? { kind: input.kind, meeting: input.meeting } : {}),
+    ...(input.kind ? { kind: input.kind, ...(input.meeting ? { meeting: input.meeting } : {}), ...input.extra } : {}),
     createdAt: now,
     updatedAt: now,
     deletedAt: null,

@@ -1,0 +1,199 @@
+/**
+ * Reads the cells of an Excel workbook (.xlsx, .xlsm) as text: a zip of XML files.
+ * Formulas give their last saved result; pictures, charts and comments are left out.
+ */
+import { strFromU8, unzipSync } from 'fflate';
+
+const MAX_FILE = 15 * 1024 * 1024;
+const MAX_UNPACKED = 150 * 1024 * 1024;
+const NOT_EXCEL = "This file isn't an Excel workbook. Choose a .xlsx file.";
+
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const decode = (s) =>
+  s.includes('&')
+    ? s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => {
+        if (name) return ENTITIES[name] ?? all;
+        const code = hex ? parseInt(hex, 16) : Number(dec);
+        return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
+      })
+    : s;
+/** Excel writes control characters as _x000D_. */
+const unescapeText = (s) =>
+  s.replace(/_x([0-9a-f]{4})_/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\r\n?/g, '\n');
+
+const local = (name) => name.slice(name.indexOf(':') + 1);
+
+const TOKEN =
+  /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[([\s\S]*?)\]\]>|<!DOCTYPE[^>]*>|<\/([^\s>]+)\s*>|<([^\s/>]+)((?:\s+[^\s=]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g;
+
+/** A small XML reader: { name, attrs, children, text }, with namespace prefixes dropped. */
+export function parseXml(source) {
+  const root = { name: '', attrs: {}, children: [], text: '' };
+  const stack = [root];
+  for (const m of source.matchAll(TOKEN)) {
+    const top = stack[stack.length - 1];
+    if (m[3]) {
+      const attrs = {};
+      for (const a of m[4].matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[local(a[1])] = decode(a[2] ?? a[3]);
+      const node = { name: local(m[3]), attrs, children: [], text: '' };
+      top.children.push(node);
+      if (!m[5]) stack.push(node);
+    } else if (m[2]) {
+      if (stack.length > 1) stack.pop();
+    } else if (m[1] !== undefined) top.text += m[1];
+    else if (m[6]) top.text += decode(m[6]);
+  }
+  return root;
+}
+
+const child = (node, name) => node?.children.find((c) => c.name === name);
+const all = (node, name) => node?.children.filter((c) => c.name === name) || [];
+
+/** The text of a string item, without the pronunciation guides Japanese files carry. */
+const richText = (node) =>
+  (node?.children || [])
+    .map((c) => (c.name === 't' ? c.text : c.name === 'r' ? all(c, 't').map((t) => t.text).join('') : ''))
+    .join('');
+
+/** 0-based { row, col } of an address such as "B12". */
+export function parseAddress(ref) {
+  const m = /^\$?([A-Z]+)\$?(\d+)$/i.exec(ref || '');
+  if (!m) return null;
+  const col = [...m[1].toUpperCase()].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+  return { row: Number(m[2]) - 1, col };
+}
+
+export function columnLetter(index) {
+  let out = '';
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(65 + ((n - 1) % 26)) + out;
+  return out;
+}
+
+const isDateId = (id) => (id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) || (id >= 50 && id <= 58);
+
+function formatOf(id, custom) {
+  const code = (custom.get(id) || '').split(';')[0].replace(/"[^"]*"|\\.|_.|\*.|\[[^\]]*\]/g, '');
+  if (isDateId(id) || (code && !/general/i.test(code) && /[ymdhs]/i.test(code))) return 'date';
+  return id === 9 || id === 10 || code.includes('%') ? 'percent' : 'number';
+}
+
+function readStyles(root) {
+  const sheet = child(root, 'styleSheet');
+  const custom = new Map(all(child(sheet, 'numFmts'), 'numFmt').map((f) => [Number(f.attrs.numFmtId), f.attrs.formatCode || '']));
+  const bold = all(child(sheet, 'fonts'), 'font').map((f) => {
+    const b = child(f, 'b');
+    return !!b && b.attrs.val !== '0' && b.attrs.val !== 'false';
+  });
+  return all(child(sheet, 'cellXfs'), 'xf').map((x) => ({
+    format: formatOf(Number(x.attrs.numFmtId || 0), custom),
+    bold: !!bold[Number(x.attrs.fontId || 0)],
+  }));
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+
+/** { text, kind } of a number, following its format: a date, a percentage or just a number. */
+function readNumber(raw, format, date1904) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return { text: raw, kind: 'text' };
+  if (format === 'date' && n >= 0 && n < 2958466) {
+    const total = Math.round(n * 1440);
+    const minutes = total % 1440;
+    const time = `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+    if (n < 1) return { text: time, kind: 'text' };
+    const days = Math.floor(total / 1440) + (date1904 ? 1462 : 0);
+    // Excel believes 1900 was a leap year, so its day numbers are one too high from March 1900.
+    const day = new Date(Date.UTC(1899, 11, days < 60 ? 31 : 30) + days * 86400000).toISOString().slice(0, 10);
+    return minutes ? { text: `${day} ${time}`, kind: 'text' } : { text: day, kind: 'date' };
+  }
+  if (format === 'percent') return { text: `${Number((n * 100).toPrecision(12))}%`, kind: 'text' };
+  return { text: String(Number(n.toPrecision(15))), kind: 'number' };
+}
+
+function readCell(c, { strings, styles, date1904 }) {
+  const raw = child(c, 'v')?.text ?? '';
+  const style = styles[Number(c.attrs.s || 0)];
+  switch (c.attrs.t) {
+    case 's':
+      return { text: strings[Number(raw)] ?? '', kind: 'text' };
+    case 'inlineStr':
+      return { text: richText(child(c, 'is')), kind: 'text' };
+    case 'b':
+      return { text: raw === '1' ? 'Yes' : 'No', kind: 'text' };
+    case 'd':
+      return { text: raw.slice(0, 10), kind: 'date' };
+    case 'str':
+    case 'e':
+      return { text: raw, kind: 'text' };
+    default:
+      return raw === '' ? { text: '', kind: 'text' } : readNumber(raw, style?.format, date1904);
+  }
+}
+
+function readSheet(root, context) {
+  const sheet = child(root, 'worksheet');
+  const rows = [];
+  let rowAt = -1;
+  for (const r of all(child(sheet, 'sheetData'), 'row')) {
+    rowAt = r.attrs.r ? Number(r.attrs.r) - 1 : rowAt + 1;
+    let col = -1;
+    const cells = [];
+    for (const c of all(r, 'c')) {
+      col = parseAddress(c.attrs.r)?.col ?? col + 1;
+      const cell = readCell(c, context);
+      const text = unescapeText(cell.text).trim();
+      if (text) cells[col] = { text, kind: cell.kind, bold: !!context.styles[Number(c.attrs.s || 0)]?.bold };
+    }
+    if (cells.length) rows[rowAt] = cells;
+  }
+  const merges = all(child(sheet, 'mergeCells'), 'mergeCell').flatMap((m) => {
+    const [a, b] = (m.attrs.ref || '').split(':').map(parseAddress);
+    return a && b ? [{ top: a.row, left: a.col, bottom: b.row, right: b.col }] : [];
+  });
+  return { rows, merges };
+}
+
+/** Every worksheet: [{ name, hidden, rows, merges }]. `rows[r][c]` is { text, kind, bold } or empty. */
+export function readWorkbook(bytes) {
+  if (bytes.length > MAX_FILE) throw new Error('This file is too big. Choose an Excel file under 15 MB.');
+  if (bytes[0] === 0xd0 && bytes[1] === 0xcf)
+    throw new Error('This is an old or password-protected Excel file. In Excel, save it as .xlsx without a password, then upload it again.');
+  let unpacked = 0;
+  let files;
+  try {
+    files = unzipSync(bytes, {
+      filter: (f) => {
+        if (!/\.(xml|rels)$/i.test(f.name) || /\/(media|drawings|charts)\//.test(f.name)) return false;
+        unpacked += f.originalSize;
+        return unpacked <= MAX_UNPACKED;
+      },
+    });
+  } catch {
+    throw new Error(NOT_EXCEL);
+  }
+  if (unpacked > MAX_UNPACKED) throw new Error('This file is too big for a table. Keep only the sheets you need, then upload it again.');
+  const part = (name) => (files[name] ? parseXml(strFromU8(files[name])) : null);
+  const bookPath = Object.keys(files).find((n) => /(^|\/)workbook\.xml$/.test(n));
+  if (!bookPath) throw new Error(NOT_EXCEL);
+  const folder = bookPath.slice(0, bookPath.lastIndexOf('/') + 1);
+  const links = new Map(
+    all(child(part(`${folder}_rels/workbook.xml.rels`), 'Relationships'), 'Relationship').map((r) => [r.attrs.Id, r.attrs]),
+  );
+  const pathOf = (target) => (target.startsWith('/') ? target.slice(1) : folder + target.replace(/^\.\//, ''));
+  const partOfType = (type) => {
+    const link = [...links.values()].find((l) => l.Type?.endsWith(`/${type}`));
+    return link ? part(pathOf(link.Target)) : null;
+  };
+  const book = child(part(bookPath), 'workbook');
+  const context = {
+    strings: all(child(partOfType('sharedStrings'), 'sst'), 'si').map(richText),
+    styles: readStyles(partOfType('styles')),
+    date1904: ['1', 'true'].includes(child(book, 'workbookPr')?.attrs.date1904),
+  };
+  return all(child(book, 'sheets'), 'sheet').flatMap((s) => {
+    const link = links.get(s.attrs.id);
+    const root = link?.Type?.endsWith('/worksheet') ? part(pathOf(link.Target)) : null;
+    if (!root) return [];
+    return [{ name: s.attrs.name || 'Sheet', hidden: !!s.attrs.state && s.attrs.state !== 'visible', ...readSheet(root, context) }];
+  });
+}

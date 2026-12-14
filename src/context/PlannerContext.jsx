@@ -33,9 +33,9 @@ export function PlannerProvider({ children }) {
   const settings = useSettings();
   const tasks = useLiveQuery(() => db.tasks.filter((t) => !t.deletedAt).toArray(), []);
   const allNotes = useLiveQuery(() => db.notes.filter((n) => !n.deletedAt).toArray(), []);
-  // Meetings are stored as notes but shown on their own page.
-  const [notes, meetings] = useMemo(
-    () => (allNotes ? [allNotes.filter((n) => n.kind !== 'meeting'), allNotes.filter((n) => n.kind === 'meeting')] : []),
+  // Meetings, modules and their tables are stored as notes but shown on their own pages.
+  const [notes, meetings, modules, tables] = useMemo(
+    () => (allNotes ? [undefined, 'meeting', 'module', 'table'].map((kind) => allNotes.filter((n) => (n.kind || undefined) === kind)) : []),
     [allNotes],
   );
   const { todayKey } = useClock();
@@ -104,6 +104,8 @@ export function PlannerProvider({ children }) {
       tasks: tasks ?? [],
       notes: notes ?? [],
       meetings: meetings ?? [],
+      modules: modules ?? [],
+      tables: tables ?? [],
       loading: tasks === undefined || notes === undefined || !settings.loaded,
       openTaskEditor,
       closeTaskEditor,
@@ -112,7 +114,7 @@ export function PlannerProvider({ children }) {
       voice,
       update,
     }),
-    [settings, tasks, notes, meetings, openTaskEditor, closeTaskEditor, openQuickAdd, activeReminders, voice, update],
+    [settings, tasks, notes, meetings, modules, tables, openTaskEditor, closeTaskEditor, openQuickAdd, activeReminders, voice, update],
   );
 
   const editingTask = editor?.taskId ? (tasks || []).find((t) => t.id === editor.taskId) : null;

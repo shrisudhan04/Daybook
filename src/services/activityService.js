@@ -20,6 +20,14 @@ export const ACTIVITY_LABELS = {
   meeting_updated: 'Edited meeting',
   meeting_deleted: 'Moved meeting to trash',
   meeting_restored: 'Restored meeting',
+  module_created: 'Added module',
+  module_updated: 'Edited module',
+  module_deleted: 'Moved module to trash',
+  module_restored: 'Restored module',
+  table_created: 'Added table',
+  table_updated: 'Edited table',
+  table_deleted: 'Moved table to trash',
+  table_restored: 'Restored table',
 };
 
 /** Appends to the history log. Call inside a transaction that includes db.activity. */

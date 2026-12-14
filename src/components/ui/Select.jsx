@@ -21,6 +21,7 @@ function Options({ id, options, value, active, onActive, onPick }) {
       onMouseMove={() => !o.disabled && i !== active && onActive(i)}
       onClick={() => !o.disabled && onPick(o)}
     >
+      {o.dot && <span className={cx('status-dot', `status--${o.dot}`)} aria-hidden />}
       <span className="option__label">{o.label}</span>
       {o.value === value && <Check size={14} aria-hidden />}
     </div>
@@ -28,8 +29,8 @@ function Options({ id, options, value, active, onActive, onPick }) {
 }
 
 /**
- * A dropdown in Daybook's own style. `options` are { value, label, disabled }; `onChange` gets the
- * value. With `placeholder`, it can show a prompt while nothing is chosen.
+ * A dropdown in Daybook's own style. `options` are { value, label, disabled, dot }, where `dot`
+ * is the colour of a status; `onChange` gets the value. With `placeholder`, it can show a prompt while nothing is chosen.
  */
 export function Select({ value, options, onChange, placeholder = '', className, disabled, ...rest }) {
   const id = useId();
@@ -98,6 +99,7 @@ export function Select({ value, options, onChange, placeholder = '', className, 
           show();
         }}
       >
+        {options[selected]?.dot && <span className={cx('status-dot', `status--${options[selected].dot}`)} aria-hidden />}
         <span className="select__value">{options[selected]?.label ?? placeholder}</span>
       </button>
       {open && (

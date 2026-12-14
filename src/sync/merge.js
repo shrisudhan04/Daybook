@@ -7,9 +7,11 @@
  *    reminder dealt with on one device never comes back on the other;
  *  - notes keep the losing text as a "(conflicted copy)" note, so no writing is lost;
  *  - meetings merge their questions one by one (each keeps its latest edit);
+ *  - module tables merge their rows the same way;
  *  - settings are merged field by field, and device-only fields never leave the device.
  */
 import { mergeMeeting } from '../utils/meetings';
+import { mergeTable } from '../utils/tables';
 import { SYNCED_TABLES } from './tracking';
 
 /** Settings that belong to one device and are never synced. */
@@ -128,9 +130,10 @@ export function resolveConflict(table, local, remote, { makeId, now = new Date()
     const winner = localWins ? strip(local) : remoteRow;
     const loser = localWins ? remoteRow : strip(local);
     const meeting = winner.kind === 'meeting';
+    const module = winner.kind === 'module' || winner.kind === 'table';
     // A meeting merges its questions; only differing minutes need a copy. A note keeps the losing text as a copy.
-    row = meeting ? mergeMeeting(winner, loser) : winner;
-    if (loser.content !== winner.content || (!meeting && loser.title !== winner.title)) {
+    row = meeting ? mergeMeeting(winner, loser) : winner.kind === 'table' ? mergeTable(winner, loser) : winner;
+    if (!module && (loser.content !== winner.content || (!meeting && loser.title !== winner.title))) {
       extra.push({
         ...loser,
         ...(meeting ? { meeting: { ...row.meeting, questions: [] } } : {}),

@@ -23,6 +23,7 @@ the cloud copy (Supabase) keeps them in step.
 - [How reminders work](#how-reminders-work)
 - [How sync works](#how-sync-works)
 - [Meetings](#meetings)
+- [Modules](#modules)
 - ["Hey Sivi" voice assistant](#hey-sivi-voice-assistant)
 - [Project layout](#project-layout)
 
@@ -227,6 +228,20 @@ person and copies the list as text.
 
 A meeting is a note with `kind: 'meeting'` (`src/utils/meetings.js`), so it syncs, backs up and goes to the trash like any
 note. Meetings have no reminders of their own yet.
+
+## Modules
+
+A module has a title, a subtitle and any number of tables. **Upload Excel** builds a table from each sheet of an `.xlsx`
+file, whatever its columns are: it finds the headings, a title above them, section headings, repeated headings and merged
+cells, and shows the result before saving. Pictures, colours and formulas are not taken over, only the values. Tables can
+also be made by hand, and every cell is edited in place.
+
+**Columns and statuses** sets a table's own columns, and the name, colour and order of its statuses. A status marked Done
+counts towards the progress bar.
+
+Modules and tables are notes with `kind: 'module'` and `kind: 'table'` (`src/utils/tables.js`), so they sync, back up and go
+to the trash without a change to the cloud database. Edits to different rows on two devices are both kept. A device with a
+version before 1.7.0 shows them as ordinary notes, so update every device.
 
 ## "Hey Sivi" voice assistant
 

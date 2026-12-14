@@ -11,6 +11,7 @@ import Tasks from './pages/Tasks';
 // The dashboard and task list load first; the rest (including the rich-text editor) load on demand.
 const Notes = lazy(() => import('./pages/Notes'));
 const Meetings = lazy(() => import('./pages/Meetings'));
+const Modules = lazy(() => import('./pages/Modules'));
 const Calendar = lazy(() => import('./pages/Calendar'));
 const History = lazy(() => import('./pages/History'));
 const Settings = lazy(() => import('./pages/Settings'));
@@ -29,6 +30,7 @@ export default function App() {
                 <Route path="tasks" element={<Tasks />} />
                 <Route path="notes" element={later(<Notes />)} />
                 <Route path="meetings" element={later(<Meetings />)} />
+                <Route path="modules" element={later(<Modules />)} />
                 <Route path="calendar" element={later(<Calendar />)} />
                 <Route path="history" element={later(<History />)} />
                 <Route path="settings" element={later(<Settings />)} />

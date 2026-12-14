@@ -22,6 +22,7 @@ import {
 } from '../platform/alerts';
 import { purgeTask, restoreTask } from '../services/taskService';
 import { purgeNote, restoreNote } from '../services/noteService';
+import { purgeEntry, restoreEntry } from '../services/moduleService';
 import { Modal } from '../components/ui/Modal';
 import { REMINDER_PRESETS } from '../utils/taskLogic';
 import { WAKE_PHRASE } from '../utils/voice';
@@ -46,6 +47,9 @@ import { formatMoment } from '../utils/date';
 import { noteTitle } from '../utils/notes';
 import { meetingTitle } from '../utils/meetings';
 import { plural } from '../utils/cx';
+
+const TRASH_KINDS = { task: 'Task', note: 'Note', meeting: 'Meeting', module: 'Module', table: 'Table' };
+const isModulePart = (item) => item.kind === 'module' || item.kind === 'table';
 
 const DEADLINE_WARNINGS = [
   { value: 0, label: "Don't warn me" },
@@ -198,11 +202,12 @@ export default function Settings() {
   const trashedNotes = useLiveQuery(() => db.notes.filter((n) => !!n.deletedAt).toArray(), []) || [];
   const trash = [
     ...trashedTasks.map((t) => ({ kind: 'task', id: t.id, title: t.title, deletedAt: t.deletedAt })),
-    ...trashedNotes.map((n) =>
-      n.kind === 'meeting'
-        ? { kind: 'meeting', id: n.id, title: meetingTitle(n), deletedAt: n.deletedAt }
-        : { kind: 'note', id: n.id, title: noteTitle(n), deletedAt: n.deletedAt },
-    ),
+    ...trashedNotes.map((n) => ({
+      kind: n.kind || 'note',
+      id: n.id,
+      title: n.kind === 'meeting' ? meetingTitle(n) : noteTitle(n),
+      deletedAt: n.deletedAt,
+    })),
   ].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
 
   const set = (patch) => updateSettings(patch).catch((err) => toast.error(err.message));
@@ -274,10 +279,10 @@ export default function Settings() {
   };
 
   const restore = (item) =>
-    (item.kind === 'task' ? restoreTask(item.id) : restoreNote(item.id))
+    (item.kind === 'task' ? restoreTask : isModulePart(item) ? restoreEntry : restoreNote)(item.id)
       .then(() => toast.success(`Restored "${item.title}".`))
       .catch((err) => toast.error(err.message));
-  const purge = (item) => (item.kind === 'task' ? purgeTask(item.id) : purgeNote(item.id)).catch((err) => toast.error(err.message));
+  const purge = (item) => (item.kind === 'task' ? purgeTask : isModulePart(item) ? purgeEntry : purgeNote)(item.id).catch((err) => toast.error(err.message));
   const emptyTrash = async () => {
     try {
       await Promise.all(trash.map(purge));
@@ -538,7 +543,7 @@ export default function Settings() {
             <ul className="trash-list">
               {trash.map((item) => (
                 <li key={`${item.kind}-${item.id}`} className="trash-item">
-                  <span className="chip">{item.kind === 'task' ? 'Task' : item.kind === 'meeting' ? 'Meeting' : 'Note'}</span>
+                  <span className="chip">{TRASH_KINDS[item.kind] || 'Note'}</span>
                   <span className="trash-item__title">{item.title}</span>
                   <span className="hint">Deleted {formatMoment(new Date(item.deletedAt), todayKey)}</span>
                   <Button size="sm" icon={RotateCcw} onClick={() => restore(item)}>
