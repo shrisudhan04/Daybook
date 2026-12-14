@@ -25,7 +25,8 @@ import org.json.JSONObject;
 final class AlarmNotifier {
 
     // A channel's sound can't change once created, so a new sound means a new channel id.
-    private static final String DEFAULT_CHANNEL = "daybook_alarm_v1";
+    private static final String DEFAULT_CHANNEL = "daybook_alarm_v2";
+    private static final String OLD_CHANNEL = "daybook_alarm_v1"; // up to 1.8.5, see phoneAlarmSound
     private static final String CHOSEN_CHANNEL = "daybook_alarm_sound_";
     // The same id as before 1.8.3, so the phone keeps what was set for it.
     private static final String REMINDERS = "reminders";
@@ -37,16 +38,12 @@ final class AlarmNotifier {
 
     private AlarmNotifier() {}
 
-    static Uri alarmSound(Context context) {
-        Uri uri = null;
-        try {
-            uri = RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM);
-        } catch (RuntimeException ignored) {
-            // Some phones refuse to say; fall back to the system default below.
-        }
-        if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-        if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-        return uri;
+    /**
+     * Stands for whatever the phone's alarm sound is set to. Not the address of that sound itself: when it
+     * is the user's own file, Daybook may not read it, and Android then puts the notification sound on the channel.
+     */
+    static Uri phoneAlarmSound() {
+        return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
     }
 
     static final AudioAttributes AS_ALARM = new AudioAttributes.Builder()
@@ -72,13 +69,13 @@ final class AlarmNotifier {
         Uri chosen = chosenSound(context);
         String id = chosen == null ? DEFAULT_CHANNEL : CHOSEN_CHANNEL + Integer.toHexString(chosen.toString().hashCode());
         for (NotificationChannel other : nm.getNotificationChannels()) {
-            boolean alarm = other.getId().equals(DEFAULT_CHANNEL) || other.getId().startsWith(CHOSEN_CHANNEL);
+            boolean alarm = other.getId().equals(DEFAULT_CHANNEL) || other.getId().equals(OLD_CHANNEL) || other.getId().startsWith(CHOSEN_CHANNEL);
             if (alarm && !other.getId().equals(id)) nm.deleteNotificationChannel(other.getId());
         }
         if (nm.getNotificationChannel(id) != null) return id;
         NotificationChannel channel = new NotificationChannel(id, "Alarms", NotificationManager.IMPORTANCE_HIGH);
         channel.setDescription("Reminders set to ring like an alarm clock");
-        channel.setSound(chosen == null ? alarmSound(context) : chosen, AS_ALARM);
+        channel.setSound(chosen == null ? phoneAlarmSound() : chosen, AS_ALARM);
         channel.enableVibration(true);
         channel.setVibrationPattern(VIBRATION);
         channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);

@@ -154,7 +154,7 @@ public class AlarmPlugin extends Plugin {
     public void playSample(PluginCall call) {
         quiet();
         String id = call.getString("id", "");
-        Uri uri = id.isEmpty() ? AlarmNotifier.alarmSound(getContext()) : Uri.parse(id);
+        Uri uri = id.isEmpty() ? AlarmNotifier.phoneAlarmSound() : Uri.parse(id);
         sample = uri == null ? null : RingtoneManager.getRingtone(getContext(), uri);
         if (sample == null) {
             call.reject("the phone couldn't open it");
