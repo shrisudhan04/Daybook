@@ -53,7 +53,7 @@ export function AttendeeInput({ attendees, people, onChange, quickPicks = 4 }) {
       <div className="tag-input attendee-input">
         <Users size={14} aria-hidden className="tag-input__icon" />
         {attendees.map((a) => (
-          <span key={a} className="attendee">
+          <span key={a} className="person-chip">
             <Avatar name={a} size="xs" />
             {a}
             <button type="button" aria-label={`Remove ${a}`} onClick={() => onChange(attendees.filter((x) => x !== a))}>

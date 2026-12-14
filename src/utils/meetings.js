@@ -10,7 +10,7 @@
  * device isn't undone by the other device's copy when the two are merged.
  */
 
-import { addDaysKey, atTime, formatTime, fromDayKey, relativeDay, toDayKey } from './date';
+import { atTime, formatTime, relativeDay, toDayKey } from './date';
 
 /** Meetings saved before durations existed count as half an hour. */
 export const DEFAULT_DURATION = 30;
@@ -220,33 +220,6 @@ export function nextMeeting(meetings, now = new Date()) {
   return live.find((m) => isRunning(m, now)) || live[0] || inPhase('upcoming')[0] || null;
 }
 
-/** The list, in labelled groups. Meetings already over today count as past. */
-export function groupMeetings(meetings, now = new Date()) {
-  const today = toDayKey(now);
-  const tomorrow = addDaysKey(today, 1);
-  const weekEnd = addDaysKey(today, 6);
-  const weekStart = addDaysKey(today, -6);
-  const ahead = { Now: [], Today: [], Tomorrow: [], 'Next 7 days': [], Later: [] };
-  const behind = { 'Earlier today': [], 'Last 7 days': [], Older: [] };
-  for (const m of meetings) {
-    const date = m.meeting?.date || '';
-    const phase = meetingPhase(m, now);
-    if (phase === 'live') ahead.Now.push(m);
-    else if (phase === 'upcoming') {
-      const label = date === today ? 'Today' : date === tomorrow ? 'Tomorrow' : date <= weekEnd ? 'Next 7 days' : 'Later';
-      ahead[label].push(m);
-    } else behind[date >= today ? 'Earlier today' : date >= weekStart ? 'Last 7 days' : 'Older'].push(m);
-  }
-  const order = (groups, sign) =>
-    Object.entries(groups)
-      .filter(([, list]) => list.length)
-      .map(([label, list]) => ({
-        label,
-        meetings: list.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || sign * meetingMoment(a).localeCompare(meetingMoment(b))),
-      }));
-  return { upcoming: order(ahead, 1), past: order(behind, -1) };
-}
-
 /* ---- People ---- */
 
 /** Everyone you have met with, most frequent first. */
@@ -302,5 +275,3 @@ export function nextHalfHour(now = new Date()) {
   if (next >= 24 * 60) return null;
   return `${String(Math.floor(next / 60)).padStart(2, '0')}:${String(next % 60).padStart(2, '0')}`;
 }
-
-export const dayNumber = (key) => (key ? String(fromDayKey(key).getDate()) : '');

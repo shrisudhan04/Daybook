@@ -209,7 +209,8 @@ Tests for all of this run two simulated devices against an in-memory stand-in fo
 
 ## Meetings
 
-The Meetings page shows what is on now or next. **New meeting** is one short form with ready-made starting questions.
+A strip above the list shows what is on now or next. **New meeting** adds an empty meeting at once; **Use a template** is a
+short form with ready-made starting questions.
 **Start meeting** opens the meeting full screen: a clock, one question at a time, action items and minutes. Leaving that view
 keeps the meeting running; **End meeting** shows a short summary and offers a follow-up for anything still open. Action items
 are ordinary tasks linked to the meeting.

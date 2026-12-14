@@ -1,17 +1,19 @@
 import { useRef, useState } from 'react';
 import {
-  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Loader, MessageCircleQuestion, Pin, PinOff, Play, Plus, RotateCcw,
-  Trash2,
+  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Loader, MessageCircleQuestion, Pin, PinOff, Play, Plus, RotateCcw, Trash2,
+  Users, X,
 } from 'lucide-react';
 import { useClock } from '../../context/ClockContext';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useToast } from '../../context/ToastContext';
 import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
 import { restoreNote, softDeleteNote, togglePin, updateNote } from '../../services/noteService';
-import { addQuestion, carryOverOpenQuestions, startMeeting, updateMeetingDetails } from '../../services/meetingService';
 import {
-  activeQuestions, canStart, durationLabel, frequentPeople, isRunning, meetingAsText, meetingDuration, meetingTitle,
-  minutesTaken, questionCounts,
+  addQuestion, carryOverOpenQuestions, startMeeting, updateMeetingDetails, ATTENDEES_MAX,
+} from '../../services/meetingService';
+import {
+  activeQuestions, canStart, durationLabel, isRunning, meetingAsText, meetingDuration, meetingTitle, minutesTaken,
+  questionCounts,
 } from '../../utils/meetings';
 import { addDaysKey, formatMoment, formatTime, fullDate, relativeDay } from '../../utils/date';
 import { cx, plural } from '../../utils/cx';
@@ -21,7 +23,6 @@ import { Modal } from '../ui/Modal';
 import { ActionItems, meetingTasks } from './ActionItems';
 import { MeetingMode } from './MeetingMode';
 import { DURATIONS } from './NewMeetingDialog';
-import { AttendeeInput } from './People';
 import { QuestionCard } from './QuestionCard';
 
 const STATUS = {
@@ -37,6 +38,55 @@ export const meetingWhen = (m, todayKey) => {
   const day = relativeDay(date, todayKey);
   return m.meeting.time ? `${day}, ${formatTime(m.meeting.time)}` : day;
 };
+
+/** Attendee chips: Enter or comma adds a name, Backspace on an empty field removes the last. */
+function AttendeeInput({ attendees, suggestions, onChange }) {
+  const [value, setValue] = useState('');
+  const add = (raw) => {
+    const name = raw.trim();
+    setValue('');
+    if (!name || attendees.length >= ATTENDEES_MAX) return;
+    if (attendees.some((a) => a.toLowerCase() === name.toLowerCase())) return;
+    onChange([...attendees, name]);
+  };
+  return (
+    <div className="tag-input attendee-input">
+      <Users size={14} aria-hidden className="tag-input__icon" />
+      {attendees.map((a) => (
+        <span key={a} className="tag attendee">
+          {a}
+          <button type="button" aria-label={`Remove ${a}`} onClick={() => onChange(attendees.filter((x) => x !== a))}>
+            <X size={12} aria-hidden />
+          </button>
+        </span>
+      ))}
+      <input
+        className="tag-input__field"
+        value={value}
+        list="attendee-suggestions"
+        onChange={(e) => (e.target.value.endsWith(',') ? add(e.target.value.slice(0, -1)) : setValue(e.target.value))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            add(value);
+          } else if (e.key === 'Backspace' && !value && attendees.length) {
+            onChange(attendees.slice(0, -1));
+          }
+        }}
+        onBlur={() => value && add(value)}
+        placeholder={attendees.length ? 'Add someone' : 'Who is attending?'}
+        aria-label="Add an attendee"
+      />
+      <datalist id="attendee-suggestions">
+        {suggestions
+          .filter((s) => !attendees.includes(s))
+          .map((s) => (
+            <option key={s} value={s} />
+          ))}
+      </datalist>
+    </div>
+  );
+}
 
 /**
  * Edits one meeting: details, questions with their answers, action items and minutes.
@@ -132,6 +182,12 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
 
   const questions = activeQuestions(m);
   const counts = questionCounts(m);
+  const knownPeople = [...new Set(meetings.flatMap((x) => x.meeting?.attendees || []))].sort((a, b) => a.localeCompare(b));
+  const carriedLabel = (id) => {
+    const target = meetings.find((x) => x.id === id);
+    return target ? { id, label: `${meetingTitle(target)} (${meetingWhen(target, todayKey)})` } : null;
+  };
+  const s = STATUS[status];
   const inProgress = isRunning(m, now);
   const taken = minutesTaken(m);
   const duration = meetingDuration(m);
@@ -146,18 +202,12 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
   const minutes = (
     <RichTextEditor
       content={minutesRef.current}
-      placeholder="Decisions, details, anything worth keeping…"
       onChange={(content, contentText) => {
         minutesRef.current = content;
         queue({ content, contentText });
       }}
     />
   );
-  const carriedLabel = (id) => {
-    const target = meetings.find((x) => x.id === id);
-    return target ? { id, label: `${meetingTitle(target)} (${meetingWhen(target, todayKey)})` } : null;
-  };
-  const s = STATUS[status];
   const progress = counts.total ? Math.round((counts.answered / counts.total) * 100) : 0;
 
   return (
@@ -170,17 +220,6 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
           {status === 'error' && error ? `: ${error}` : ''}
         </span>
         <span className="note-editor__bar-actions">
-          {(inProgress || canStart(m, now)) && (
-            <Button
-              variant={inProgress || m.meeting.date === todayKey ? 'primary' : 'secondary'}
-              size="sm"
-              className="meeting-run"
-              icon={Play}
-              onClick={openRun}
-            >
-              {inProgress ? 'Back to the meeting' : 'Start meeting'}
-            </Button>
-          )}
           <IconButton icon={Copy} label="Copy as text" onClick={copy} />
           <IconButton
             icon={m.pinned ? PinOff : Pin}
@@ -224,8 +263,32 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
             onChange={(e) => saveDetails({ time: e.target.value })}
           />
         </label>
-        <label className="meeting-details__field">
-          <span>Length</span>
+        <AttendeeInput
+          attendees={m.meeting.attendees || []}
+          suggestions={knownPeople}
+          onChange={(attendees) => saveDetails({ attendees })}
+        />
+      </div>
+
+      <div className="meeting-run">
+        {(inProgress || canStart(m, now)) && (
+          <Button variant={inProgress ? 'primary' : 'secondary'} size="sm" icon={Play} onClick={openRun}>
+            {inProgress ? 'Back to the meeting' : 'Start meeting'}
+          </Button>
+        )}
+        {m.meeting.endedAt && (
+          <>
+            <span className="meeting-finished">
+              <Check size={14} aria-hidden />
+              Finished{taken ? `, took ${durationLabel(taken)}` : ''}
+            </span>
+            <Button variant="ghost" size="sm" icon={RotateCcw} onClick={() => run(startMeeting(m.id).then(openRun))}>
+              Carry on
+            </Button>
+          </>
+        )}
+        <label className="meeting-run__length">
+          Planned length
           <select
             className="input input--sm"
             value={duration}
@@ -240,22 +303,7 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
               ))}
           </select>
         </label>
-        <AttendeeInput
-          attendees={m.meeting.attendees || []}
-          people={frequentPeople(meetings)}
-          onChange={(attendees) => saveDetails({ attendees })}
-        />
       </div>
-
-      {m.meeting.endedAt && (
-        <p className="meeting-finished">
-          <Check size={14} aria-hidden />
-          Finished{taken ? `, took ${durationLabel(taken)}` : ''}
-          <Button variant="ghost" size="sm" icon={RotateCcw} onClick={() => run(startMeeting(m.id).then(openRun))}>
-            Carry on
-          </Button>
-        </p>
-      )}
 
       <section className="meeting-section" aria-labelledby={`questions-${m.id}`}>
         <header className="meeting-section__head">
@@ -312,15 +360,15 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
 
         {(counts.open > 0 || questions.length > 0) && (
           <div className="meeting-followup">
-            <Button size="sm" icon={CalendarPlus} onClick={planFollowUp}>
+            <Button
+              size="sm"
+              icon={CalendarPlus}
+              onClick={planFollowUp}
+            >
               {counts.open ? `Follow-up meeting with ${plural(counts.open, 'open question')}` : 'Plan a follow-up meeting'}
             </Button>
           </div>
         )}
-      </section>
-
-      <section className="meeting-section" aria-labelledby={`actions-${m.id}`}>
-        <ActionItems meeting={m} headingId={`actions-${m.id}`} />
       </section>
 
       <section className="meeting-section" aria-label="Minutes">
@@ -328,6 +376,10 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
           <h2>Minutes</h2>
         </header>
         {!running && minutes}
+      </section>
+
+      <section className="meeting-section" aria-labelledby={`actions-${m.id}`}>
+        <ActionItems meeting={m} headingId={`actions-${m.id}`} />
       </section>
 
       <p className="note-editor__footer">

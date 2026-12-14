@@ -8,7 +8,7 @@ import {
 } from '../src/services/meetingService';
 import { softDeleteNote, updateNote } from '../src/services/noteService';
 import {
-  activeQuestions, countdownLabel, editQuestion, groupMeetings, matchesMeeting, meetingAsText, mergeQuestions, newQuestion, openQuestionsByMeeting,
+  activeQuestions, countdownLabel, editQuestion, matchesMeeting, meetingAsText, mergeQuestions, newQuestion, openQuestionsByMeeting,
   meetingPhase, nextHalfHour, nextMeeting, questionCounts, splitMeetings,
 } from '../src/utils/meetings';
 import { addDaysKey, toDayKey } from '../src/utils/date';
@@ -239,7 +239,7 @@ describe('when a meeting is', () => {
     expect(countdownLabel(at('e', '2026-12-14', '11:45'), now)).toBe('Happening now');
   });
 
-  it('picks the next meeting and groups the rest', () => {
+  it('picks the next meeting', () => {
     const list = [
       at('later', '2027-01-20', '09:00'), at('tomorrow', '2026-12-15', null), at('soon', '2026-12-14', '15:00'),
       at('morning', '2026-12-14', '09:00'), at('week', '2026-12-20', '09:00'), at('old', '2026-11-01', null),
@@ -247,11 +247,6 @@ describe('when a meeting is', () => {
     expect(nextMeeting(list, now).id).toBe('soon');
     expect(nextMeeting([...list, at('now', '2026-12-14', '11:50')], now).id).toBe('now');
     expect(nextMeeting([list[5]], now)).toBe(null);
-    const { upcoming, past } = groupMeetings(list, now);
-    expect(upcoming.map((g) => [g.label, g.meetings.map((m) => m.id)])).toEqual([
-      ['Today', ['soon']], ['Tomorrow', ['tomorrow']], ['Next 7 days', ['week']], ['Later', ['later']],
-    ]);
-    expect(past.map((g) => [g.label, g.meetings.map((m) => m.id)])).toEqual([['Earlier today', ['morning']], ['Older', ['old']]]);
   });
 
   it('suggests the next half hour, and none late at night', () => {
