@@ -4,7 +4,7 @@
  *
  *   { date: 'YYYY-MM-DD', time: 'HH:MM' | null, duration: minutes, attendees: string[],
  *     startedAt, endedAt: ISO times set when the meeting is run with "Start meeting",
- *     questions: [{ id, text, answer, answered, waitingFor, waitingSince, taskId, carriedTo,
+ *     questions: [{ id, text, format, answer, answered, waitingFor, waitingSince, taskId, carriedTo,
  *       createdAt, updatedAt, deletedAt }] }
  *
  * Removed questions stay in the list with deletedAt set, so a removal made on one
@@ -12,6 +12,7 @@
  */
 
 import { differenceInCalendarDays } from 'date-fns';
+import { fromRuns, questionRuns } from './questionFormat';
 import { atTime, formatTime, fromDayKey, relativeDay, toDayKey } from './date';
 
 /** Meetings saved before durations existed count as half an hour. */
@@ -25,10 +26,11 @@ export function emptyMeeting(date, time = null, duration = DEFAULT_DURATION) {
   return { date, time, duration, attendees: [], questions: [], startedAt: null, endedAt: null };
 }
 
-export function newQuestion(id, text, now = new Date().toISOString()) {
+/** `format` is the optional formatting of the text (see questionFormat.js). */
+export function newQuestion(id, text, now = new Date().toISOString(), format = null) {
   return {
     id,
-    text: text.trim(),
+    ...fromRuns(questionRuns({ text, format }), 'both'),
     answer: '',
     answered: false,
     taskId: null,
@@ -67,7 +69,8 @@ export function editQuestion(q, patch, now = new Date().toISOString()) {
     if (!had && has) next.answered = true;
     if (had && !has) next.answered = false;
   }
-  if ('text' in patch) next.text = next.text.trimStart();
+  // New text without formatting is plain: the old formatting belonged to the old words.
+  if ('text' in patch) Object.assign(next, fromRuns(questionRuns({ text: patch.text, format: patch.format })));
   return next;
 }
 

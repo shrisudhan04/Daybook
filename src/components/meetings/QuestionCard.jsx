@@ -9,6 +9,7 @@ import {
 import { isOpen } from '../../utils/taskLogic';
 import { cx } from '../../utils/cx';
 import { IconButton } from '../ui/Button';
+import { QuestionTextEditor } from './QuestionText';
 import { WaitingFor } from './WaitingFor';
 
 /**
@@ -18,18 +19,14 @@ import { WaitingFor } from './WaitingFor';
 export function QuestionCard({ meetingId, question: q, index, count, carriedTo, onOpenMeeting, autoFocus, people, dragProps, onDragStart }) {
   const { tasks, openTaskEditor } = usePlanner();
   const toast = useToast();
-  const [text, setText] = useState(q.text);
   const [answer, setAnswer] = useState(q.answer);
-  const editing = useRef({ text: false, answer: false });
+  const editing = useRef(false);
   const pending = useRef({});
   const cardRef = useRef(null);
 
-  // Take edits from elsewhere (another device, the merge) unless that field is being typed in.
+  // Take edits from elsewhere (another device, the merge) unless it is being typed in. The question text does the same.
   useEffect(() => {
-    if (!editing.current.text) setText(q.text);
-  }, [q.text]);
-  useEffect(() => {
-    if (!editing.current.answer) setAnswer(q.answer);
+    if (!editing.current) setAnswer(q.answer);
   }, [q.answer]);
 
   useEffect(() => {
@@ -101,24 +98,13 @@ export function QuestionCard({ meetingId, question: q, index, count, carriedTo, 
       </button>
 
       <div className="question__body">
-        <label className="sr-only" htmlFor={`q-${q.id}`}>
-          Question {index + 1}
-        </label>
-        <textarea
-          id={`q-${q.id}`}
+        <QuestionTextEditor
           className="question__text"
-          value={text}
-          rows={1}
+          value={q}
+          label={`Question ${index + 1}`}
           placeholder="Question"
-          onFocus={() => (editing.current.text = true)}
-          onBlur={() => {
-            editing.current.text = false;
-            flush();
-          }}
-          onChange={(e) => {
-            setText(e.target.value);
-            queue({ text: e.target.value });
-          }}
+          onChange={queue}
+          onBlur={flush}
         />
         <label className="sr-only" htmlFor={`a-${q.id}`}>
           Answer to question {index + 1}
@@ -129,9 +115,9 @@ export function QuestionCard({ meetingId, question: q, index, count, carriedTo, 
           value={answer}
           rows={1}
           placeholder="Answer or outcome"
-          onFocus={() => (editing.current.answer = true)}
+          onFocus={() => (editing.current = true)}
           onBlur={() => {
-            editing.current.answer = false;
+            editing.current = false;
             flush();
           }}
           onChange={(e) => {

@@ -1214,3 +1214,84 @@
     width: 36px;
   }
 }
+
+/* ---- Formatted question text ---- */
+.q-light {
+  font-weight: 400;
+}
+
+.q-italic {
+  font-style: italic;
+}
+
+.q-underline {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Mixed with the text colour so every colour stays readable on both themes. */
+.q-color {
+  color: color-mix(in srgb, var(--q-color) 80%, var(--text));
+}
+
+/* The field and its toolbar take part in the layout around them. */
+.question-editor {
+  display: contents;
+}
+
+.question-editor__field {
+  min-width: 0;
+}
+
+.question-edit {
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.question-edit.input {
+  font-weight: 600;
+  line-height: 1.5;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.question-edit p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  font-weight: 400;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.question-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.question-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--q-color);
+}
+
+.question-add:has(.question-edit) {
+  flex-wrap: wrap;
+}
+
+.question-add > .question-editor > .question-editor__field {
+  flex: 1 1 0;
+}
+
+.question-add > .question-editor > .question-tools {
+  order: 1;
+  flex: 1 0 100%;
+}
+
+.focus-question__text {
+  white-space: pre-line;
+}

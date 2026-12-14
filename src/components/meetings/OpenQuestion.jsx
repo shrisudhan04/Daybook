@@ -5,6 +5,7 @@ import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
 import { ANSWER_MAX, updateQuestion } from '../../services/meetingService';
 import { cx } from '../../utils/cx';
 import { Button } from '../ui/Button';
+import { QuestionText } from './QuestionText';
 import { WaitingFor } from './WaitingFor';
 
 /** Writes the answer without leaving the list. What you type is kept as a note until you mark it answered. */
@@ -88,7 +89,9 @@ export function OpenQuestion({ meeting, question: q, people, from, selected, onO
       </button>
       <div className="open-card__main">
         <button type="button" className="open-card__body" onClick={onOpen}>
-          <span className="open-card__text">{q.text.trim() || 'Untitled question'}</span>
+          <span className="open-card__text">
+            <QuestionText question={q} />
+          </span>
           {!writing && q.answer?.trim() && <span className="open-card__answer">{q.answer.trim()}</span>}
           {from && <span className="open-card__from">{from}</span>}
         </button>

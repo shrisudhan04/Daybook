@@ -12,7 +12,7 @@ export const ANSWER_MAX = 20000;
 export const ATTENDEES_MAX = 50;
 export const WAITING_MAX = 80;
 
-/** Creates a meeting (a note with kind 'meeting'). */
+/** Creates a meeting (a note with kind 'meeting'). A question is its text, or { text, format, waitingFor, waitingSince }. */
 export function createMeeting({ title = '', date = toDayKey(), time = null, duration = DEFAULT_DURATION, attendees = [], questions = [] } = {}) {
   // Questions are ordered by when they were added, so ones added together are a millisecond apart.
   const now = Date.now();
@@ -23,7 +23,13 @@ export function createMeeting({ title = '', date = toDayKey(), time = null, dura
     meeting: {
       ...emptyMeeting(date, time, duration),
       attendees: cleanAttendees(attendees),
-      questions: questions.map((text, i) => newQuestion(newId(), text, at(i))).filter((q) => q.text),
+      questions: questions
+        .map((q) => (typeof q === 'string' ? { text: q } : q))
+        .map(({ text, format, waitingFor = null, waitingSince = null }, i) => ({
+          ...newQuestion(newId(), text, at(i), format),
+          ...(waitingFor ? { waitingFor, waitingSince } : {}),
+        }))
+        .filter((q) => q.text),
     },
   });
 }
@@ -83,11 +89,11 @@ export async function addActionItem(id, draft) {
 
 const fromMeeting = (note) => `From the meeting "${note.title?.trim() || 'Untitled meeting'}".`;
 
-export async function addQuestion(id, text) {
+export async function addQuestion(id, text, format = null) {
   const trimmed = text.trim();
   if (!trimmed) throw new Error('Write the question first.');
   if (trimmed.length > QUESTION_MAX) throw new Error(`Keep a question under ${QUESTION_MAX} characters.`);
-  const question = newQuestion(newId(), trimmed);
+  const question = newQuestion(newId(), text, undefined, format);
   await changeMeeting(id, (m) => ({ ...m, questions: [...m.questions, question] }));
   return question;
 }
@@ -188,20 +194,9 @@ export async function carryOverOpenQuestions(id, { date, time = null, title } = 
     time,
     duration: note.meeting.duration,
     attendees: note.meeting.attendees,
-    questions: open.map((q) => q.text),
+    // Whoever a question was waiting for still owes the answer.
+    questions: open.map(({ text, format, waitingFor, waitingSince }) => ({ text, format, waitingFor, waitingSince })),
   });
-  // Whoever a question was waiting for still owes the answer.
-  if (open.some((q) => q.waitingFor)) {
-    const added = activeQuestions(next);
-    const waiting = new Map(open.map((q, i) => [added[i]?.id, q]));
-    await changeMeeting(next.id, (m) => ({
-      ...m,
-      questions: m.questions.map((q) => {
-        const { waitingFor = null, waitingSince = null } = waiting.get(q.id) || {};
-        return waitingFor ? editQuestion(q, { waitingFor, waitingSince }) : q;
-      }),
-    }));
-  }
   const openIds = new Set(open.map((q) => q.id));
   await changeMeeting(id, (m) => ({
     ...m,

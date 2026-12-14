@@ -10,6 +10,9 @@ import { Modal } from '../ui/Modal';
 import { usePlanner } from '../../context/plannerContextObject';
 import { ActionItems, meetingTasks } from './ActionItems';
 import { AvatarStack } from './People';
+import { QuestionText, QuestionTextEditor } from './QuestionText';
+
+const NO_TEXT = { text: '', format: null };
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -73,7 +76,7 @@ function FocusQuestion({ meetingId, question: q }) {
   return (
     <>
       <p className="focus-question__text" id={`focus-${q.id}`}>
-        {q.text || 'Untitled question'}
+        <QuestionText question={q} />
       </p>
       <textarea
         className="input focus-question__answer"
@@ -157,7 +160,8 @@ export function MeetingMode({ meeting: m, minutes, onCopy, onFollowUp, onClose }
   const questions = activeQuestions(m).filter((q) => q.answered || !q.carriedTo);
   const firstOpen = questions.findIndex((q) => !q.answered);
   const [step, setStep] = useState(firstOpen < 0 ? questions.length : firstOpen);
-  const [extra, setExtra] = useState('');
+  const [extra, setExtra] = useState(NO_TEXT);
+  const extraRef = useRef(null);
   const { startedAt, endedAt } = m.meeting;
   const run = (promise) => promise.catch((err) => toast.error(err.message));
 
@@ -172,11 +176,12 @@ export function MeetingMode({ meeting: m, minutes, onCopy, onFollowUp, onClose }
   const counts = questionCounts(m);
 
   const addExtra = async (e) => {
-    e.preventDefault();
-    if (!extra.trim()) return;
+    e?.preventDefault();
+    if (!extra.text.trim()) return;
     try {
-      await addQuestion(m.id, extra);
-      setExtra(''); // the new question takes this step's place
+      await addQuestion(m.id, extra.text, extra.format);
+      setExtra(NO_TEXT);
+      extraRef.current?.clear(); // the new question takes this step's place
     } catch (err) {
       toast.error(err.message);
     }
@@ -254,15 +259,16 @@ export function MeetingMode({ meeting: m, minutes, onCopy, onFollowUp, onClose }
               <div className="focus-question__card" key="extra">
                 <p className="focus-question__text">{questions.length ? 'Anything else to raise?' : 'What do you want to ask?'}</p>
                 <form className="question-add" onSubmit={addExtra}>
-                  <input
+                  <QuestionTextEditor
+                    ref={extraRef}
                     className="input"
-                    value={extra}
-                    onChange={(e) => setExtra(e.target.value)}
+                    value={NO_TEXT}
+                    onChange={setExtra}
+                    onEnter={addExtra}
                     placeholder="Add a question"
-                    aria-label="New question"
-                    maxLength={2000}
+                    label="New question"
                   />
-                  <Button type="submit" icon={Plus} disabled={!extra.trim()}>
+                  <Button type="submit" icon={Plus} disabled={!extra.text.trim()}>
                     Add
                   </Button>
                 </form>

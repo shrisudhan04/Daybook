@@ -25,6 +25,9 @@ import { ActionItems, meetingTasks } from './ActionItems';
 import { Confetti, MeetingMode } from './MeetingMode';
 import { DURATIONS } from './NewMeetingDialog';
 import { QuestionCard } from './QuestionCard';
+import { QuestionTextEditor } from './QuestionText';
+
+const NO_TEXT = { text: '', format: null };
 
 const STATUS = {
   saved: { icon: Check, text: 'Saved' },
@@ -100,7 +103,7 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
   const [title, setTitle] = useState(m.title);
   const [status, setStatus] = useState('saved');
   const [error, setError] = useState('');
-  const [draftQuestion, setDraftQuestion] = useState('');
+  const [draftQuestion, setDraftQuestion] = useState(NO_TEXT);
   const [followUp, setFollowUp] = useState(null); // { date, time } while the dialog is open
   const pending = useRef({});
   const addRef = useRef(null);
@@ -134,11 +137,11 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
   const saveDetails = (patch) => run(updateMeetingDetails(m.id, patch));
 
   const submitQuestion = async (e) => {
-    e.preventDefault();
-    if (!draftQuestion.trim()) return;
+    e?.preventDefault();
+    if (!draftQuestion.text.trim()) return;
     try {
-      await addQuestion(m.id, draftQuestion);
-      setDraftQuestion('');
+      await addQuestion(m.id, draftQuestion.text, draftQuestion.format);
+      addRef.current?.clear();
       addRef.current?.focus();
     } catch (err) {
       toast.error(err.message);
@@ -364,16 +367,16 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
         )}
 
         <form className="question-add" onSubmit={submitQuestion}>
-          <input
+          <QuestionTextEditor
             ref={addRef}
             className="input"
-            value={draftQuestion}
-            onChange={(e) => setDraftQuestion(e.target.value)}
+            value={NO_TEXT}
+            onChange={setDraftQuestion}
+            onEnter={submitQuestion}
             placeholder="Add a question to discuss"
-            aria-label="New question"
-            maxLength={2000}
+            label="New question"
           />
-          <Button type="submit" icon={Plus} disabled={!draftQuestion.trim()}>
+          <Button type="submit" icon={Plus} disabled={!draftQuestion.text.trim()}>
             Add
           </Button>
         </form>

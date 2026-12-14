@@ -215,6 +215,9 @@ short form with ready-made starting questions.
 keeps the meeting running; **End meeting** shows a short summary and offers a follow-up for anything still open. Action items
 are ordinary tasks linked to the meeting.
 
+Question text can be bold or not, italic, underlined and coloured. The plain text stays in `text`; the formatting is kept
+beside it in `format` (`src/utils/questionFormat.js`).
+
 Open questions can be answered from the list, and marked as waiting for someone. The **Open questions** view filters by that
 person and copies the list as text.
 

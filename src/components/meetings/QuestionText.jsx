@@ -1,0 +1,205 @@
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Mark } from '@tiptap/core';
+import { EditorContent, useEditor } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import { Placeholder } from '@tiptap/extension-placeholder';
+import { Bold, Italic, RemoveFormatting, Underline } from 'lucide-react';
+import { fromDoc, questionRuns, QUESTION_COLORS, toDoc } from '../../utils/questionFormat';
+import { cx } from '../../utils/cx';
+
+const colorOf = (slot) => ({ '--q-color': `var(--cat-${slot})` });
+
+/** A question's text with its formatting, for reading. */
+export function QuestionText({ question }) {
+  const runs = questionRuns(question);
+  if (!runs.length) return 'Untitled question';
+  return runs.map((r, i) => (
+    <span
+      key={i}
+      className={cx(r.light && 'q-light', r.italic && 'q-italic', r.underline && 'q-underline', r.color && 'q-color') || undefined}
+      style={r.color ? colorOf(r.color) : undefined}
+    >
+      {r.t}
+    </span>
+  ));
+}
+
+// Questions are bold to begin with, so "not bold" is the thing to mark.
+const Light = Mark.create({
+  name: 'light',
+  parseHTML: () => [{ tag: 'span.q-light' }],
+  renderHTML: () => ['span', { class: 'q-light' }, 0],
+  addKeyboardShortcuts() {
+    const toggle = () => this.editor.commands.toggleMark('light');
+    return { 'Mod-b': toggle, 'Mod-B': toggle };
+  },
+});
+
+const QuestionColor = Mark.create({
+  name: 'questionColor',
+  addAttributes: () => ({
+    slot: {
+      default: 1,
+      parseHTML: (el) => Number(el.getAttribute('data-slot')) || 1,
+      renderHTML: ({ slot }) => ({ 'data-slot': slot, style: `--q-color: var(--cat-${slot})` }),
+    },
+  }),
+  parseHTML: () => [{ tag: 'span.q-color' }],
+  renderHTML: ({ HTMLAttributes }) => ['span', { ...HTMLAttributes, class: 'q-color' }, 0],
+});
+
+const EXTENSIONS = [
+  StarterKit.configure({
+    bold: false, strike: false, code: false, link: false, heading: false, blockquote: false, codeBlock: false, horizontalRule: false,
+    bulletList: false, orderedList: false, listItem: false, listKeymap: false, trailingNode: false,
+  }),
+  Light,
+  QuestionColor,
+];
+
+function Tool({ label, active, onClick, children }) {
+  return (
+    <button
+      type="button"
+      className={cx('tool', active && 'is-active')}
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      onMouseDown={(e) => e.preventDefault()} // keep the cursor in the text
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * Shows the toolbar while the text is being edited. It goes away a moment after leaving, once any
+ * click has finished, so what you are clicking doesn't move from under the pointer.
+ */
+function useEditing() {
+  const ref = useRef(null);
+  const [editing, setEditing] = useState(false);
+  const timer = useRef(null);
+  const pointerDown = useRef(false);
+
+  useEffect(() => {
+    const inside = () => ref.current?.contains(document.activeElement);
+    const hideSoon = () => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => !pointerDown.current && !inside() && setEditing(false), 300);
+    };
+    const down = () => (pointerDown.current = true);
+    const up = () => {
+      pointerDown.current = false;
+      hideSoon();
+    };
+    if (!editing) return undefined;
+    const el = ref.current;
+    el?.addEventListener('focusout', hideSoon);
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('pointerup', up, true);
+    document.addEventListener('pointercancel', up, true);
+    return () => {
+      clearTimeout(timer.current);
+      pointerDown.current = false;
+      el?.removeEventListener('focusout', hideSoon);
+      document.removeEventListener('pointerdown', down, true);
+      document.removeEventListener('pointerup', up, true);
+      document.removeEventListener('pointercancel', up, true);
+    };
+  }, [editing]);
+
+  return [ref, editing, () => setEditing(true)];
+}
+
+/**
+ * Question text you can format: bold or not, italic, underline and a colour. `onChange` gets
+ * { text, format }. With `onEnter`, Enter submits and Shift+Enter starts a new line.
+ */
+export const QuestionTextEditor = forwardRef(function QuestionTextEditor(
+  { value, onChange, onFocus, onBlur, onEnter, placeholder, label, className },
+  ref,
+) {
+  const handlers = useRef({});
+  handlers.current = { onChange, onFocus, onBlur, onEnter };
+  const [wrapRef, editing, startEditing] = useEditing();
+
+  const editor = useEditor({
+    extensions: [...EXTENSIONS, Placeholder.configure({ placeholder })],
+    content: toDoc(value),
+    immediatelyRender: true,
+    shouldRerenderOnTransaction: true,
+    editorProps: {
+      attributes: { class: cx('question-edit', className), role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'true' },
+      handleKeyDown: (view, e) => {
+        if (e.key !== 'Enter' || e.shiftKey || view.composing || !handlers.current.onEnter) return false;
+        handlers.current.onEnter();
+        return true;
+      },
+    },
+    onUpdate: ({ editor: ed }) => handlers.current.onChange(fromDoc(ed.getJSON())),
+    onFocus: () => {
+      startEditing();
+      handlers.current.onFocus?.();
+    },
+    onBlur: () => handlers.current.onBlur?.(),
+  });
+
+  // Take changes from elsewhere (another device, Undo) unless this text is being typed in.
+  const incoming = JSON.stringify(questionRuns(value));
+  useEffect(() => {
+    if (!editor || editor.isFocused) return;
+    if (JSON.stringify(questionRuns(fromDoc(editor.getJSON()))) !== incoming) {
+      editor.commands.setContent(toDoc({ text: value.text, format: value.format }), { emitUpdate: false });
+    }
+    // `incoming` stands for the value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, incoming]);
+
+  useImperativeHandle(
+    ref,
+    () => ({ focus: () => editor?.commands.focus('end'), clear: () => editor?.commands.clearContent() }),
+    [editor],
+  );
+
+  if (!editor) return null;
+  const chain = () => editor.chain().focus();
+  const slot = editor.isActive('questionColor') ? editor.getAttributes('questionColor').slot : null;
+
+  return (
+    <div className="question-editor" ref={wrapRef}>
+      <EditorContent editor={editor} className="question-editor__field" />
+      {editing && (
+        <div className="question-tools" role="toolbar" aria-label="Question formatting">
+          <Tool label="Bold (Ctrl+B)" active={!editor.isActive('light')} onClick={() => chain().toggleMark('light').run()}>
+            <Bold size={16} aria-hidden />
+          </Tool>
+          <Tool label="Italic (Ctrl+I)" active={editor.isActive('italic')} onClick={() => chain().toggleItalic().run()}>
+            <Italic size={16} aria-hidden />
+          </Tool>
+          <Tool label="Underline (Ctrl+U)" active={editor.isActive('underline')} onClick={() => chain().toggleUnderline().run()}>
+            <Underline size={16} aria-hidden />
+          </Tool>
+          <span className="rte__sep" aria-hidden />
+          {QUESTION_COLORS.map((c) => (
+            <Tool
+              key={c.slot}
+              label={`${c.label} text`}
+              active={slot === c.slot}
+              onClick={() =>
+                slot === c.slot ? chain().unsetMark('questionColor').run() : chain().setMark('questionColor', { slot: c.slot }).run()
+              }
+            >
+              <span className="question-swatch" style={colorOf(c.slot)} aria-hidden />
+            </Tool>
+          ))}
+          <span className="rte__sep" aria-hidden />
+          <Tool label="Clear formatting" onClick={() => chain().unsetAllMarks().run()}>
+            <RemoveFormatting size={16} aria-hidden />
+          </Tool>
+        </div>
+      )}
+    </div>
+  );
+});
