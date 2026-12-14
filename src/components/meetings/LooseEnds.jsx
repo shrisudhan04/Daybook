@@ -8,6 +8,7 @@ import { isOpen } from '../../utils/taskLogic';
 import { formatDue } from '../../utils/date';
 import { TaskCheck } from '../ui/TaskCheck';
 import { meetingTasks } from './ActionItems';
+import { OpenQuestion } from './OpenQuestion';
 
 const SHOWN = 5;
 const more = (n) => n > SHOWN && <p className="hint">And {n - SHOWN} more.</p>;
@@ -63,12 +64,7 @@ export function LooseEnds({ meetings, onOpen }) {
           </h2>
           <ul className="open-group__list">
             {unanswered.slice(0, SHOWN).map(({ m, q }) => (
-              <li key={q.id}>
-                <button type="button" className="open-question" onClick={() => onOpen(m.id, q.id)}>
-                  {q.text || 'Untitled question'}
-                  <span className="open-question__from">{meetingTitle(m)}</span>
-                </button>
-              </li>
+              <OpenQuestion key={q.id} meetingId={m.id} question={q} from={meetingTitle(m)} onOpen={() => onOpen(m.id, q.id)} />
             ))}
           </ul>
           {more(unanswered.length)}

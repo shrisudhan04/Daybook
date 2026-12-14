@@ -54,39 +54,7 @@
 .open-group__list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-
-.open-question {
-  position: relative;
-  width: 100%;
-  padding: 7px var(--space-3) 7px 26px;
-  text-align: left;
-  font-size: var(--text-sm);
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  overflow-wrap: anywhere;
-}
-
-.open-question::before {
-  content: '';
-  position: absolute;
-  left: 10px;
-  top: 13px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 1.5px solid var(--warning);
-}
-
-.open-question:hover {
-  background: var(--surface);
-  border-color: var(--border);
-}
-
-.open-question.is-selected {
-  background: var(--surface);
-  border-color: var(--accent);
+  gap: var(--space-2);
 }
 
 /* Editor */
@@ -589,12 +557,6 @@
   min-width: 0;
 }
 
-.open-question__from {
-  display: block;
-  font-size: var(--text-xs);
-  color: var(--text-3);
-}
-
 /* ---- Editor additions ---- */
 .meeting-section__title {
   display: inline-flex;
@@ -1063,4 +1025,44 @@
   .meeting-timer + .meeting-mode__name strong {
     display: none;
   }
+}
+
+/* An open question in a list: the meeting's question card, read-only. */
+.question.open-card {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.open-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 4px 0;
+  text-align: left;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.open-card__text {
+  font-weight: 600;
+  white-space: pre-line;
+}
+
+.open-card__body:hover .open-card__text {
+  color: var(--accent-text);
+}
+
+.open-card__answer {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+  white-space: pre-line;
+}
+
+.open-card__from {
+  font-size: var(--text-xs);
+  color: var(--text-3);
 }

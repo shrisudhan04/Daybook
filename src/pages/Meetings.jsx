@@ -9,6 +9,7 @@ import { LooseEnds } from '../components/meetings/LooseEnds';
 import { MeetingEditor, meetingWhen } from '../components/meetings/MeetingEditor';
 import { NewMeetingDialog } from '../components/meetings/NewMeetingDialog';
 import { NextMeeting } from '../components/meetings/NextMeeting';
+import { OpenQuestion } from '../components/meetings/OpenQuestion';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/misc';
 import { Segmented } from '../components/ui/Segmented';
@@ -204,15 +205,13 @@ export default function Meetings() {
                       </button>
                       <ul className="open-group__list">
                         {questions.map((q) => (
-                          <li key={q.id}>
-                            <button
-                              type="button"
-                              className={cx('open-question', selectedId === m.id && focusQuestionId === q.id && 'is-selected')}
-                              onClick={() => select(m.id, q.id)}
-                            >
-                              {q.text || 'Untitled question'}
-                            </button>
-                          </li>
+                          <OpenQuestion
+                            key={q.id}
+                            meetingId={m.id}
+                            question={q}
+                            selected={selectedId === m.id && focusQuestionId === q.id}
+                            onOpen={() => select(m.id, q.id)}
+                          />
                         ))}
                       </ul>
                     </section>
