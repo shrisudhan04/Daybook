@@ -63,7 +63,7 @@ function QuickAnswer({ meetingId, question: q, onAnswered, onClose }) {
  * An open question in a list, looking like its card in the meeting: line breaks kept, and any
  * answer so far below it. The circle marks it answered; the text opens it in its meeting.
  */
-export function OpenQuestion({ meeting, question: q, people, from, selected, onOpen }) {
+export function OpenQuestion({ meeting, question: q, people, selected, onOpen }) {
   const toast = useToast();
   const [writing, setWriting] = useState(false);
   const meetingId = meeting.id;
@@ -96,7 +96,6 @@ export function OpenQuestion({ meeting, question: q, people, from, selected, onO
               <QuestionText question={trimFormatted(answerOf(q))} />
             </span>
           )}
-          {from && <span className="open-card__from">{from}</span>}
         </button>
         {writing && <QuickAnswer meetingId={meetingId} question={q} onAnswered={markAnswered} onClose={() => setWriting(false)} />}
         <div className="question__links">

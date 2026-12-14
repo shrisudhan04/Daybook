@@ -578,22 +578,6 @@
   width: auto;
 }
 
-.loose-ends {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  margin-top: var(--space-2);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border);
-}
-
-.loose-ends section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
 /* ---- Editor additions ---- */
 .meeting-section__title {
   display: inline-flex;
@@ -1099,11 +1083,6 @@
   white-space: pre-line;
 }
 
-.open-card__from {
-  font-size: var(--text-xs);
-  color: var(--text-3);
-}
-
 .open-card__main {
   display: flex;
   flex-direction: column;
@@ -1174,10 +1153,6 @@
 
 .waiting-chip.is-waiting svg {
   color: var(--warning);
-}
-
-.show-more {
-  align-self: flex-start;
 }
 
 /* Reordering questions by their handle */

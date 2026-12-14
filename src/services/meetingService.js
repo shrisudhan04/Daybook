@@ -43,15 +43,20 @@ function questionWith({ text, format, answer }, at) {
 }
 
 /**
- * Adds what was read from a document: questions and attendees, and the date, time, minutes and title if given.
+ * Adds what was read from a document: questions, answers to questions that are there ({ id, answer }) and attendees,
+ * and the date, time, minutes and title if given.
  * Returns what undoMeetingImport needs.
  */
-export function importIntoMeeting(id, { questions = [], attendees = [], date, time, ...patch }) {
+export function importIntoMeeting(id, { questions = [], answers = [], attendees = [], date, time, ...patch }) {
   return db.transaction('rw', db.notes, db.activity, async () => {
     const before = await db.notes.get(id);
     if (!before || before.kind !== 'meeting') throw new Error('This meeting no longer exists.');
     const now = Date.now();
     const added = questions.map((q, i) => questionWith(q, new Date(now + i).toISOString()));
+    const answerFor = new Map(answers.map((a) => [a.id, a.answer]));
+    const answered = (before.meeting.questions || []).map((q) =>
+      answerFor.has(q.id) && !q.deletedAt ? editQuestion(q, { answer: answerFor.get(q.id), answered: true }, new Date(now).toISOString()) : q,
+    );
     const after = await updateNote(id, {
       ...patch,
       meeting: {
@@ -59,7 +64,7 @@ export function importIntoMeeting(id, { questions = [], attendees = [], date, ti
         ...(date ? { date } : {}),
         ...(time ? { time } : {}),
         attendees: cleanAttendees([...(before.meeting.attendees || []), ...attendees]),
-        questions: [...(before.meeting.questions || []), ...added],
+        questions: [...answered, ...added],
       },
     });
     return { before, after, added: added.map((q) => q.id) };
@@ -79,7 +84,12 @@ export function undoMeetingImport(id, { before, after, added }) {
       meeting: {
         ...note.meeting,
         ...Object.fromEntries(details.map((k) => [k, before.meeting[k]])),
-        questions: note.meeting.questions.map((q) => (added.includes(q.id) ? { ...q, deletedAt: now, updatedAt: now } : q)),
+        questions: note.meeting.questions.map((q) => {
+          if (added.includes(q.id)) return { ...q, deletedAt: now, updatedAt: now };
+          const old = before.meeting.questions.find((x) => x.id === q.id);
+          const imported = after.meeting.questions.find((x) => x.id === q.id);
+          return imported && old && imported.updatedAt !== old.updatedAt && imported.updatedAt === q.updatedAt ? { ...old, updatedAt: now } : q;
+        }),
       },
     });
   });

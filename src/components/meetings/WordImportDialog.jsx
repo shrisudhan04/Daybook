@@ -1,13 +1,14 @@
-import { useRef, useState } from 'react';
-import { FileText, Upload } from 'lucide-react';
+import { useState } from 'react';
+import { FileText } from 'lucide-react';
 import { activeQuestions } from '../../utils/meetings';
 import { formatTime, fullDate } from '../../utils/date';
 import { LIMITS } from '../../utils/validation';
-import { cx, plural } from '../../utils/cx';
+import { plural } from '../../utils/cx';
 import { CheckItem } from '../modules/ColumnMenu';
 import { FormDialog } from '../modules/FormDialog';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
+import { FileDrop } from '../ui/FileDrop';
 
 const TYPES = '.docx,.docm,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -19,12 +20,10 @@ const fileTitle = (name) => name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').tri
  * { title, date, time, attendees, questions, content, contentText }. Without a `meeting` it is for a new one.
  */
 export function WordImportDialog({ meeting, onImport, onClose }) {
-  const input = useRef(null);
   const [file, setFile] = useState(null); // { name, doc, reader, title, chosen: Set of places in doc.questions, skip: Set of details left out }
   const [withMinutes, setWithMinutes] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [over, setOver] = useState(false);
   const needsTitle = !meeting?.title?.trim();
 
   const read = async (chosenFile) => {
@@ -89,43 +88,17 @@ export function WordImportDialog({ meeting, onImport, onClose }) {
         })
       }
     >
-      <div className="excel">
-        <span className="field__label">Word document</span>
-        <div
-          className={cx('excel__drop', over && 'is-over')}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setOver(false);
-            read(e.dataTransfer.files[0]);
-          }}
-        >
-          <FileText size={22} aria-hidden />
-          <p className="excel__name">{busy ? 'Reading…' : file ? file.name : 'Finds the date, attendees, questions, answers and minutes.'}</p>
-          <Button size="sm" icon={Upload} disabled={busy} onClick={() => input.current.click()}>
-            {file ? 'Choose again' : 'Choose Word file'}
-          </Button>
-          <input
-            ref={input}
-            type="file"
-            accept={TYPES}
-            hidden
-            onChange={(e) => {
-              read(e.target.files[0]);
-              e.target.value = '';
-            }}
-          />
-        </div>
-        {error && (
-          <p className="field__error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
+      <FileDrop
+        label="Word document"
+        icon={FileText}
+        accept={TYPES}
+        name={file?.name}
+        hint="Finds the date, attendees, questions, answers and minutes."
+        choose="Choose Word file"
+        busy={busy}
+        error={error}
+        onFile={read}
+      />
 
       {file && needsTitle && (
         <Field label="Meeting title">

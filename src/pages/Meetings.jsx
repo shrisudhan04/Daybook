@@ -5,7 +5,6 @@ import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
-import { LooseEnds } from '../components/meetings/LooseEnds';
 import { MeetingEditor, meetingWhen } from '../components/meetings/MeetingEditor';
 import { NewMeetingDialog } from '../components/meetings/NewMeetingDialog';
 import { NextMeeting } from '../components/meetings/NextMeeting';
@@ -268,7 +267,6 @@ export default function Meetings() {
                   <>
                     {group('Upcoming', listFor.upcoming)}
                     {group('Past', listFor.past)}
-                    {!query && <LooseEnds meetings={meetings} onOpen={select} />}
                   </>
                 ) : (
                   group(null, listFor[view])

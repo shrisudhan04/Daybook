@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Download, FileUp, Loader, MessageCircleQuestion, Pin, PinOff, Play, Plus, RotateCcw, Trash2,
+  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Download, FileSpreadsheet, FileUp, Loader, MessageCircleQuestion, Pin, PinOff, Play, Plus, RotateCcw, Trash2,
   Users, X,
 } from 'lucide-react';
 import { useClock } from '../../context/ClockContext';
@@ -30,6 +30,7 @@ import { Confetti, MeetingMode } from './MeetingMode';
 import { DURATIONS } from './NewMeetingDialog';
 import { QuestionCard } from './QuestionCard';
 import { QuestionTextEditor } from './QuestionText';
+import { AnswersImportDialog } from './AnswersImportDialog';
 import { WordImportDialog } from './WordImportDialog';
 
 const NO_TEXT = { text: '', format: null };
@@ -106,7 +107,7 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
   const [followUp, setFollowUp] = useState(null); // { date, time } while the dialog is open
   const [includeAnswered, setIncludeAnswered] = useState(false);
   const [downloading, setDownloading] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState(null); // 'word' or 'excel' while that dialog is open
   const [minutesKey, setMinutesKey] = useState(0); // a new key shows minutes that were changed outside the editor
   const pending = useRef({});
   const addRef = useRef(null);
@@ -175,9 +176,10 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
     }
   };
 
-  const download = async () => {
+  const download = async (kind) => {
     flush();
     setDownloading(true);
+    const excel = kind === 'excel';
     try {
       // Read it again: an answer typed a moment ago may only just have been saved.
       const latest = { ...((await getNote(m.id)) || m), title };
@@ -186,10 +188,17 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
         return;
       }
       const name = `${meetingTitle(latest)} - ${includeAnswered ? 'questions and answers' : 'open questions'}`;
+      if (excel) {
+        const [{ tablesExcelFile }, { questionSheet }] = await Promise.all([import('../../services/excelExport'), import('../../utils/questionSheet')]);
+        const sheet = questionSheet(latest, questionsToExport(latest, includeAnswered));
+        const saved = await saveFile(tablesExcelFile([sheet]), `${safeFileName(name)}.xlsx`);
+        if (saved) toast.success('Excel file saved. Write the answers in it, then use Import Excel.');
+        return;
+      }
       const saved = await saveFile(await questionsDocument(latest, { includeAnswered }), `${safeFileName(name)}.docx`);
       if (saved) toast.success('Word document saved.');
     } catch (err) {
-      toast.error(`Couldn't make the Word document: ${err.message}`);
+      toast.error(`Couldn't make the ${excel ? 'Excel file' : 'Word document'}: ${err.message}`);
     } finally {
       setDownloading(false);
     }
@@ -199,6 +208,22 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
     setTitle(note.title);
     minutesRef.current = note.content;
     setMinutesKey((k) => k + 1);
+  };
+
+  const importAnswers = async ({ answers, questions: found }) => {
+    flush();
+    const done = await importIntoMeeting(m.id, { answers, questions: found });
+    const parts = [answers.length && plural(answers.length, 'answer'), found.length && plural(found.length, 'new question')].filter(Boolean);
+    toast.push({
+      message: `Imported ${parts.join(' and ')}.`,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          flush();
+          run(undoMeetingImport(m.id, done));
+        },
+      },
+    });
   };
 
   const importWord = async ({ title: newTitle, questions: found, content, contentText, ...details }) => {
@@ -292,7 +317,7 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
           {status === 'error' && error ? `: ${error}` : ''}
         </span>
         <span className="note-editor__bar-actions">
-          <IconButton tip icon={FileUp} label="Import Word" onClick={() => setImporting(true)} />
+          <IconButton tip icon={FileUp} label="Import Word" onClick={() => setImporting('word')} />
           <IconButton icon={Copy} label="Copy as text" onClick={copy} />
           <IconButton
             icon={m.pinned ? PinOff : Pin}
@@ -388,32 +413,46 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
           )}
         </header>
 
-        {questions.length > 0 && (
-          <div className="question-export">
-            <span className="question-export__toggle">
-              <span id={`include-${m.id}`}>Include answered</span>
-              <button
-                type="button"
-                role="switch"
-                className="switch"
-                aria-checked={includeAnswered}
-                aria-labelledby={`include-${m.id}`}
-                onClick={() => setIncludeAnswered(!includeAnswered)}
+        <div className="question-export">
+          {questions.length > 0 && (
+            <>
+              <span className="question-export__toggle">
+                <span id={`include-${m.id}`}>Include answered</span>
+                <button
+                  type="button"
+                  role="switch"
+                  className="switch"
+                  aria-checked={includeAnswered}
+                  aria-labelledby={`include-${m.id}`}
+                  onClick={() => setIncludeAnswered(!includeAnswered)}
+                >
+                  <span className="switch__thumb" />
+                </button>
+              </span>
+              <Button
+                size="sm"
+                icon={Download}
+                disabled={downloading}
+                onClick={() => download('word')}
+                title={includeAnswered ? 'Every question with its answer' : 'Only the questions without an answer'}
               >
-                <span className="switch__thumb" />
-              </button>
-            </span>
-            <Button
-              size="sm"
-              icon={Download}
-              disabled={downloading}
-              onClick={download}
-              title={includeAnswered ? 'Every question with its answer' : 'Only the questions without an answer'}
-            >
-              Download Word
-            </Button>
-          </div>
-        )}
+                Download Word
+              </Button>
+              <Button
+                size="sm"
+                icon={FileSpreadsheet}
+                disabled={downloading}
+                onClick={() => download('excel')}
+                title={includeAnswered ? 'Every question with its answer' : 'Only the questions without an answer'}
+              >
+                Export Excel
+              </Button>
+            </>
+          )}
+          <Button size="sm" icon={FileUp} onClick={() => setImporting('excel')} title="Answers are matched to the questions, nothing is added twice">
+            Import Excel
+          </Button>
+        </div>
 
         {questions.length > 0 ? (
           <ol className="questions" ref={reorder.listRef}>
@@ -496,7 +535,8 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
         />
       )}
 
-      {importing && <WordImportDialog meeting={{ ...m, title }} onImport={importWord} onClose={() => setImporting(false)} />}
+      {importing === 'word' && <WordImportDialog meeting={{ ...m, title }} onImport={importWord} onClose={() => setImporting(null)} />}
+      {importing === 'excel' && <AnswersImportDialog meeting={m} onImport={importAnswers} onClose={() => setImporting(null)} />}
 
       {followUp && (
         <Modal

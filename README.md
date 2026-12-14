@@ -225,6 +225,11 @@ list below a heading such as "Questions", or a table with a question column), wi
 be added to Questions to discuss, and the rest goes to the minutes. You see what
 was found before anything is saved, and an import into a meeting can be undone.
 
+**Export Excel** saves the questions with a column for the answers, and **Import Excel** reads them back
+(`src/utils/questionSheet.js`). Questions are found by a hidden id, or else by their text, so the same file can be imported
+again and again: new and changed answers are updated, and nothing is added twice. An empty answer changes nothing. Any
+Excel file with a "Question" column works.
+
 **Download Word** saves the unanswered questions as a `.docx`, or all of them with their answers when **Include answered** is
 on (`src/services/meetingDocument.js`). On Android, files are saved through Daybook's own plugin (`android/.../files`),
 because browser downloads do nothing inside an Android app.
