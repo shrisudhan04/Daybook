@@ -1295,3 +1295,40 @@
 .focus-question__text {
   white-space: pre-line;
 }
+
+.q-bold,
+.question-edit strong {
+  font-weight: 650;
+}
+
+/* Answers are not bold, and keep the height they had. */
+.question-edit.question__answer {
+  font-weight: 400;
+}
+
+.question-edit.focus-question__answer {
+  font-weight: 400;
+  max-height: none;
+}
+
+.quick-answer .question-edit.question__answer {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+
+/* Download the questions as a Word document */
+.question-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-4);
+}
+
+.question-export__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}

@@ -4,7 +4,7 @@
  *
  *   { date: 'YYYY-MM-DD', time: 'HH:MM' | null, duration: minutes, attendees: string[],
  *     startedAt, endedAt: ISO times set when the meeting is run with "Start meeting",
- *     questions: [{ id, text, format, answer, answered, waitingFor, waitingSince, taskId, carriedTo,
+ *     questions: [{ id, text, format, answer, answerFormat, answered, waitingFor, waitingSince, taskId, carriedTo,
  *       createdAt, updatedAt, deletedAt }] }
  *
  * Removed questions stay in the list with deletedAt set, so a removal made on one
@@ -41,6 +41,9 @@ export function newQuestion(id, text, now = new Date().toISOString(), format = n
   };
 }
 
+/** A question's answer as { text, format }, like the question itself. */
+export const answerOf = (q) => ({ text: q.answer || '', format: q.answerFormat });
+
 /** The questions shown in the meeting, in the order they were added. */
 export const activeQuestions = (m) => (m.meeting?.questions || []).filter((q) => !q.deletedAt);
 
@@ -70,6 +73,10 @@ export function editQuestion(q, patch, now = new Date().toISOString()) {
     if (had && !has) next.answered = false;
   }
   // New text without formatting is plain: the old formatting belonged to the old words.
+  if ('answer' in patch) {
+    const { text, format } = fromRuns(questionRuns({ text: patch.answer, format: patch.answerFormat }));
+    Object.assign(next, { answer: text, answerFormat: format });
+  }
   if ('text' in patch) Object.assign(next, fromRuns(questionRuns({ text: patch.text, format: patch.format })));
   return next;
 }

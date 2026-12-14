@@ -233,7 +233,7 @@ export default function Settings() {
   const doExport = async () => {
     try {
       const data = await exportBackup();
-      downloadJson(data, `daybook-backup-${todayKey}.json`);
+      if ((await downloadJson(data, `daybook-backup-${todayKey}.json`)) === false) return;
       toast.success(`Exported ${plural(data.tasks.length, 'task')} and ${plural(data.notes.length, 'note')}.`);
     } catch (err) {
       toast.error(`Export failed: ${err.message}`);

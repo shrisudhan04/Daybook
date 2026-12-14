@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Loader, MessageCircleQuestion, Pin, PinOff, Play, Plus, RotateCcw, Trash2,
+  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Download, Loader, MessageCircleQuestion, Pin, PinOff, Play, Plus, RotateCcw, Trash2,
   Users, X,
 } from 'lucide-react';
 import { useClock } from '../../context/ClockContext';
@@ -8,7 +8,9 @@ import { usePlanner } from '../../context/plannerContextObject';
 import { useToast } from '../../context/ToastContext';
 import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
 import { useDragReorder } from '../../hooks/useDragReorder';
-import { restoreNote, softDeleteNote, togglePin, updateNote } from '../../services/noteService';
+import { safeFileName, saveFile } from '../../platform/files';
+import { questionsDocument, questionsToExport } from '../../services/meetingDocument';
+import { getNote, restoreNote, softDeleteNote, togglePin, updateNote } from '../../services/noteService';
 import {
   addQuestion, carryOverOpenQuestions, moveQuestionTo, startMeeting, updateMeetingDetails, ATTENDEES_MAX,
 } from '../../services/meetingService';
@@ -105,6 +107,8 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
   const [error, setError] = useState('');
   const [draftQuestion, setDraftQuestion] = useState(NO_TEXT);
   const [followUp, setFollowUp] = useState(null); // { date, time } while the dialog is open
+  const [includeAnswered, setIncludeAnswered] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const pending = useRef({});
   const addRef = useRef(null);
   // The minutes as last typed, so the page and the full-screen view always hand over the latest text.
@@ -169,6 +173,26 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
       toast.success('Meeting copied as text.');
     } catch {
       toast.error("Couldn't copy to the clipboard.");
+    }
+  };
+
+  const download = async () => {
+    flush();
+    setDownloading(true);
+    try {
+      // Read it again: an answer typed a moment ago may only just have been saved.
+      const latest = { ...((await getNote(m.id)) || m), title };
+      if (!questionsToExport(latest, includeAnswered).length) {
+        toast.push({ message: 'Every question is answered. Switch on Include answered to download them.' });
+        return;
+      }
+      const name = `${meetingTitle(latest)} - ${includeAnswered ? 'questions and answers' : 'open questions'}`;
+      const saved = await saveFile(await questionsDocument(latest, { includeAnswered }), `${safeFileName(name)}.docx`);
+      if (saved) toast.success('Word document saved.');
+    } catch (err) {
+      toast.error(`Couldn't make the Word document: ${err.message}`);
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -340,6 +364,33 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
             </span>
           )}
         </header>
+
+        {questions.length > 0 && (
+          <div className="question-export">
+            <span className="question-export__toggle">
+              <span id={`include-${m.id}`}>Include answered</span>
+              <button
+                type="button"
+                role="switch"
+                className="switch"
+                aria-checked={includeAnswered}
+                aria-labelledby={`include-${m.id}`}
+                onClick={() => setIncludeAnswered(!includeAnswered)}
+              >
+                <span className="switch__thumb" />
+              </button>
+            </span>
+            <Button
+              size="sm"
+              icon={Download}
+              disabled={downloading}
+              onClick={download}
+              title={includeAnswered ? 'Every question with its answer' : 'Only the questions without an answer'}
+            >
+              Download Word
+            </Button>
+          </div>
+        )}
 
         {questions.length > 0 ? (
           <ol className="questions" ref={reorder.listRef}>

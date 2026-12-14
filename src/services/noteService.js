@@ -43,6 +43,8 @@ export async function createNote(input = {}) {
 }
 
 /** Saves a change. The history log records at most one "edited" entry per note per day. */
+export const getNote = (id) => db.notes.get(id);
+
 export async function updateNote(id, patch) {
   return db.transaction('rw', db.notes, db.activity, async () => {
     const existing = await db.notes.get(id);

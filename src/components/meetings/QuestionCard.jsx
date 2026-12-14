@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ArrowDown, ArrowUp, CheckCircle2, Circle, CornerUpRight, GripVertical, ListTodo, Trash2 } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useToast } from '../../context/ToastContext';
@@ -6,6 +6,7 @@ import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
 import {
   moveQuestion, questionToTask, removeQuestion, restoreQuestion, updateQuestion,
 } from '../../services/meetingService';
+import { answerOf } from '../../utils/meetings';
 import { isOpen } from '../../utils/taskLogic';
 import { cx } from '../../utils/cx';
 import { IconButton } from '../ui/Button';
@@ -19,15 +20,8 @@ import { WaitingFor } from './WaitingFor';
 export function QuestionCard({ meetingId, question: q, index, count, carriedTo, onOpenMeeting, autoFocus, people, dragProps, onDragStart }) {
   const { tasks, openTaskEditor } = usePlanner();
   const toast = useToast();
-  const [answer, setAnswer] = useState(q.answer);
-  const editing = useRef(false);
   const pending = useRef({});
   const cardRef = useRef(null);
-
-  // Take edits from elsewhere (another device, the merge) unless it is being typed in. The question text does the same.
-  useEffect(() => {
-    if (!editing.current) setAnswer(q.answer);
-  }, [q.answer]);
 
   useEffect(() => {
     if (autoFocus) cardRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -106,24 +100,14 @@ export function QuestionCard({ meetingId, question: q, index, count, carriedTo, 
           onChange={queue}
           onBlur={flush}
         />
-        <label className="sr-only" htmlFor={`a-${q.id}`}>
-          Answer to question {index + 1}
-        </label>
-        <textarea
-          id={`a-${q.id}`}
+        <QuestionTextEditor
+          answer
           className="question__answer"
-          value={answer}
-          rows={1}
+          value={answerOf(q)}
+          label={`Answer to question ${index + 1}`}
           placeholder="Answer or outcome"
-          onFocus={() => (editing.current = true)}
-          onBlur={() => {
-            editing.current = false;
-            flush();
-          }}
-          onChange={(e) => {
-            setAnswer(e.target.value);
-            queue({ answer: e.target.value });
-          }}
+          onChange={({ text, format }) => queue({ answer: text, answerFormat: format })}
+          onBlur={flush}
         />
 
         {(carriedTo || q.carriedTo || task || state === 'open') && (

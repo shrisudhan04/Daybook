@@ -10,14 +10,14 @@ import { cx } from '../../utils/cx';
 
 const colorOf = (slot) => ({ '--q-color': `var(--cat-${slot})` });
 
-/** A question's text with its formatting, for reading. */
+/** A question's text (or an answer, with answerOf) with its formatting, for reading. */
 export function QuestionText({ question }) {
   const runs = questionRuns(question);
   if (!runs.length) return 'Untitled question';
   return runs.map((r, i) => (
     <span
       key={i}
-      className={cx(r.light && 'q-light', r.italic && 'q-italic', r.underline && 'q-underline', r.color && 'q-color') || undefined}
+      className={cx(r.light && 'q-light', r.bold && 'q-bold', r.italic && 'q-italic', r.underline && 'q-underline', r.color && 'q-color') || undefined}
       style={r.color ? colorOf(r.color) : undefined}
     >
       {r.t}
@@ -49,14 +49,16 @@ const QuestionColor = Mark.create({
   renderHTML: ({ HTMLAttributes }) => ['span', { ...HTMLAttributes, class: 'q-color' }, 0],
 });
 
-const EXTENSIONS = [
+const extensions = (bold) => [
   StarterKit.configure({
-    bold: false, strike: false, code: false, link: false, heading: false, blockquote: false, codeBlock: false, horizontalRule: false,
+    ...(bold ? { bold: false } : {}), strike: false, code: false, link: false, heading: false, blockquote: false, codeBlock: false, horizontalRule: false,
     bulletList: false, orderedList: false, listItem: false, listKeymap: false, trailingNode: false,
   }),
-  Light,
+  ...(bold ? [Light] : []),
   QuestionColor,
 ];
+const QUESTION = extensions(true);
+const ANSWER = extensions(false);
 
 /**
  * A long press on a phone selects a word and focuses the text in one go. The editor would then
@@ -129,19 +131,21 @@ function useEditing() {
 
 /**
  * Question text you can format: bold or not, italic, underline and a colour. `onChange` gets
- * { text, format }. With `onEnter`, Enter submits and Shift+Enter starts a new line.
+ * { text, format }. With `onEnter`, Enter submits and Shift+Enter starts a new line. `answer` is for
+ * answers, which are not bold to begin with. `onKey` sees other keys first; true means handled.
  */
 export const QuestionTextEditor = forwardRef(function QuestionTextEditor(
-  { value, onChange, onFocus, onBlur, onEnter, placeholder, label, className },
+  { value, onChange, onFocus, onBlur, onEnter, onKey, answer = false, autoFocus = false, placeholder, label, className },
   ref,
 ) {
   const handlers = useRef({});
-  handlers.current = { onChange, onFocus, onBlur, onEnter };
+  handlers.current = { onChange, onFocus, onBlur, onEnter, onKey };
   const [wrapRef, editing, startEditing] = useEditing();
 
   const editor = useEditor({
-    extensions: [...EXTENSIONS, Placeholder.configure({ placeholder })],
+    extensions: [...(answer ? ANSWER : QUESTION), Placeholder.configure({ placeholder })],
     content: toDoc(value),
+    autofocus: autoFocus ? 'end' : false,
     immediatelyRender: true,
     shouldRerenderOnTransaction: true,
     editorProps: {
@@ -153,6 +157,7 @@ export const QuestionTextEditor = forwardRef(function QuestionTextEditor(
         },
       },
       handleKeyDown: (view, e) => {
+        if (handlers.current.onKey?.(e)) return true;
         if (e.key !== 'Enter' || e.shiftKey || view.composing || !handlers.current.onEnter) return false;
         handlers.current.onEnter();
         return true;
@@ -191,8 +196,12 @@ export const QuestionTextEditor = forwardRef(function QuestionTextEditor(
     <div className="question-editor" ref={wrapRef}>
       <EditorContent editor={editor} className="question-editor__field" />
       {editing && (
-        <div className="question-tools" role="toolbar" aria-label="Question formatting">
-          <Tool label="Bold (Ctrl+B)" active={!editor.isActive('light')} onClick={() => chain().toggleMark('light').run()}>
+        <div className="question-tools" role="toolbar" aria-label="Text formatting">
+          <Tool
+            label="Bold (Ctrl+B)"
+            active={answer ? editor.isActive('bold') : !editor.isActive('light')}
+            onClick={() => chain().toggleMark(answer ? 'bold' : 'light').run()}
+          >
             <Bold size={16} aria-hidden />
           </Tool>
           <Tool label="Italic (Ctrl+I)" active={editor.isActive('italic')} onClick={() => chain().toggleItalic().run()}>

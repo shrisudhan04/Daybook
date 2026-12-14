@@ -2,18 +2,20 @@ import { useState } from 'react';
 import { Check, Circle, PencilLine } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
-import { ANSWER_MAX, updateQuestion } from '../../services/meetingService';
+import { updateQuestion } from '../../services/meetingService';
 import { cx } from '../../utils/cx';
+import { answerOf } from '../../utils/meetings';
+import { trimFormatted } from '../../utils/questionFormat';
 import { Button } from '../ui/Button';
-import { QuestionText } from './QuestionText';
+import { QuestionText, QuestionTextEditor } from './QuestionText';
 import { WaitingFor } from './WaitingFor';
 
 /** Writes the answer without leaving the list. What you type is kept as a note until you mark it answered. */
 function QuickAnswer({ meetingId, question: q, onAnswered, onClose }) {
   const toast = useToast();
-  const [value, setValue] = useState(q.answer || '');
-  const [save, flush] = useDebouncedCallback((answer) => {
-    updateQuestion(meetingId, q.id, { answer, answered: false }).catch((err) => toast.error(err.message));
+  const [value, setValue] = useState(() => answerOf(q));
+  const [save, flush] = useDebouncedCallback(({ text, format }) => {
+    updateQuestion(meetingId, q.id, { answer: text, answerFormat: format, answered: false }).catch((err) => toast.error(err.message));
   }, 500);
 
   const close = () => {
@@ -27,29 +29,26 @@ function QuickAnswer({ meetingId, question: q, onAnswered, onClose }) {
 
   return (
     <div className="quick-answer">
-      <textarea
-        className="question__answer"
-        rows={2}
-        value={value}
+      <QuestionTextEditor
+        answer
         autoFocus
-        maxLength={ANSWER_MAX}
+        className="question__answer"
+        value={value}
         placeholder="Answer or outcome"
-        aria-label={`Answer: ${q.text || 'Untitled question'}`}
-        onChange={(e) => {
-          setValue(e.target.value);
-          save(e.target.value);
+        label={`Answer: ${q.text || 'Untitled question'}`}
+        onChange={(next) => {
+          setValue(next);
+          save(next);
         }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && value.trim()) {
-            e.preventDefault();
-            answered();
-          } else if (e.key === 'Escape') {
-            close();
-          }
+        onKey={(e) => {
+          const submit = e.key === 'Enter' && (e.ctrlKey || e.metaKey);
+          if (submit && value.text.trim()) answered();
+          else if (e.key === 'Escape') close();
+          return submit || e.key === 'Escape';
         }}
       />
       <div className="quick-answer__actions">
-        <Button variant="primary" size="sm" icon={Check} disabled={!value.trim()} onClick={answered} title="Ctrl + Enter">
+        <Button variant="primary" size="sm" icon={Check} disabled={!value.text.trim()} onClick={answered} title="Ctrl + Enter">
           Mark answered
         </Button>
         <Button size="sm" onClick={close}>
@@ -92,7 +91,11 @@ export function OpenQuestion({ meeting, question: q, people, from, selected, onO
           <span className="open-card__text">
             <QuestionText question={q} />
           </span>
-          {!writing && q.answer?.trim() && <span className="open-card__answer">{q.answer.trim()}</span>}
+          {!writing && q.answer?.trim() && (
+            <span className="open-card__answer">
+              <QuestionText question={trimFormatted(answerOf(q))} />
+            </span>
+          )}
           {from && <span className="open-card__from">{from}</span>}
         </button>
         {writing && <QuickAnswer meetingId={meetingId} question={q} onAnswered={markAnswered} onClose={() => setWriting(false)} />}

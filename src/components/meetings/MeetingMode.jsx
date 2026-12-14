@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, CalendarPlus, Check, Copy, Flag, Minimize2, Plus
 import { useToast } from '../../context/ToastContext';
 import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
 import { addQuestion, endMeeting, startMeeting, updateQuestion } from '../../services/meetingService';
-import { activeQuestions, durationLabel, meetingDuration, meetingTitle, minutesTaken, questionCounts } from '../../utils/meetings';
+import { activeQuestions, answerOf, durationLabel, meetingDuration, meetingTitle, minutesTaken, questionCounts } from '../../utils/meetings';
 import { cx, plural } from '../../utils/cx';
 import { Button, IconButton } from '../ui/Button';
 import { Modal } from '../ui/Modal';
@@ -64,35 +64,23 @@ export function Ring({ value, size = 40, stroke = 4, children }) {
 /** One question, large, with its answer. Saves itself while typing, like the editor. */
 function FocusQuestion({ meetingId, question: q }) {
   const toast = useToast();
-  const [answer, setAnswer] = useState(q.answer);
-  const typing = useRef(false);
-  useEffect(() => {
-    if (!typing.current) setAnswer(q.answer);
-  }, [q.answer]);
-  const [save, flush] = useDebouncedCallback((value) => {
-    updateQuestion(meetingId, q.id, { answer: value }).catch((err) => toast.error(err.message));
+  const [save, flush] = useDebouncedCallback(({ text, format }) => {
+    updateQuestion(meetingId, q.id, { answer: text, answerFormat: format }).catch((err) => toast.error(err.message));
   }, 500);
 
   return (
     <>
-      <p className="focus-question__text" id={`focus-${q.id}`}>
+      <p className="focus-question__text">
         <QuestionText question={q} />
       </p>
-      <textarea
+      <QuestionTextEditor
+        answer
         className="input focus-question__answer"
-        rows={4}
-        value={answer}
+        value={answerOf(q)}
         placeholder="Write the answer"
-        aria-labelledby={`focus-${q.id}`}
-        onFocus={() => (typing.current = true)}
-        onBlur={() => {
-          typing.current = false;
-          flush();
-        }}
-        onChange={(e) => {
-          setAnswer(e.target.value);
-          save(e.target.value);
-        }}
+        label={`Answer: ${q.text || 'Untitled question'}`}
+        onChange={save}
+        onBlur={flush}
       />
     </>
   );

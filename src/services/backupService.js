@@ -1,4 +1,5 @@
 import { db } from '../db/database';
+import { saveFile } from '../platform/files';
 import { newId } from '../utils/cx';
 import { recordTombstone } from '../sync/tracking';
 
@@ -25,17 +26,9 @@ export async function exportBackup() {
   };
 }
 
-export function downloadJson(data, filename) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+/** Saves data as a JSON file. False when you left the save screen without saving. */
+export const downloadJson = (data, filename) =>
+  saveFile(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), filename);
 
 function assertBackup(data) {
   const ok =

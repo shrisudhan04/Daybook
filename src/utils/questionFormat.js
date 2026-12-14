@@ -1,15 +1,16 @@
 /**
- * Formatting for a question's text. The plain text stays in `question.text`, so search,
+ * Formatting for a question's text and its answer. The plain text stays in `question.text`, so search,
  * copying, tasks and older versions of the app keep working. `question.format` holds the
  * same text cut into runs, or null when nothing is formatted:
  *
- *   [{ t: 'text', light, italic, underline: true when set, color: 1 to 8 }]
+ *   [{ t: 'text', light, bold, italic, underline: true when set, color: 1 to 8 }]
  *
- * Questions are bold unless a run is `light`. If the text was edited somewhere that doesn't
+ * Answers work the same, in `answer` and `answerFormat`. Questions are bold unless a run is
+ * `light`; answers are not, unless a run is `bold`. If the text was edited somewhere that doesn't
  * know about formatting, the runs no longer spell it out and are ignored.
  */
 
-const FLAGS = ['light', 'italic', 'underline'];
+const FLAGS = ['light', 'bold', 'italic', 'underline'];
 
 /** The colours offered, by their slot in the app's palette. */
 export const QUESTION_COLORS = [
@@ -54,6 +55,9 @@ export function questionRuns({ text = '', format }) {
   const valid = Array.isArray(format) && format.every((r) => typeof r?.t === 'string') && runsText(format) === text;
   return valid ? format : text ? [{ t: text }] : [];
 }
+
+/** { text, format } without the spaces around it, for showing. */
+export const trimFormatted = (value) => fromRuns(questionRuns(value), 'both');
 
 /* ---- To and from the editor's document: one paragraph per line ---- */
 
