@@ -274,40 +274,30 @@ export default function Meetings() {
             )}
           </aside>
 
-          <section className="note-pane">
-            {selected ? (
-              <MeetingEditor
-                key={selected.id}
-                meeting={selected}
-                meetings={meetings}
-                focusQuestionId={focusQuestionId}
-                running={params.get('run') === '1'}
-                onRun={run}
-                onClose={() => select(null)}
-                onOpenMeeting={(id) => select(id)}
-              />
-            ) : selectedId ? (
-              <EmptyState
-                icon={SearchX}
-                title="This meeting isn't available"
-                action={<Button onClick={() => select(null)}>Back to meetings</Button>}
-              >
-                It may have been moved to the trash. You can restore it from Settings.
-              </EmptyState>
-            ) : (
-              <EmptyState
-                icon={Users}
-                title="Pick a meeting or add a new one"
-                action={
-                  <Button variant="primary" icon={Plus} onClick={newMeeting}>
-                    New meeting
-                  </Button>
-                }
-              >
-                Everything saves automatically as you type.
-              </EmptyState>
-            )}
-          </section>
+          {selectedId && (
+            <section className="note-pane">
+              {selected ? (
+                <MeetingEditor
+                  key={selected.id}
+                  meeting={selected}
+                  meetings={meetings}
+                  focusQuestionId={focusQuestionId}
+                  running={params.get('run') === '1'}
+                  onRun={run}
+                  onClose={() => select(null)}
+                  onOpenMeeting={(id) => select(id)}
+                />
+              ) : (
+                <EmptyState
+                  icon={SearchX}
+                  title="This meeting isn't available"
+                  action={<Button onClick={() => select(null)}>Back to meetings</Button>}
+                >
+                  It may have been moved to the trash. You can restore it from Settings.
+                </EmptyState>
+              )}
+            </section>
+          )}
         </div>
       )}
 

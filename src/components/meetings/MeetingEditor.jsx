@@ -252,7 +252,7 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
   return (
     <article className="note-editor meeting-editor" aria-label="Meeting editor">
       <div className="note-editor__bar">
-        <IconButton icon={ArrowLeft} label="Back to meetings" className="mobile-only" onClick={() => { flush(); onClose(); }} />
+        <IconButton icon={ArrowLeft} label="Back to meetings" onClick={() => { flush(); onClose(); }} />
         <span className={cx('save-status', `save-status--${status}`)} role="status" title={error || undefined}>
           <s.icon size={14} aria-hidden />
           {s.text}
