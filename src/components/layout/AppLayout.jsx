@@ -12,6 +12,7 @@ import { resolveTheme } from '../../hooks/useTheme';
 import { isOpen, todaysPlan } from '../../utils/taskLogic';
 import { cx } from '../../utils/cx';
 import { IconButton } from '../ui/Button';
+import { MobileNav } from './MobileNav';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -128,17 +129,7 @@ export function AppLayout() {
         <Outlet />
       </main>
 
-      <nav className="mobile-nav" aria-label="Main navigation">
-        {NAV.filter((n) => n.to !== '/settings').map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('mobile-nav__link', isActive && 'is-active')}>
-            <Icon size={20} aria-hidden />
-            <span>{label === 'My Tasks' ? 'Tasks' : label === 'Dashboard' ? 'Today' : label}</span>
-          </NavLink>
-        ))}
-      </nav>
-      <button type="button" className="fab" aria-label="Add a task" onClick={() => openQuickAdd('task')}>
-        <Plus size={24} aria-hidden />
-      </button>
+      <MobileNav items={NAV} onAdd={() => openQuickAdd('task')} />
     </div>
   );
 }

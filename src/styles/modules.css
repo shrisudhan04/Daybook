@@ -1252,7 +1252,6 @@
   .mtable-wrap {
     max-height: none;
     overflow: visible;
-    padding-bottom: var(--space-10); /* room for the round button */
   }
 
   .mtable,
