@@ -10,12 +10,16 @@ import app.daybook.planner.MainActivity;
 /**
  * Schedules reminders with AlarmManager, on the exact minute even in Doze. Those that ring use
  * setAlarmClock, the same call the Clock app uses: Android shows its alarm icon while one is set.
+ * On vivo and iQOO phones all of them do. Those phones freeze apps a few seconds after you leave them
+ * and hold back or drop every other kind of timer (seen on an iQOO with Android 15).
  */
 final class AlarmScheduler {
 
     static final String ACTION_FIRE = "app.daybook.planner.alarm.FIRE";
     static final String EXTRA_ID = "alarmId";
     static final String EXTRA_TASK_ID = "daybookTaskId";
+
+    private static final boolean FREEZES_APPS = "vivo".equalsIgnoreCase(Build.MANUFACTURER);
 
     private AlarmScheduler() {}
 
@@ -41,7 +45,7 @@ final class AlarmScheduler {
         AlarmManager am = context.getSystemService(AlarmManager.class);
         PendingIntent fire = fireIntent(context, alarm.id, PendingIntent.FLAG_UPDATE_CURRENT);
         try {
-            if (canScheduleExact(context) && !alarm.ring) {
+            if (canScheduleExact(context) && !alarm.ring && !FREEZES_APPS) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarm.at, fire);
             } else if (canScheduleExact(context)) {
                 am.setAlarmClock(new AlarmManager.AlarmClockInfo(alarm.at, showIntent(context, alarm)), fire);
