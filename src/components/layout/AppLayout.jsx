@@ -11,6 +11,7 @@ import { useSidebar } from '../../hooks/useSidebar';
 import { resolveTheme } from '../../hooks/useTheme';
 import { isOpen, todaysPlan } from '../../utils/taskLogic';
 import { cx } from '../../utils/cx';
+import { MENU_SHORTCUTS, menuKeys } from '../../utils/shortcuts';
 import { IconButton } from '../ui/Button';
 import { MobileNav } from './MobileNav';
 
@@ -24,6 +25,11 @@ const NAV = [
   { to: '/history', label: 'History', icon: History },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
+
+const ID_OF = Object.fromEntries(MENU_SHORTCUTS.filter((s) => s.to).map((s) => [s.to, s.id]));
+
+/** The key of a menu item, as on a keyboard. */
+const Key = ({ name }) => name && <kbd aria-hidden>{name.toUpperCase()}</kbd>;
 
 const TITLES = {
   '/': 'Dashboard',
@@ -45,6 +51,7 @@ export function AppLayout() {
   const named = (label) => (closed ? { 'aria-label': label } : {});
 
   const openToday = useMemo(() => todaysPlan(tasks, todayKey).filter(isOpen).length, [tasks, todayKey]);
+  const keys = menuKeys(settings.shortcuts);
   const isDark = resolveTheme(settings.theme) === 'dark';
 
   useEffect(() => {
@@ -79,21 +86,21 @@ export function AppLayout() {
         </div>
 
         <div className="sidebar__actions">
-          <button type="button" className={cx('btn btn--primary btn--md sidebar__new', closed && 'tip tip--right')} {...named('New task')} onClick={() => openQuickAdd('task')}>
+          <button type="button" className={cx('btn btn--primary btn--md sidebar__new', closed && 'tip tip--right')} {...named('New task')} aria-keyshortcuts={keys.task || undefined} onClick={() => openQuickAdd('task')}>
             <Plus size={16} aria-hidden />
             <span>New task</span>
-            <kbd>T</kbd>
+            <Key name={keys.task} />
           </button>
-          <button type="button" className={cx('btn btn--ghost btn--md sidebar__new', closed && 'tip tip--right')} {...named('Quick note')} onClick={() => openQuickAdd('note')}>
+          <button type="button" className={cx('btn btn--ghost btn--md sidebar__new', closed && 'tip tip--right')} {...named('Quick note')} aria-keyshortcuts={keys.note || undefined} onClick={() => openQuickAdd('note')}>
             <StickyNote size={16} aria-hidden />
             <span>Quick note</span>
-            <kbd>N</kbd>
+            <Key name={keys.note} />
           </button>
         </div>
 
         <nav className="sidebar__nav">
           {NAV.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('nav-link', isActive && 'is-active', closed && 'tip tip--right')} {...named(label)}>
+            <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('nav-link', isActive && 'is-active', closed && 'tip tip--right')} {...named(label)} aria-keyshortcuts={keys[ID_OF[to]] || undefined}>
               <Icon size={18} aria-hidden />
               <span className="nav-link__label">{label}</span>
               {to === '/tasks' && openToday > 0 && (
@@ -101,6 +108,7 @@ export function AppLayout() {
                   {openToday}
                 </span>
               )}
+              <Key name={keys[ID_OF[to]]} />
             </NavLink>
           ))}
         </nav>

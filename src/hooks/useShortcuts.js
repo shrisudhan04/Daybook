@@ -5,7 +5,7 @@ const isTyping = (el) =>
 
 /**
  * Global single-key shortcuts. Keys are ignored while typing in a field or when a
- * dialog is open, except "mod+k", which works everywhere.
+ * dialog or menu is open, except "mod+k", which works everywhere.
  */
 export function useShortcuts(map) {
   const ref = useRef(map);
@@ -19,7 +19,7 @@ export function useShortcuts(map) {
         ref.current['mod+k']();
         return;
       }
-      if (mod || e.altKey || isTyping(e.target) || document.querySelector('[role="dialog"]')) return;
+      if (mod || e.altKey || e.repeat || isTyping(e.target) || document.querySelector('[role="dialog"], [data-popup]')) return;
       const handler = ref.current[e.key.toLowerCase()];
       if (handler) {
         e.preventDefault();

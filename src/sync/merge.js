@@ -15,7 +15,7 @@ import { mergeTable } from '../utils/tables';
 import { SYNCED_TABLES } from './tracking';
 
 /** Settings that belong to one device and are never synced. */
-export const DEVICE_ONLY_SETTINGS = ['theme', 'browserNotifications', 'voiceAssistant', 'lastRolloverDay'];
+export const DEVICE_ONLY_SETTINGS = ['theme', 'browserNotifications', 'voiceAssistant', 'lastRolloverDay', 'shortcuts'];
 
 const LOCAL_FIELDS = ['_dirty', '_mod', '_syncedMod', '_sync'];
 

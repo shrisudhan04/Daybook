@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/database';
 import { useClock } from './ClockContext';
@@ -15,6 +16,7 @@ import { useAppUpdate } from '../hooks/useAppUpdate';
 import { rolloverTasks } from '../services/taskService';
 import { updateSettings } from '../services/settingsService';
 import { plural } from '../utils/cx';
+import { MENU_SHORTCUTS, menuKeys } from '../utils/shortcuts';
 import { TaskEditorModal } from '../components/tasks/TaskEditorModal';
 import { QuickAddPalette } from '../components/tasks/QuickAddPalette';
 import { ReminderTray } from '../components/reminders/ReminderTray';
@@ -40,6 +42,7 @@ export function PlannerProvider({ children }) {
   );
   const { todayKey } = useClock();
   const toast = useToast();
+  const navigate = useNavigate();
 
   const [editor, setEditor] = useState(null); // { taskId, defaults }
   const [quickAdd, setQuickAdd] = useState(null); // 'task' | 'note'
@@ -92,9 +95,9 @@ export function PlannerProvider({ children }) {
   }, []);
   const [shared, clearShared] = useHomeScreen(tasks, settings, todayKey, { openQuickAdd: quickAddFromWidget, toast });
 
+  const keys = menuKeys(settings.shortcuts);
   useShortcuts({
-    t: () => setQuickAdd('task'),
-    n: () => setQuickAdd('note'),
+    ...Object.fromEntries(MENU_SHORTCUTS.filter((s) => keys[s.id]).map(({ id, to }) => [keys[id], () => (to ? navigate(to) : setQuickAdd(id))])),
     'mod+k': () => setQuickAdd((m) => m || 'task'),
   });
 

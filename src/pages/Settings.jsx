@@ -12,6 +12,7 @@ import { Segmented } from '../components/ui/Segmented';
 import { Button, IconButton } from '../components/ui/Button';
 import { Field } from '../components/ui/Field';
 import { Select } from '../components/ui/Select';
+import { MenuKeys } from '../components/settings/MenuKeys';
 import { AlarmSound } from '../components/reminders/AlarmSound';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { CategoryDot, Panel } from '../components/ui/misc';
@@ -60,6 +61,9 @@ const DEADLINE_WARNINGS = [
   { value: 60, label: '1 hour before' },
   { value: 120, label: '2 hours before' },
 ];
+
+/** Only where the side menu shows can its keys be changed: the Windows app and a browser on a computer. */
+const onComputer = () => platform === 'electron' || (platform === 'web' && window.matchMedia('(min-width: 721px)').matches);
 
 function NameField({ value }) {
   const toast = useToast();
@@ -583,9 +587,14 @@ export default function Settings() {
         </Panel>
 
         <Panel id="shortcuts" title="Keyboard shortcuts" icon={Keyboard} tone={3}>
+          {onComputer() && <MenuKeys chosen={settings.shortcuts} />}
           <dl className="shortcuts">
-            <div><dt><kbd>T</kbd></dt><dd>Quick add a task</dd></div>
-            <div><dt><kbd>N</kbd></dt><dd>Quick note</dd></div>
+            {!onComputer() && (
+              <>
+                <div><dt><kbd>T</kbd></dt><dd>Quick add a task</dd></div>
+                <div><dt><kbd>N</kbd></dt><dd>Quick note</dd></div>
+              </>
+            )}
             <div><dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Open quick add from anywhere</dd></div>
             <div><dt><kbd>Ctrl</kbd> <kbd>Enter</kbd></dt><dd>Save the task or note you are writing</dd></div>
             <div><dt><kbd>Esc</kbd></dt><dd>Close a dialog</dd></div>

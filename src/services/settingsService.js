@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS = {
   defaultReminder: 'none',
   categories: DEFAULT_CATEGORIES,
   lastRolloverDay: null,
+  shortcuts: {}, // your own keys for the side menu: utils/shortcuts.js
 };
 
 const KEY = 'prefs';

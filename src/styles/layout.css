@@ -108,6 +108,14 @@
   color: var(--on-accent);
 }
 
+.nav-link kbd {
+  margin-left: auto;
+}
+
+.nav-link__count + kbd {
+  margin-left: 0;
+}
+
 .sidebar__footer {
   margin-top: auto;
   display: grid;
@@ -232,7 +240,7 @@
   align-items: center;
 }
 
-.has-small-sidebar :is(.brand-name, .nav-link__label, .sidebar__new span, .sidebar__new kbd, .theme-toggle span, .voice-status span, .sidebar__hint) {
+.has-small-sidebar :is(.brand-name, .nav-link__label, .nav-link kbd, .sidebar__new span, .sidebar__new kbd, .theme-toggle span, .voice-status span, .sidebar__hint) {
   display: none;
 }
 
