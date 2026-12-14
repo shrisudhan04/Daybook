@@ -1,0 +1,219 @@
+/* The reminder card. Colours are Daybook's own (src/styles/tokens.css). */
+@font-face {
+  font-family: 'Onest';
+  font-weight: 100 900;
+  src: url('font/onest-latin-ext') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0;
+}
+@font-face {
+  font-family: 'Onest';
+  font-weight: 100 900;
+  src: url('font/onest-latin') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02DC, U+2000-206F, U+20AC, U+2122;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-weight: 100 900;
+  src: url('font/fraunces-latin-ext') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-weight: 100 900;
+  src: url('font/fraunces-latin') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02DC, U+2000-206F, U+20AC, U+2122;
+}
+
+:root {
+  --surface: #ffffff;
+  --hover: #f0f3f8;
+  --border: #c3cad6;
+  --text: #182034;
+  --text-2: #4a5468;
+  --accent: #2f55d4;
+  --accent-hover: #2445b4;
+  --on-accent: #ffffff;
+  --high: #d4402f;
+  --high-text: #c4372f;
+  --medium: #d08a00;
+  --medium-text: #8a5f00;
+  --low: #6f88a8;
+  --low-text: #55657c;
+}
+:root[data-theme='dark'] {
+  --surface: #141a2a;
+  --hover: #1f2840;
+  --border: #36415e;
+  --text: #e5e9f3;
+  --text-2: #a8b1c5;
+  --accent: #7f97f8;
+  --accent-hover: #9aadfb;
+  --on-accent: #0d1220;
+  --high: #f2766d;
+  --high-text: #f2766d;
+  --medium: #f0b43c;
+  --medium-text: #f0b43c;
+  --low: #8ea3c2;
+  --low-text: #8ea3c2;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: transparent;
+  font: 13px/1.45 'Onest', 'Segoe UI', sans-serif;
+  color: var(--text);
+  user-select: none;
+}
+body {
+  height: 100vh;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+#cards {
+  list-style: none;
+  margin: 0;
+  padding: 12px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card {
+  position: relative;
+  overflow: hidden;
+  padding: 14px 14px 14px 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 6px 14px -4px rgba(16, 22, 38, 0.3);
+  animation: arrive 180ms ease-out;
+}
+/* The task's priority, as a coloured edge */
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  background: var(--accent);
+}
+.card[data-priority='high']::before {
+  background: var(--high);
+}
+.card[data-priority='medium']::before {
+  background: var(--medium);
+}
+.card[data-priority='low']::before {
+  background: var(--low);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.top img {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+}
+.top .when {
+  margin-left: auto;
+}
+.close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -2px -4px -2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+}
+.close svg {
+  width: 15px;
+  height: 15px;
+}
+
+h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: 8px 0 3px;
+  font: 600 18px/1.25 'Fraunces', Georgia, serif;
+  overflow-wrap: anywhere;
+}
+.details {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.priority {
+  font-weight: 600;
+}
+[data-priority='high'] .priority {
+  color: var(--high-text);
+}
+[data-priority='medium'] .priority {
+  color: var(--medium-text);
+}
+[data-priority='low'] .priority {
+  color: var(--low-text);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.actions button {
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font: 500 12.5px/1 'Onest', 'Segoe UI', sans-serif;
+  white-space: nowrap;
+}
+.actions .primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+button:hover {
+  background: var(--hover);
+}
+.actions .primary:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+}

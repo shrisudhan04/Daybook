@@ -8,8 +8,8 @@ import android.os.Build;
 import app.daybook.planner.MainActivity;
 
 /**
- * Schedules alarms with AlarmManager.setAlarmClock: the same call the Clock app uses. It fires on the
- * exact minute even in Doze, and Android shows the alarm icon in the status bar while one is set.
+ * Schedules reminders with AlarmManager, on the exact minute even in Doze. Those that ring use
+ * setAlarmClock, the same call the Clock app uses: Android shows its alarm icon while one is set.
  */
 final class AlarmScheduler {
 
@@ -41,10 +41,12 @@ final class AlarmScheduler {
         AlarmManager am = context.getSystemService(AlarmManager.class);
         PendingIntent fire = fireIntent(context, alarm.id, PendingIntent.FLAG_UPDATE_CURRENT);
         try {
-            if (canScheduleExact(context)) {
+            if (canScheduleExact(context) && !alarm.ring) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarm.at, fire);
+            } else if (canScheduleExact(context)) {
                 am.setAlarmClock(new AlarmManager.AlarmClockInfo(alarm.at, showIntent(context, alarm)), fire);
             } else {
-                // Without the exact-alarm permission Android may run it a little late, but it still rings.
+                // Without the exact-alarm permission Android may run it a little late, but it still comes.
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarm.at, fire);
             }
         } catch (SecurityException e) {

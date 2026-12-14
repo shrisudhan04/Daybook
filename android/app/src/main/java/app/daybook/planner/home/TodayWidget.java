@@ -61,14 +61,18 @@ public class TodayWidget extends AppWidgetProvider {
         if (ACTION_TICK.equals(action)) {
             String taskId = intent.getStringExtra(EXTRA_TASK);
             if (taskId == null) return;
-            boolean done = intent.getBooleanExtra(EXTRA_DONE, true);
-            int[] alerts = WidgetStore.tick(context, taskId, done, today());
-            if (done) AlertCanceller.cancel(context, alerts);
-            refresh(context);
-            HomePlugin.widgetTicked();
+            tick(context, taskId, intent.getBooleanExtra(EXTRA_DONE, true));
         } else if (ACTION_REFRESH.equals(action)) {
             refresh(context);
         }
+    }
+
+    /** Ticks a task, from the widget or a reminder's Done button, for Daybook to save (see WidgetStore). */
+    public static void tick(Context context, String taskId, boolean done) {
+        int[] alerts = WidgetStore.tick(context, taskId, done, today());
+        if (done) AlertCanceller.cancel(context, alerts);
+        refresh(context);
+        HomePlugin.widgetTicked();
     }
 
     /** Redraws every Today widget on the home screen. */

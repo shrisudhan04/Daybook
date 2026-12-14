@@ -2,8 +2,10 @@
  * Where Daybook runs decides who delivers its notifications:
  *   web       the page itself, with the browser's Notification API, only while open
  *   android / ios  the phone's OS, scheduled ahead with @capacitor/local-notifications,
- *             so they arrive with the app closed
- *   electron  the Windows app's background process, which keeps running in the tray
+ *             so they arrive with the app closed. Android's go through Daybook's own plugin,
+ *             which gives them the app's look (android/.../alarm)
+ *   electron  the Windows app's background process, which keeps running in the tray and shows
+ *             Daybook's own cards (electron/cards.cjs)
  * Everything here has the same shape on every platform; callers never branch.
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
@@ -17,16 +19,13 @@ const native = platform === 'android' || platform === 'ios';
 /** True when the OS (or the desktop app) delivers reminders, so the page must not show them as well. */
 export const deliversInBackground = native || platform === 'electron';
 
-const CHANNEL = 'reminders';
-const ACCENT = '#2F55D4';
-const LARGE_ICON = 'ic_notification_large';
-// Buttons on the phone's notifications. Done and Snooze open Daybook, which applies them.
+// Buttons on the iPhone's notifications. Done and Snooze open Daybook, which applies them.
 const ACTION_TYPES = [
   { id: 'reminder', actions: [{ id: 'done', title: 'Done' }, { id: 'snooze', title: 'Snooze 10 min' }] },
   { id: 'deadline', actions: [{ id: 'done', title: 'Done' }] },
 ];
 
-/** Daybook's own Android plugin (android/.../alarm): reminders that ring like an alarm clock. */
+/** Daybook's own Android plugin (android/.../alarm): its reminder cards, and alarms that ring like an alarm clock. */
 const alarmPlugin = platform === 'android' ? registerPlugin('DaybookAlarm') : null;
 export const alarmsRing = platform === 'android' || platform === 'electron';
 
@@ -40,17 +39,6 @@ let ready = null;
 async function plugin() {
   ready ??= (async () => {
     const ln = (await import('@capacitor/local-notifications')).LocalNotifications;
-    if (platform === 'android') {
-      await ln.createChannel({
-        id: CHANNEL,
-        name: 'Reminders and deadlines',
-        description: 'Task reminders and due-soon warnings',
-        importance: 5,
-        visibility: 1,
-        vibration: true,
-        lightColor: ACCENT,
-      });
-    }
     await ln.registerActionTypes({ types: ACTION_TYPES }).catch(() => {});
     notifications = ln;
   })();
@@ -90,21 +78,12 @@ export async function notifyNow(title, body) {
     electron.notify({ title, body });
     return true;
   }
+  if (alarmPlugin) {
+    await alarmPlugin.showNow({ title, body });
+    return true;
+  }
   if (native) {
-    await (await plugin()).ln.schedule({
-      notifications: [
-        {
-          id: 1,
-          title,
-          body,
-          channelId: CHANNEL,
-          smallIcon: 'ic_stat_daybook',
-          largeIcon: LARGE_ICON,
-          iconColor: ACCENT,
-          schedule: { at: new Date(Date.now() + 1000), allowWhileIdle: true },
-        },
-      ],
-    });
+    await (await plugin()).ln.schedule({ notifications: [{ id: 1, title, body, schedule: { at: new Date(Date.now() + 1000) } }] });
     return true;
   }
   return showNotification(title, { body, tag: 'daybook-test' });
@@ -114,46 +93,45 @@ let lastSignature = '';
 /**
  * Replaces the OS's schedule with this list (from upcomingAlerts). An empty list
  * clears it. Unchanged lists are skipped, so calling this often is cheap.
+ * shown is { open, theme }: the ids of the open tasks (what is on screen about any other task is
+ * taken away) and the theme setting, for Daybook's own cards and alarm screen.
  */
-export async function scheduleAlerts(alerts) {
-  const signature = JSON.stringify(alerts.map((a) => [a.id, a.at, a.title, a.body, a.alarm]));
+export async function scheduleAlerts(alerts, shown = { open: [], theme: 'system' }) {
+  const signature = JSON.stringify([shown, alerts.map((a) => [a.id, a.at, a.title, a.body, a.alarm, a.priority])]);
   if (signature === lastSignature) return;
 
   if (platform === 'electron') {
-    electron.scheduleAlerts(alerts);
+    electron.scheduleAlerts(alerts, shown);
   } else if (native) {
     const { ln } = await plugin();
-    // Alarms ring through Daybook's alarm plugin; everything else is a normal notification.
-    const rings = alarmPlugin ? alerts.filter((a) => a.alarm) : [];
-    const plain = alarmPlugin ? alerts.filter((a) => !a.alarm) : alerts;
     if (alarmPlugin) {
       await alarmPlugin.schedule({
-        alarms: rings.map((a) => ({ id: a.id, at: Date.parse(a.at), title: a.taskTitle || a.title, body: a.body, taskId: a.taskId })),
-      });
-    }
-    const pending = (await ln.getPending()).notifications;
-    if (pending.length) await ln.cancel({ notifications: pending.map((n) => ({ id: n.id })) });
-    if (plain.length) {
-      // Asking for exact alarms without the permission would open the settings screen on every
-      // reschedule, so exact timing is only requested once it has been granted.
-      const exact = await exactAlarmsAllowed();
-      await ln.schedule({
-        notifications: plain.map((a) => ({
+        ...shown,
+        alarms: alerts.map((a) => ({
           id: a.id,
-          // Styled like Daybook: the task first, the kind of alert in the header next to the app name.
+          at: Date.parse(a.at),
           title: a.taskTitle || a.title,
           body: a.body,
-          largeBody: a.body,
-          summaryText: a.kind === 'deadline' ? a.title.split(':')[0] : 'Reminder',
-          channelId: CHANNEL,
-          smallIcon: 'ic_stat_daybook',
-          largeIcon: LARGE_ICON,
-          iconColor: ACCENT,
+          taskId: a.taskId,
+          ring: !!a.alarm,
+          kind: a.kind,
+          label: a.label,
+          priority: a.priority,
+        })),
+      });
+    }
+    // On Android this only clears what versions before 1.8.3 scheduled.
+    const pending = (await ln.getPending()).notifications;
+    if (pending.length) await ln.cancel({ notifications: pending.map((n) => ({ id: n.id })) });
+    if (!alarmPlugin && alerts.length) {
+      await ln.schedule({
+        notifications: alerts.map((a) => ({
+          id: a.id,
+          title: a.taskTitle || a.title,
+          body: a.body,
           actionTypeId: a.kind === 'deadline' ? 'deadline' : 'reminder',
-          autoCancel: true,
           extra: { taskId: a.taskId, kind: a.kind },
           schedule: { at: new Date(a.at), allowWhileIdle: true },
-          isExactNotification: exact,
         })),
       });
     }
@@ -163,10 +141,11 @@ export async function scheduleAlerts(alerts) {
 
 /**
  * Calls back with (taskId, action) when the user taps one of Daybook's notifications:
- * action is 'open', or 'done' / 'snooze' for the buttons on the phone's notifications.
+ * action is 'open', or 'done' / 'snooze' for the buttons on Windows' cards and the iPhone's
+ * notifications. (Android applies those two itself, without opening Daybook.)
  */
 export function onAlertOpened(callback) {
-  if (platform === 'electron') return electron.onOpenTask((taskId) => callback(taskId, 'open'));
+  if (platform === 'electron') return electron.onOpenTask(callback);
   if (!native) return () => {};
   const handles = [];
   let gone = false;

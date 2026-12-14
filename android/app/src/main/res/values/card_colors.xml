@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The reminder card in Daybook's light theme (src/styles/tokens.css). values-night holds the dark one. -->
+<resources>
+    <color name="card_text">#182034</color>
+    <color name="card_text_2">#4A5468</color>
+    <color name="card_border">#C3CAD6</color>
+    <color name="card_accent">#2F55D4</color>
+    <color name="card_on_accent">#FFFFFF</color>
+    <color name="card_high">#D4402F</color>
+    <color name="card_high_text">#C4372F</color>
+    <color name="card_medium">#D08A00</color>
+    <color name="card_medium_text">#8A5F00</color>
+    <color name="card_low">#6F88A8</color>
+    <color name="card_low_text">#55657C</color>
+</resources>

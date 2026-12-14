@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="card_text">#E5E9F3</color>
+    <color name="card_text_2">#A8B1C5</color>
+    <color name="card_border">#36415E</color>
+    <color name="card_accent">#7F97F8</color>
+    <color name="card_on_accent">#0D1220</color>
+    <color name="card_high">#F2766D</color>
+    <color name="card_high_text">#F2766D</color>
+    <color name="card_medium">#F0B43C</color>
+    <color name="card_medium_text">#F0B43C</color>
+    <color name="card_low">#8EA3C2</color>
+    <color name="card_low_text">#8EA3C2</color>
+</resources>

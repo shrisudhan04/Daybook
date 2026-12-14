@@ -3,15 +3,17 @@
  *  - closing the window hides it to the tray; Daybook keeps running;
  *  - it starts with Windows (hidden), so reminders work without opening it;
  *  - reminders are delivered from this process, from a schedule the page sends
- *    and that is saved to disk, so they fire even if the page isn't running.
+ *    and that is saved to disk, so they fire even if the page isn't running. They are shown as
+ *    Daybook's own cards (cards.cjs).
  *
  * Run `npm run desktop` to try it, `npm run desktop:build` for the installer.
  * `npm run desktop -- --dev-url=http://localhost:5174` loads the Vite dev server instead.
  */
-const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, net, protocol, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, net, protocol, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { createCards, cardFile } = require('./cards.cjs');
 
 const APP_ID = 'app.daybook.planner';
 const ROOT = path.join(__dirname, '..');
@@ -34,6 +36,7 @@ if (!app.requestSingleInstanceLock()) {
 
 let win = null;
 let tray = null;
+let cards = null;
 let quitting = false;
 
 const stateFile = () => path.join(app.getPath('userData'), 'desktop-state.json');
@@ -47,7 +50,7 @@ const ALARM_SOUNDS = [['Alarm', 'Alarm', 'Alarm'], ['Call', 'Ringtone', 'Ring']]
 );
 const alarmSound = (id) => ALARM_SOUNDS.find((s) => s.id === id) || ALARM_SOUNDS[0];
 
-let state = { alerts: [], fired: {}, toldAboutTray: false, autostartSet: false, alarmSound: 'Alarm' };
+let state = { alerts: [], fired: {}, toldAboutTray: false, autostartSet: false, alarmSound: 'Alarm', cards: [], theme: 'system' };
 
 function loadState() {
   try {
@@ -68,52 +71,20 @@ function showWindow() {
   win.focus();
 }
 
-function openTask(taskId) {
-  showWindow();
-  const send = () => win.webContents.send('open-task', taskId);
-  if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send);
-  else send();
+// What was clicked on the cards waits here until the page listens, so a click is never lost.
+let pageReady = false;
+const clicks = [];
+function flushClicks() {
+  if (!pageReady || !win) return;
+  for (const [taskId, action] of clicks.splice(0)) win.webContents.send('open-task', taskId, action);
 }
 
-// Windows drops click handlers of notifications that get garbage-collected, so keep them.
-const live = new Set();
-const xml = (s) =>
-  String(s ?? '').replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]);
-
-/**
- * A reminder set to ring as an alarm: a Windows alarm toast, which stays on screen and loops the
- * alarm sound until it is dismissed or snoozed (Windows' own snooze).
- */
-function alarmToast({ title, taskTitle, body }) {
-  const icon = path.join(ROOT, 'build', 'icon.png');
-  return `<toast scenario="alarm" activationType="foreground" launch="open">
-  <visual>
-    <binding template="ToastGeneric">
-      <text>${xml(taskTitle || title)}</text>
-      <text>${xml(body)}</text>
-      <text placement="attribution">Daybook alarm</text>
-      <image placement="appLogoOverride" hint-crop="circle" src="${xml(icon)}"/>
-    </binding>
-  </visual>
-  <audio src="ms-winsoundevent:Notification.Looping.${alarmSound(state.alarmSound).id}" loop="true"/>
-  <actions>
-    <action activationType="system" arguments="snooze" content=""/>
-    <action activationType="system" arguments="dismiss" content=""/>
-  </actions>
-</toast>`;
-}
-
-function notify({ title, body, taskId, alarm, taskTitle }) {
-  if (!Notification.isSupported()) return;
-  const n =
-    alarm && process.platform === 'win32'
-      ? new Notification({ toastXml: alarmToast({ title, taskTitle, body }) })
-      : new Notification({ title, body, icon: path.join(ROOT, 'build', 'icon.png') });
-  live.add(n);
-  n.on('click', () => (taskId ? openTask(taskId) : showWindow()));
-  n.on('close', () => live.delete(n));
-  n.show();
-  setTimeout(() => live.delete(n), 10 * 60 * 1000);
+/** A button on a reminder card: 'open' shows Daybook; 'done' and 'snooze' work with its window hidden. */
+function onCardAction(taskId, action) {
+  if (action === 'open') showWindow();
+  else if (!win) createWindow({ hidden: true });
+  if (taskId) clicks.push([taskId, action]);
+  flushClicks();
 }
 
 /** Fires every scheduled alert whose time has come, once. */
@@ -126,7 +97,7 @@ function checkAlerts() {
     if (at > now || state.fired[firedKey]) continue;
     state.fired[firedKey] = new Date(now).toISOString();
     changed = true;
-    if (now - at < MISSED_LIMIT_MS) notify(alert);
+    if (now - at < MISSED_LIMIT_MS) cards.show(alert);
   }
   // Forget fired alerts after a couple of days.
   for (const [k, when] of Object.entries(state.fired)) {
@@ -138,7 +109,7 @@ function checkAlerts() {
   if (changed) saveState();
 }
 
-function createWindow() {
+function createWindow({ hidden = false } = {}) {
   win = new BrowserWindow({
     width: 1280,
     height: 840,
@@ -160,7 +131,10 @@ function createWindow() {
 
   win.loadURL(devUrl || 'app://daybook/');
   win.once('ready-to-show', () => {
-    if (!startHidden) win.show();
+    if (!hidden) win?.show();
+  });
+  win.webContents.on('did-navigate', () => {
+    pageReady = false;
   });
 
   // Links to other sites open in the default browser.
@@ -178,6 +152,7 @@ function createWindow() {
   // A page calling window.close() destroys the window outright; the tray reopens a fresh one.
   win.on('closed', () => {
     win = null;
+    pageReady = false;
   });
 
   win.on('close', (event) => {
@@ -187,7 +162,7 @@ function createWindow() {
     if (!state.toldAboutTray) {
       state.toldAboutTray = true;
       saveState();
-      notify({ title: 'Daybook is still running', body: 'Reminders keep coming. Open or quit Daybook from the tray icon.' });
+      cards.show({ title: 'Daybook is still running', body: 'Reminders keep coming. Open or quit Daybook from the tray icon.' });
     }
   });
 }
@@ -238,17 +213,29 @@ app.whenReady().then(() => {
       const { file: wav } = alarmSound(pathname.slice('/alarm-sound/'.length));
       return net.fetch(pathToFileURL(path.join(process.env.SystemRoot || 'C:\\Windows', 'Media', wav)).toString());
     }
+    if (pathname.startsWith('/reminder-cards/')) {
+      const part = cardFile(pathname.slice('/reminder-cards/'.length), { root: ROOT, dist: DIST });
+      return part ? net.fetch(pathToFileURL(part).toString()) : new Response(null, { status: 404 });
+    }
     let file = path.normalize(path.join(DIST, decodeURIComponent(pathname)));
     // Unknown paths get index.html, so client-side routes like /tasks work on reload.
     if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
     return net.fetch(pathToFileURL(file).toString());
   });
 
-  ipcMain.on('alerts:schedule', (_event, alerts) => {
+  cards = createCards({
+    state,
+    save: saveState,
+    onAction: onCardAction,
+    alarmSound: () => `app://daybook/alarm-sound/${alarmSound(state.alarmSound).id}`,
+  });
+
+  ipcMain.on('alerts:schedule', (_event, alerts, shown) => {
     if (!Array.isArray(alerts)) return;
+    checkAlerts(); // the page leaves out what is due now, so show that before its list replaces ours
     state.alerts = alerts
       .filter((a) => a && typeof a.key === 'string' && typeof a.at === 'string')
-      .map(({ key, at, title, body, taskId, kind, alarm, taskTitle }) => ({
+      .map(({ key, at, title, body, taskId, kind, alarm, taskTitle, label, priority }) => ({
         key,
         at,
         title: String(title),
@@ -257,7 +244,10 @@ app.whenReady().then(() => {
         kind,
         alarm: alarm === true,
         taskTitle: taskTitle ? String(taskTitle) : undefined,
+        label: label ? String(label) : undefined,
+        priority: priority ? String(priority) : undefined,
       }));
+    cards.sync({ open: Array.isArray(shown?.open) ? shown.open : [], theme: shown?.theme, alerts: state.alerts });
     saveState();
     checkAlerts();
   });
@@ -269,7 +259,11 @@ app.whenReady().then(() => {
     state.alarmSound = alarmSound(id).id;
     saveState();
   });
-  ipcMain.on('alerts:notify', (_event, n) => notify({ title: String(n?.title || 'Daybook'), body: String(n?.body || '') }));
+  ipcMain.on('alerts:notify', (_event, n) => cards.show({ title: String(n?.title || 'Daybook'), body: String(n?.body || '') }));
+  ipcMain.on('open-task:ready', () => {
+    pageReady = true;
+    flushClicks();
+  });
 
   // An installed copy starts with Windows from its first run; the tray menu turns that off.
   if (app.isPackaged && !state.autostartSet) {
@@ -279,7 +273,8 @@ app.whenReady().then(() => {
   }
 
   createTray();
-  createWindow();
+  createWindow({ hidden: startHidden });
+  cards.restore();
   checkAlerts();
   setInterval(checkAlerts, CHECK_EVERY_MS);
 });

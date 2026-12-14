@@ -23,24 +23,30 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * DaybookAlarm: reminders that ring like an alarm clock. The web app sends the full list of
- * upcoming alarms (src/platform/alerts.js); this replaces whatever was scheduled before.
+ * DaybookAlarm: Daybook's reminders, as its own cards or ringing like an alarm clock. The web app
+ * sends the full list of upcoming ones (src/platform/alerts.js); this replaces what was scheduled before.
  */
 @CapacitorPlugin(name = "DaybookAlarm")
 public class AlarmPlugin extends Plugin {
+
+    private static final long JUST_DUE_MS = 2 * 60 * 1000L;
 
     private Ringtone sample;
 
     @Override
     public void load() {
         AlarmNotifier.ensureChannel(getContext());
+        AlarmNotifier.ensureReminderChannel(getContext());
         handleOnNewIntent(getActivity().getIntent());
     }
 
-    /** A tap on "Open task" (or the alarm icon) reaches the app as an alarmOpened event. */
+    /** A tap on a reminder, "Open" or the alarm icon reaches the app as an alarmOpened event. */
     @Override
     protected void handleOnNewIntent(Intent intent) {
         if (intent == null) return;
+        int id = intent.getIntExtra(AlarmScheduler.EXTRA_ID, 0);
+        intent.removeExtra(AlarmScheduler.EXTRA_ID);
+        if (id != 0) AlarmNotifier.stop(getContext(), id);
         String taskId = intent.getStringExtra(AlarmScheduler.EXTRA_TASK_ID);
         if (TextUtils.isEmpty(taskId)) return;
         intent.removeExtra(AlarmScheduler.EXTRA_TASK_ID);
@@ -49,18 +55,39 @@ public class AlarmPlugin extends Plugin {
         notifyListeners("alarmOpened", data, true);
     }
 
+    /** Shows a notification at once, for the test button in Settings. */
+    @PluginMethod
+    public void showNow(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("id", 1);
+        o.put("title", call.getString("title", "Daybook"));
+        o.put("body", call.getString("body", ""));
+        o.put("ring", false);
+        o.put("label", "Reminder");
+        AlarmNotifier.remind(getContext(), AlarmStore.Alarm.fromJson(o));
+        call.resolve();
+    }
+
+    /**
+     * {alarms: [{id, at, title, body, taskId, ring, kind, label, priority}], open: [task ids], theme}.
+     * What is on screen about a task that is not in open any more is taken away.
+     */
     @PluginMethod
     public void schedule(PluginCall call) {
         JSArray array = call.getArray("alarms", new JSArray());
+        JSArray openTasks = call.getArray("open", new JSArray());
+        Set<String> open = new HashSet<>();
+        AlarmStore.setTheme(getContext(), call.getString("theme", "system"));
         List<AlarmStore.Alarm> next = new ArrayList<>();
         Set<Integer> ids = new HashSet<>();
         try {
             for (int i = 0; i < array.length(); i++) {
                 JSONObject o = array.getJSONObject(i);
-                AlarmStore.Alarm a = new AlarmStore.Alarm(o.getInt("id"), o.getLong("at"), o.optString("title"), o.optString("body"), o.optString("taskId"));
+                AlarmStore.Alarm a = AlarmStore.Alarm.fromJson(o);
                 next.add(a);
                 ids.add(a.id);
             }
+            for (int i = 0; i < openTasks.length(); i++) open.add(openTasks.getString(i));
         } catch (JSONException e) {
             call.reject("Invalid alarm list: " + e.getMessage());
             return;
@@ -68,12 +95,16 @@ public class AlarmPlugin extends Plugin {
 
         long now = System.currentTimeMillis();
         for (AlarmStore.Alarm old : AlarmStore.load(getContext())) {
-            // A snooze set on the phone stays until it rings, unless the app sends that alarm again.
-            if (old.snoozed && old.at > now && !ids.contains(old.id)) next.add(old);
-            else if (!ids.contains(old.id)) AlarmScheduler.cancel(getContext(), old.id);
+            if (ids.contains(old.id)) continue;
+            // A snooze set on the phone stays until its time, and so does one that is due this minute:
+            // the app may have marked it as shown just before Android got to it.
+            boolean keep = old.at > now ? old.snoozed : now - old.at < JUST_DUE_MS;
+            if (keep && open.contains(old.taskId)) next.add(old);
+            else AlarmScheduler.cancel(getContext(), old.id);
         }
         AlarmStore.save(getContext(), next);
         for (AlarmStore.Alarm a : next) AlarmScheduler.schedule(getContext(), a);
+        AlarmNotifier.clearExcept(getContext(), open, ids);
         call.resolve();
     }
 

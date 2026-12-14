@@ -59,3 +59,12 @@ describe('alarms', () => {
     expect(upcomingAlerts([task()], settings, now).find((a) => a.kind === 'reminder').alarm).toBe(false);
   });
 });
+
+describe('reminder cards', () => {
+  it('say what they are and how important the task is', () => {
+    const find = (over, kind) => upcomingAlerts([task({ priority: 'high', ...over })], settings, now).find((a) => a.kind === kind);
+    expect(find({}, 'reminder')).toMatchObject({ label: 'Reminder', priority: 'high' });
+    expect(find({ reminder: { mode: 'offset', offsetMin: 30, alarm: true } }, 'reminder').label).toBe('Alarm');
+    expect(find({}, 'deadline')).toMatchObject({ label: 'Due in 1 hour', priority: 'high' });
+  });
+});

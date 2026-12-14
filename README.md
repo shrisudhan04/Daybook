@@ -173,11 +173,17 @@ Tasks can have a reminder (at the due time, a set time before, or a custom momen
   snoozed, dismissed or completed. Each reminder is marked as fired (`firedFor`) so it never repeats.
 - **Web:** while the tab is open, reminders also appear as browser notifications.
 - **Android and iPhone:** whenever tasks or settings change, the next two weeks of reminders and warnings are handed to
-  the OS with `@capacitor/local-notifications` (`src/hooks/useAlertScheduler.js`, `src/platform/alerts.js`). The phone
-  delivers them on time with Daybook closed; tapping one opens the task.
+  the OS (`src/hooks/useAlertScheduler.js`, `src/platform/alerts.js`), which delivers them on time with Daybook closed;
+  tapping one opens the task. The iPhone uses `@capacitor/local-notifications`. Android uses Daybook's own plugin
+  (`android/.../alarm`), and Done and Snooze work there without opening Daybook.
 - **Windows:** the same schedule goes to the desktop app's background process, which saves it and checks it every 15
   seconds (`electron/main.cjs`). It keeps running in the tray and starts with Windows, so reminders arrive with no
-  window open. Clicking one opens the task.
+  window open. They are Daybook's own cards in the corner of the screen (`electron/cards.cjs`), not Windows
+  notifications, and a task's card stays until you deal with it.
+
+The cards look the same on both: the app's fonts and theme, a coloured edge for the priority, and Done, Snooze and Open.
+Android frames the card itself and follows the phone's light or dark theme. `android/app/src/main/assets/fonts` holds
+the app's two fonts (Onest and Fraunces, SIL Open Font License) for it.
 
 On the phone and Windows apps the page itself never shows OS notifications, so nothing arrives twice.
 

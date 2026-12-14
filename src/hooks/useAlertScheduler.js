@@ -1,11 +1,21 @@
 import { useEffect, useRef } from 'react';
 import { deliversInBackground, onAlertOpened, scheduleAlerts } from '../platform/alerts';
 import { upcomingAlerts } from '../utils/alerts';
+import { isOpen } from '../utils/taskLogic';
 import { setTaskDone, snoozeReminder } from '../services/taskService';
 
 const SNOOZE_MS = 10 * 60 * 1000;
 
 const TOP_UP_MS = 60 * 60 * 1000;
+
+/** The reminders to deliver, and what may stay on screen. All empty with notifications switched off. */
+function schedule(tasks, settings) {
+  const on = settings.browserNotifications;
+  return scheduleAlerts(on ? upcomingAlerts(tasks, settings) : [], {
+    open: on ? tasks.filter((t) => isOpen(t) && !t.deletedAt).map((t) => t.id) : [],
+    theme: settings.theme,
+  });
+}
 
 /**
  * On the phone and Windows apps, hands the next two weeks of reminders and
@@ -21,8 +31,7 @@ export function useAlertScheduler(tasks, settings, { onOpenTask, toast }) {
     if (!deliversInBackground || !tasks || !settings.loaded) return undefined;
     const push = () => {
       const { tasks: list, settings: s } = latest.current;
-      const alerts = s.browserNotifications ? upcomingAlerts(list, s) : [];
-      scheduleAlerts(alerts).catch((err) => toast?.error(`Couldn't schedule reminders: ${err.message}`));
+      schedule(list, s).catch((err) => toast?.error(`Couldn't schedule reminders: ${err.message}`));
     };
     const soon = setTimeout(push, 500);
     return () => clearTimeout(soon);
@@ -33,12 +42,12 @@ export function useAlertScheduler(tasks, settings, { onOpenTask, toast }) {
     if (!deliversInBackground) return undefined;
     const id = setInterval(() => {
       const { tasks: list, settings: s } = latest.current;
-      if (list && s.loaded) scheduleAlerts(s.browserNotifications ? upcomingAlerts(list, s) : []).catch(() => {});
+      if (list && s.loaded) schedule(list, s).catch(() => {});
     }, TOP_UP_MS);
     return () => clearInterval(id);
   }, []);
 
-  // A tap opens the task; the Done and Snooze buttons on phone notifications act on it directly.
+  // A tap opens the task; the Done and Snooze buttons act on it directly.
   useEffect(
     () =>
       onAlertOpened((taskId, action = 'open') => {

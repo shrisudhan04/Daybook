@@ -2,17 +2,21 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('daybookDesktop', {
-  /** Replaces the reminder schedule the tray app delivers from. */
-  scheduleAlerts: (alerts) => ipcRenderer.send('alerts:schedule', alerts),
+  /**
+   * Replaces the reminder schedule the tray app delivers from. shown is { open, theme }: the ids of
+   * the open tasks (cards of other tasks go away) and the theme setting for the cards.
+   */
+  scheduleAlerts: (alerts, shown) => ipcRenderer.send('alerts:schedule', alerts, shown),
   /** Shows a notification now (the Settings test button). */
   notify: (notification) => ipcRenderer.send('alerts:notify', notification),
   /** The Windows alarm sounds to choose from, and the one in use. */
   alarmSounds: () => ipcRenderer.invoke('alarm:sounds'),
   setAlarmSound: (id) => ipcRenderer.invoke('alarm:set-sound', id),
-  /** Calls back with a task id when a notification is clicked. */
+  /** Calls back with (task id, 'open' | 'done' | 'snooze') when a button on a reminder card is clicked. */
   onOpenTask(callback) {
-    const handler = (_event, taskId) => callback(taskId);
+    const handler = (_event, taskId, action) => callback(taskId, action);
     ipcRenderer.on('open-task', handler);
+    ipcRenderer.send('open-task:ready');
     return () => ipcRenderer.removeListener('open-task', handler);
   },
 });
