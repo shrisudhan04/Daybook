@@ -9,8 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "icons": "node scripts/make-icons.mjs && capacitor-assets generate --android --ios",
-    "desktop": "vite build && electron .",
-    "desktop:build": "vite build && electron-builder --win nsis",
+    "desktop": "node scripts/build-desktop-key.mjs && vite build && electron .",
+    "desktop:build": "node scripts/build-desktop-key.mjs && vite build && electron-builder --win nsis",
     "release:android": "node scripts/release-android.mjs",
     "android:sync": "vite build && cap sync android",
     "android:apk": "npm run android:sync && cd android && gradlew assembleDebug",
@@ -81,7 +81,13 @@
           ]
         }
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "extraResources": [
+        {
+          "from": "build/desktop-key.exe",
+          "to": "desktop-key.exe"
+        }
+      ]
     },
     "nsis": {
       "oneClick": true,

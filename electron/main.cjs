@@ -4,7 +4,8 @@
  *  - it starts with Windows (hidden), so reminders work without opening it;
  *  - reminders are delivered from this process, from a schedule the page sends
  *    and that is saved to disk, so they fire even if the page isn't running. They are shown as
- *    Daybook's own cards (cards.cjs).
+ *    Daybook's own cards (cards.cjs);
+ *  - D opens it while the empty desktop is in front (desktop-key.cjs).
  *
  * Run `npm run desktop` to try it, `npm run desktop:build` for the installer.
  * `npm run desktop -- --dev-url=http://localhost:5174` loads the Vite dev server instead.
@@ -14,6 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createCards, cardFile } = require('./cards.cjs');
+const { createDesktopKey } = require('./desktop-key.cjs');
 
 const APP_ID = 'app.daybook.planner';
 const ROOT = path.join(__dirname, '..');
@@ -37,6 +39,7 @@ if (!app.requestSingleInstanceLock()) {
 let win = null;
 let tray = null;
 let cards = null;
+let desktopKey = null;
 let quitting = false;
 
 const stateFile = () => path.join(app.getPath('userData'), 'desktop-state.json');
@@ -50,7 +53,7 @@ const ALARM_SOUNDS = [['Alarm', 'Alarm', 'Alarm'], ['Call', 'Ringtone', 'Ring']]
 );
 const alarmSound = (id) => ALARM_SOUNDS.find((s) => s.id === id) || ALARM_SOUNDS[0];
 
-let state = { alerts: [], fired: {}, toldAboutTray: false, autostartSet: false, alarmSound: 'Alarm', cards: [], theme: 'system' };
+let state = { alerts: [], fired: {}, toldAboutTray: false, autostartSet: false, alarmSound: 'Alarm', cards: [], theme: 'system', desktopKey: true };
 
 function loadState() {
   try {
@@ -184,6 +187,16 @@ function createTray() {
           tray.setContextMenu(menu());
         },
       },
+      {
+        label: 'Open with D on the desktop',
+        type: 'checkbox',
+        checked: state.desktopKey,
+        click: (item) => {
+          state.desktopKey = item.checked;
+          saveState();
+          desktopKey.set(state.desktopKey);
+        },
+      },
       { type: 'separator' },
       {
         label: 'Quit Daybook',
@@ -271,6 +284,9 @@ app.whenReady().then(() => {
     state.autostartSet = true;
     saveState();
   }
+
+  desktopKey = createDesktopKey({ root: ROOT, packaged: app.isPackaged, onPress: showWindow });
+  desktopKey.set(state.desktopKey);
 
   createTray();
   createWindow({ hidden: startHidden });

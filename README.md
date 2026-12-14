@@ -159,6 +159,8 @@ npm run desktop:build    # installer: release/Daybook Setup <version>.exe
 
 - Closing the window hides Daybook to the tray; reminders keep arriving. Quit from the tray icon's menu.
 - The installed app starts with Windows (hidden in the tray). Turn that off from the tray menu, **Start with Windows**.
+- Pressing **D** while the empty desktop is in front opens Daybook. It doesn't react to D in any other window, and the
+  tray menu turns it off (**Open with D on the desktop**). `electron/desktop-key.cs` does this.
 - The installer isn't code-signed, so Windows SmartScreen warns on first run (**More info → Run anyway**). Signing
   needs a code-signing certificate; see electron-builder's `win.certificateFile` / Azure Trusted Signing options.
 - To develop the desktop shell against the Vite dev server: `npm run dev`, then
