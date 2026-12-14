@@ -38,17 +38,10 @@
   color: inherit;
 }
 
-/* 1. Highlighter tick: the marker sweeps over the title while a task is being finished. */
-.task-row__title > span {
-  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 0 / 0% 100%;
-  border-radius: 3px;
-}
-
-.task-row.is-finishing .task-row__title > span {
-  background-size: 100% 100%;
-  color: var(--marker-text);
+/* 1. Tick: the title is struck through and dots pop out while a task is being finished. */
+.task-row.is-finishing .task-row__title {
+  color: var(--text-3);
   text-decoration: line-through;
-  transition: background-size 380ms var(--ease);
 }
 
 .task-check {
@@ -149,22 +142,9 @@
   pointer-events: none;
 }
 
-/* 4. Menu: the chosen icon hops and the marker is drawn behind its name. */
+/* 4. Menu: the chosen icon hops. */
 :is(.nav-link, .mobile-nav__link).is-active > svg {
   animation: nav-hop 380ms var(--ease);
-}
-
-:is(.nav-link__label, .mobile-nav__link > span) {
-  padding: 0 4px;
-  margin: 0 -4px;
-  border-radius: 3px;
-  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 0 / 0% 100%;
-}
-
-.is-active > :is(.nav-link__label, .mobile-nav__link > span),
-.mobile-nav__link.is-active > span {
-  background-size: 100% 100%;
-  transition: background-size 320ms 80ms var(--ease);
 }
 
 @keyframes nav-hop {

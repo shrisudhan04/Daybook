@@ -13,7 +13,7 @@ import { TaskCheck } from '../ui/TaskCheck';
 import { CategoryTag, Chip, SectionBadge } from '../ui/misc';
 import { IconButton } from '../ui/Button';
 
-const TICK_MS = 650; // the highlighter sweep, before a finished task leaves its list
+const TICK_MS = 500; // shows the tick before a finished task leaves its list
 
 const PRIORITY_LABEL = { high: 'High priority', medium: 'Medium priority', low: 'Low priority' };
 
@@ -102,9 +102,7 @@ export function TaskRow({ task, showDate = true, showCategory = true, dense = fa
           label={done || finishing ? `Mark "${task.title}" as not done` : `Complete "${task.title}"`}
         />
         <button type="button" className="task-row__main" onClick={() => openTaskEditor(task)}>
-          <span className="task-row__title">
-            <span>{task.title}</span>
-          </span>
+          <span className="task-row__title">{task.title}</span>
           <span className="task-row__meta">
             {showDate && task.dueDate && (
               <span className={cx('meta', overdue && 'meta--danger')}>
