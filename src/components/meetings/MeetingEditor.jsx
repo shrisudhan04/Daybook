@@ -1,18 +1,27 @@
 import { useRef, useState } from 'react';
 import {
-  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Loader, MessageCircleQuestion, Pin, PinOff, Plus, Trash2, Users, X,
+  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Loader, MessageCircleQuestion, Pin, PinOff, Play, Plus, RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import { useClock } from '../../context/ClockContext';
+import { usePlanner } from '../../context/plannerContextObject';
 import { useToast } from '../../context/ToastContext';
 import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
 import { restoreNote, softDeleteNote, togglePin, updateNote } from '../../services/noteService';
-import { addQuestion, carryOverOpenQuestions, updateMeetingDetails, ATTENDEES_MAX } from '../../services/meetingService';
-import { activeQuestions, meetingAsText, meetingTitle, questionCounts } from '../../utils/meetings';
+import { addQuestion, carryOverOpenQuestions, startMeeting, updateMeetingDetails } from '../../services/meetingService';
+import {
+  activeQuestions, canStart, durationLabel, frequentPeople, isRunning, meetingAsText, meetingDuration, meetingTitle,
+  minutesTaken, questionCounts,
+} from '../../utils/meetings';
 import { addDaysKey, formatMoment, formatTime, fullDate, relativeDay } from '../../utils/date';
 import { cx, plural } from '../../utils/cx';
 import { RichTextEditor } from '../notes/RichTextEditor';
 import { Button, IconButton } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { ActionItems, meetingTasks } from './ActionItems';
+import { MeetingMode } from './MeetingMode';
+import { DURATIONS } from './NewMeetingDialog';
+import { AttendeeInput } from './People';
 import { QuestionCard } from './QuestionCard';
 
 const STATUS = {
@@ -29,58 +38,13 @@ export const meetingWhen = (m, todayKey) => {
   return m.meeting.time ? `${day}, ${formatTime(m.meeting.time)}` : day;
 };
 
-/** Attendee chips: Enter or comma adds a name, Backspace on an empty field removes the last. */
-function AttendeeInput({ attendees, suggestions, onChange }) {
-  const [value, setValue] = useState('');
-  const add = (raw) => {
-    const name = raw.trim();
-    setValue('');
-    if (!name || attendees.length >= ATTENDEES_MAX) return;
-    if (attendees.some((a) => a.toLowerCase() === name.toLowerCase())) return;
-    onChange([...attendees, name]);
-  };
-  return (
-    <div className="tag-input attendee-input">
-      <Users size={14} aria-hidden className="tag-input__icon" />
-      {attendees.map((a) => (
-        <span key={a} className="tag attendee">
-          {a}
-          <button type="button" aria-label={`Remove ${a}`} onClick={() => onChange(attendees.filter((x) => x !== a))}>
-            <X size={12} aria-hidden />
-          </button>
-        </span>
-      ))}
-      <input
-        className="tag-input__field"
-        value={value}
-        list="attendee-suggestions"
-        onChange={(e) => (e.target.value.endsWith(',') ? add(e.target.value.slice(0, -1)) : setValue(e.target.value))}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            add(value);
-          } else if (e.key === 'Backspace' && !value && attendees.length) {
-            onChange(attendees.slice(0, -1));
-          }
-        }}
-        onBlur={() => value && add(value)}
-        placeholder={attendees.length ? 'Add someone' : 'Who is attending?'}
-        aria-label="Add an attendee"
-      />
-      <datalist id="attendee-suggestions">
-        {suggestions
-          .filter((s) => !attendees.includes(s))
-          .map((s) => (
-            <option key={s} value={s} />
-          ))}
-      </datalist>
-    </div>
-  );
-}
-
-/** Edits one meeting: details, questions to discuss with their answers, and free-form minutes. */
-export function MeetingEditor({ meeting: m, meetings, focusQuestionId, onClose, onOpenMeeting }) {
-  const { todayKey } = useClock();
+/**
+ * Edits one meeting: details, questions with their answers, action items and minutes.
+ * With `running` it also shows the meeting full screen.
+ */
+export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, onRun, onClose, onOpenMeeting }) {
+  const { now, todayKey } = useClock();
+  const { tasks } = usePlanner();
   const toast = useToast();
   const [title, setTitle] = useState(m.title);
   const [status, setStatus] = useState('saved');
@@ -89,6 +53,8 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, onClose, 
   const [followUp, setFollowUp] = useState(null); // { date, time } while the dialog is open
   const pending = useRef({});
   const addRef = useRef(null);
+  // The minutes as last typed, so the page and the full-screen view always hand over the latest text.
+  const minutesRef = useRef(m.content);
 
   const [scheduleSave, flush] = useDebouncedCallback(async () => {
     const patch = pending.current;
@@ -145,7 +111,7 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, onClose, 
   const copy = async () => {
     flush();
     try {
-      await navigator.clipboard.writeText(meetingAsText(m, { formatDate: fullDate }));
+      await navigator.clipboard.writeText(meetingAsText(m, { formatDate: fullDate, tasks: meetingTasks(m, tasks) }));
       toast.success('Meeting copied as text.');
     } catch {
       toast.error("Couldn't copy to the clipboard.");
@@ -166,7 +132,27 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, onClose, 
 
   const questions = activeQuestions(m);
   const counts = questionCounts(m);
-  const knownPeople = [...new Set(meetings.flatMap((x) => x.meeting?.attendees || []))].sort((a, b) => a.localeCompare(b));
+  const inProgress = isRunning(m, now);
+  const taken = minutesTaken(m);
+  const duration = meetingDuration(m);
+  const planFollowUp = () => {
+    flush();
+    setFollowUp({ date: addDaysKey(m.meeting.date || todayKey, 7), time: m.meeting.time || '' });
+  };
+  const openRun = () => {
+    flush();
+    onRun(m.id);
+  };
+  const minutes = (
+    <RichTextEditor
+      content={minutesRef.current}
+      placeholder="Decisions, details, anything worth keeping…"
+      onChange={(content, contentText) => {
+        minutesRef.current = content;
+        queue({ content, contentText });
+      }}
+    />
+  );
   const carriedLabel = (id) => {
     const target = meetings.find((x) => x.id === id);
     return target ? { id, label: `${meetingTitle(target)} (${meetingWhen(target, todayKey)})` } : null;
@@ -184,6 +170,17 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, onClose, 
           {status === 'error' && error ? `: ${error}` : ''}
         </span>
         <span className="note-editor__bar-actions">
+          {(inProgress || canStart(m, now)) && (
+            <Button
+              variant={inProgress || m.meeting.date === todayKey ? 'primary' : 'secondary'}
+              size="sm"
+              className="meeting-run"
+              icon={Play}
+              onClick={openRun}
+            >
+              {inProgress ? 'Back to the meeting' : 'Start meeting'}
+            </Button>
+          )}
           <IconButton icon={Copy} label="Copy as text" onClick={copy} />
           <IconButton
             icon={m.pinned ? PinOff : Pin}
@@ -227,12 +224,38 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, onClose, 
             onChange={(e) => saveDetails({ time: e.target.value })}
           />
         </label>
+        <label className="meeting-details__field">
+          <span>Length</span>
+          <select
+            className="input input--sm"
+            value={duration}
+            onChange={(e) => saveDetails({ duration: Number(e.target.value) })}
+          >
+            {[...new Set([...DURATIONS, duration])]
+              .sort((a, b) => a - b)
+              .map((min) => (
+                <option key={min} value={min}>
+                  {durationLabel(min)}
+                </option>
+              ))}
+          </select>
+        </label>
         <AttendeeInput
           attendees={m.meeting.attendees || []}
-          suggestions={knownPeople}
+          people={frequentPeople(meetings)}
           onChange={(attendees) => saveDetails({ attendees })}
         />
       </div>
+
+      {m.meeting.endedAt && (
+        <p className="meeting-finished">
+          <Check size={14} aria-hidden />
+          Finished{taken ? `, took ${durationLabel(taken)}` : ''}
+          <Button variant="ghost" size="sm" icon={RotateCcw} onClick={() => run(startMeeting(m.id).then(openRun))}>
+            Carry on
+          </Button>
+        </p>
+      )}
 
       <section className="meeting-section" aria-labelledby={`questions-${m.id}`}>
         <header className="meeting-section__head">
@@ -289,30 +312,40 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, onClose, 
 
         {(counts.open > 0 || questions.length > 0) && (
           <div className="meeting-followup">
-            <Button
-              size="sm"
-              icon={CalendarPlus}
-              onClick={() => {
-                flush();
-                setFollowUp({ date: addDaysKey(m.meeting.date || todayKey, 7), time: m.meeting.time || '' });
-              }}
-            >
+            <Button size="sm" icon={CalendarPlus} onClick={planFollowUp}>
               {counts.open ? `Follow-up meeting with ${plural(counts.open, 'open question')}` : 'Plan a follow-up meeting'}
             </Button>
           </div>
         )}
       </section>
 
+      <section className="meeting-section" aria-labelledby={`actions-${m.id}`}>
+        <ActionItems meeting={m} headingId={`actions-${m.id}`} />
+      </section>
+
       <section className="meeting-section" aria-label="Minutes">
         <header className="meeting-section__head">
           <h2>Minutes</h2>
         </header>
-        <RichTextEditor content={m.content} onChange={(content, contentText) => queue({ content, contentText })} />
+        {!running && minutes}
       </section>
 
       <p className="note-editor__footer">
         Created {formatMoment(new Date(m.createdAt), todayKey)}. Last edited {formatMoment(new Date(m.updatedAt), todayKey)}.
       </p>
+
+      {running && (
+        <MeetingMode
+          meeting={m}
+          minutes={minutes}
+          onCopy={copy}
+          onFollowUp={planFollowUp}
+          onClose={() => {
+            flush();
+            onRun(null);
+          }}
+        />
+      )}
 
       {followUp && (
         <Modal

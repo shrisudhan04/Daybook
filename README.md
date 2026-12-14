@@ -22,6 +22,7 @@ the cloud copy (Supabase) keeps them in step.
 - [Windows app](#windows-app)
 - [How reminders work](#how-reminders-work)
 - [How sync works](#how-sync-works)
+- [Meetings](#meetings)
 - ["Hey Sivi" voice assistant](#hey-sivi-voice-assistant)
 - [Project layout](#project-layout)
 
@@ -205,6 +206,16 @@ The UI only ever reads the local database; sync runs in the background (`src/syn
   device's data to that account too. Signing out keeps everything on the device.
 
 Tests for all of this run two simulated devices against an in-memory stand-in for Supabase: `tests/sync.test.js`.
+
+## Meetings
+
+The Meetings page shows what is on now or next. **New meeting** is one short form with ready-made starting questions.
+**Start meeting** opens the meeting full screen: a clock, one question at a time, action items and minutes. Leaving that view
+keeps the meeting running; **End meeting** shows a short summary and offers a follow-up for anything still open. Action items
+are ordinary tasks linked to the meeting.
+
+A meeting is a note with `kind: 'meeting'` (`src/utils/meetings.js`), so it syncs, backs up and goes to the trash like any
+note. Meetings have no reminders of their own yet.
 
 ## "Hey Sivi" voice assistant
 

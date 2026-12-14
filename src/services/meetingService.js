@@ -1,7 +1,9 @@
 import { db } from '../db/database';
 import { newId } from '../utils/cx';
 import { toDayKey } from '../utils/date';
-import { activeQuestions, editQuestion, emptyMeeting, isOpenQuestion, newQuestion } from '../utils/meetings';
+import {
+  activeQuestions, DEFAULT_DURATION, editQuestion, emptyMeeting, isOpenQuestion, meetingPhase, newQuestion,
+} from '../utils/meetings';
 import { createNote, linkNoteToTask, updateNote } from './noteService';
 import { createTask } from './taskService';
 
@@ -10,15 +12,17 @@ export const ANSWER_MAX = 20000;
 export const ATTENDEES_MAX = 50;
 
 /** Creates a meeting (a note with kind 'meeting'). */
-export function createMeeting({ title = '', date = toDayKey(), time = null, attendees = [], questions = [] } = {}) {
-  const now = new Date().toISOString();
+export function createMeeting({ title = '', date = toDayKey(), time = null, duration = DEFAULT_DURATION, attendees = [], questions = [] } = {}) {
+  // Questions are ordered by when they were added, so ones added together are a millisecond apart.
+  const now = Date.now();
+  const at = (i) => new Date(now + i).toISOString();
   return createNote({
     title,
     kind: 'meeting',
     meeting: {
-      ...emptyMeeting(date, time),
+      ...emptyMeeting(date, time, duration),
       attendees: cleanAttendees(attendees),
-      questions: questions.map((text) => newQuestion(newId(), text, now)).filter((q) => q.text),
+      questions: questions.map((text, i) => newQuestion(newId(), text, at(i))).filter((q) => q.text),
     },
   });
 }
@@ -44,15 +48,39 @@ async function changeMeeting(id, change) {
   });
 }
 
-/** Date, time and attendees. */
-export function updateMeetingDetails(id, { date, time, attendees }) {
-  return changeMeeting(id, (m) => ({
-    ...m,
-    ...(date !== undefined ? { date } : {}),
-    ...(time !== undefined ? { time: time || null } : {}),
-    ...(attendees !== undefined ? { attendees: cleanAttendees(attendees) } : {}),
-  }));
+/** Date, time, duration and attendees. Moving a finished meeting into the future makes it ready to run again. */
+export function updateMeetingDetails(id, { date, time, duration, attendees }) {
+  return changeMeeting(id, (m) => {
+    const next = {
+      ...m,
+      ...(date !== undefined ? { date } : {}),
+      ...(time !== undefined ? { time: time || null } : {}),
+      ...(duration !== undefined ? { duration: Number(duration) || DEFAULT_DURATION } : {}),
+      ...(attendees !== undefined ? { attendees: cleanAttendees(attendees) } : {}),
+    };
+    const moved = next.date !== m.date || next.time !== m.time;
+    const unrun = { ...next, startedAt: null, endedAt: null };
+    return moved && m.endedAt && meetingPhase({ meeting: unrun }) === 'upcoming' ? unrun : next;
+  });
 }
+
+/** Starts the clock, or carries on a meeting that was ended too soon. */
+export const startMeeting = (id) =>
+  changeMeeting(id, (m) => ({ ...m, startedAt: m.startedAt || new Date().toISOString(), endedAt: null }));
+
+export const endMeeting = (id) =>
+  changeMeeting(id, (m) => (m.startedAt && !m.endedAt ? { ...m, endedAt: new Date().toISOString() } : m));
+
+/** Adds something to do after the meeting: a normal task, linked to it. */
+export async function addActionItem(id, draft) {
+  const note = await db.notes.get(id);
+  if (!note || note.kind !== 'meeting') throw new Error('This meeting no longer exists.');
+  const task = await createTask({ description: fromMeeting(note), ...draft });
+  await linkNoteToTask(id, task.id);
+  return task;
+}
+
+const fromMeeting = (note) => `From the meeting "${note.title?.trim() || 'Untitled meeting'}".`;
 
 export async function addQuestion(id, text) {
   const trimmed = text.trim();
@@ -89,17 +117,24 @@ export function moveQuestion(id, questionId, direction) {
     const j = i + direction;
     if (i < 0 || j < 0 || j >= visible.length) return m;
     // Swap their creation times: that is the order everywhere, and merging keeps it.
-    const a = visible[i];
-    const b = visible[j];
+    const order = [...visible];
+    [order[i], order[j]] = [visible[j], visible[i]];
+    // Questions added together can share a time, so keep the times strictly rising.
+    const createdAt = new Map();
+    let last = -Infinity;
+    order.forEach((q, k) => {
+      last = Math.max(new Date(visible[k].createdAt).getTime() || 0, last + 1);
+      createdAt.set(q.id, new Date(last).toISOString());
+    });
     const now = new Date().toISOString();
     return {
       ...m,
       questions: m.questions
-        .map((q) => {
-          if (q.id === a.id) return { ...q, createdAt: b.createdAt, updatedAt: now };
-          if (q.id === b.id) return { ...q, createdAt: a.createdAt, updatedAt: now };
-          return q;
-        })
+        .map((q) =>
+          createdAt.has(q.id) && createdAt.get(q.id) !== q.createdAt
+            ? { ...q, createdAt: createdAt.get(q.id), updatedAt: now }
+            : q,
+        )
         .sort((x, y) => x.createdAt.localeCompare(y.createdAt)),
     };
   });
@@ -113,7 +148,7 @@ export async function questionToTask(id, questionId, { dueDate = null } = {}) {
   const title = question.text.length > 200 ? `${question.text.slice(0, 197)}…` : question.text;
   const task = await createTask({
     title,
-    description: `From the meeting "${note.title?.trim() || 'Untitled meeting'}".`,
+    description: fromMeeting(note),
     dueDate,
   });
   await linkNoteToTask(id, task.id);
@@ -133,6 +168,7 @@ export async function carryOverOpenQuestions(id, { date, time = null, title } = 
     title: title ?? note.title,
     date: date || toDayKey(),
     time,
+    duration: note.meeting.duration,
     attendees: note.meeting.attendees,
     questions: open.map((q) => q.text),
   });

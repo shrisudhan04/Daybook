@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase, db as phone } from '../src/db/database';
 import { syncOnce } from '../src/sync/engine';
 import {
-  addQuestion, carryOverOpenQuestions, createMeeting, moveQuestion, questionToTask, removeQuestion, restoreQuestion,
-  updateMeetingDetails, updateQuestion,
+  addActionItem, addQuestion, carryOverOpenQuestions, createMeeting, endMeeting, moveQuestion, questionToTask, removeQuestion, restoreQuestion,
+  startMeeting, updateMeetingDetails, updateQuestion,
 } from '../src/services/meetingService';
 import { softDeleteNote, updateNote } from '../src/services/noteService';
 import {
-  activeQuestions, editQuestion, matchesMeeting, meetingAsText, mergeQuestions, newQuestion, openQuestionsByMeeting,
-  questionCounts, splitMeetings,
+  activeQuestions, countdownLabel, editQuestion, groupMeetings, matchesMeeting, meetingAsText, mergeQuestions, newQuestion, openQuestionsByMeeting,
+  meetingPhase, nextHalfHour, nextMeeting, questionCounts, splitMeetings,
 } from '../src/utils/meetings';
 import { addDaysKey, toDayKey } from '../src/utils/date';
 import { createFakeCloud } from './fakeCloud';
@@ -208,5 +208,94 @@ describe('meetings and sync', () => {
     await sync(laptop);
     await sync(phone);
     for (const device of [phone, laptop]) expect(texts(await device.notes.get(m.id))).toEqual(['Keep?']);
+  });
+});
+
+describe('when a meeting is', () => {
+  const now = new Date(2026, 11, 14, 12, 0);
+  const at = (id, date, time, extra = {}) => ({ id, meeting: { date, time, duration: 30, attendees: [], questions: [], ...extra } });
+  const ago = (minutes) => new Date(now - minutes * 60000).toISOString();
+
+  it('tells upcoming, live and done apart', () => {
+    expect(meetingPhase(at('a', '2026-12-14', '12:01'), now)).toBe('upcoming');
+    expect(meetingPhase(at('b', '2026-12-14', '11:45'), now)).toBe('live');
+    expect(meetingPhase(at('c', '2026-12-14', '11:30'), now)).toBe('done');
+    expect(meetingPhase(at('d', '2026-12-14', null), now)).toBe('upcoming');
+    expect(meetingPhase(at('e', '2026-12-13', null), now)).toBe('done');
+    // Running late counts as live; ended early counts as done.
+    expect(meetingPhase(at('f', '2026-12-14', '11:00', { startedAt: ago(55) }), now)).toBe('live');
+    expect(meetingPhase(at('g', '2026-12-14', '11:45', { startedAt: ago(15), endedAt: ago(2) }), now)).toBe('done');
+    // Forgotten since yesterday.
+    expect(meetingPhase(at('h', '2026-12-13', '11:00', { startedAt: ago(60 * 25) }), now)).toBe('done');
+    // Saved by an older version, without a duration.
+    expect(meetingPhase({ meeting: { date: '2026-12-14', time: '11:45' } }, now)).toBe('live');
+  });
+
+  it('words the countdown', () => {
+    expect(countdownLabel(at('a', '2026-12-14', '12:25'), now)).toBe('In 25 min');
+    expect(countdownLabel(at('b', '2026-12-14', '14:30'), now)).toBe('In 2 h 30 min');
+    expect(countdownLabel(at('c', '2026-12-15', '10:00'), now)).toBe('Tomorrow, 10:00 AM');
+    expect(countdownLabel(at('d', '2026-12-14', null), now)).toBe('Today');
+    expect(countdownLabel(at('e', '2026-12-14', '11:45'), now)).toBe('Happening now');
+  });
+
+  it('picks the next meeting and groups the rest', () => {
+    const list = [
+      at('later', '2027-01-20', '09:00'), at('tomorrow', '2026-12-15', null), at('soon', '2026-12-14', '15:00'),
+      at('morning', '2026-12-14', '09:00'), at('week', '2026-12-20', '09:00'), at('old', '2026-11-01', null),
+    ];
+    expect(nextMeeting(list, now).id).toBe('soon');
+    expect(nextMeeting([...list, at('now', '2026-12-14', '11:50')], now).id).toBe('now');
+    expect(nextMeeting([list[5]], now)).toBe(null);
+    const { upcoming, past } = groupMeetings(list, now);
+    expect(upcoming.map((g) => [g.label, g.meetings.map((m) => m.id)])).toEqual([
+      ['Today', ['soon']], ['Tomorrow', ['tomorrow']], ['Next 7 days', ['week']], ['Later', ['later']],
+    ]);
+    expect(past.map((g) => [g.label, g.meetings.map((m) => m.id)])).toEqual([['Earlier today', ['morning']], ['Older', ['old']]]);
+  });
+
+  it('suggests the next half hour, and none late at night', () => {
+    expect(nextHalfHour(now)).toBe('12:30');
+    expect(nextHalfHour(new Date(2026, 11, 14, 9, 45))).toBe('10:00');
+    expect(nextHalfHour(new Date(2026, 11, 14, 23, 40))).toBe(null);
+  });
+});
+
+describe('running a meeting', () => {
+  it('starts once, ends, and carries on', async () => {
+    const m = await createMeeting({ title: 'Run', date: today });
+    const first = (await startMeeting(m.id)).meeting.startedAt;
+    await tick();
+    expect((await startMeeting(m.id)).meeting.startedAt).toBe(first);
+    const ended = (await endMeeting(m.id)).meeting.endedAt;
+    expect(ended).toBeTruthy();
+    expect((await startMeeting(m.id)).meeting).toMatchObject({ startedAt: first, endedAt: null });
+  });
+
+  it('is ready to run again when a finished meeting is moved to a later day', async () => {
+    const m = await createMeeting({ title: 'Moved', date: today });
+    await startMeeting(m.id);
+    await endMeeting(m.id);
+    expect((await updateMeetingDetails(m.id, { attendees: ['Kim'] })).meeting.endedAt).toBeTruthy();
+    const moved = await updateMeetingDetails(m.id, { date: addDaysKey(today, 3) });
+    expect(moved.meeting).toMatchObject({ startedAt: null, endedAt: null, attendees: ['Kim'] });
+  });
+
+  it('adds action items as linked tasks and includes them in the copied text', async () => {
+    const m = await createMeeting({ title: 'Client call', date: today });
+    const task = await addActionItem(m.id, { title: 'Send quote', dueDate: today });
+    const row = await phone.notes.get(m.id);
+    expect(row.linkedTaskIds).toEqual([task.id]);
+    expect(task.description).toContain('Client call');
+    expect(meetingAsText(row, { tasks: [task] })).toContain('- Send quote');
+  });
+
+  it('reorders questions that were added together', async () => {
+    const m = await createMeeting({ title: 'Template', questions: ['One', 'Two', 'Three'] });
+    // Older versions gave such questions the same time.
+    const same = m.meeting.questions.map((q) => ({ ...q, createdAt: '2026-01-01T00:00:00.000Z' }));
+    await updateNote(m.id, { meeting: { ...m.meeting, questions: same } });
+    await moveQuestion(m.id, same[2].id, -1);
+    expect(texts(await phone.notes.get(m.id))).toEqual(['One', 'Three', 'Two']);
   });
 });
