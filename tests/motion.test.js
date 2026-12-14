@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { afterAnimation, justFinishedAll } from '../src/utils/motion';
+import { afterAnimation, justCompletedTable, justFinishedAll, rowChanges } from '../src/utils/motion';
 
 describe('justFinishedAll', () => {
   const before = { day: '2026-12-14', pending: 1, completed: 2 };
@@ -16,6 +16,33 @@ describe('justFinishedAll', () => {
   it('is false when the page opens on a finished day or a new day starts', () => {
     expect(justFinishedAll({ day: '2026-12-14', pending: 0, completed: 0 }, { day: '2026-12-14', pending: 0, completed: 3 })).toBe(false);
     expect(justFinishedAll(before, { day: '2026-12-15', pending: 0, completed: 3 })).toBe(false);
+  });
+});
+
+describe('rowChanges', () => {
+  const rows = (...ids) => new Map(ids.map((id, i) => [id, i * 40]));
+
+  it('is null until the rows or their order change', () => {
+    expect(rowChanges(rows('a', 'b'), new Map([['a', 0], ['b', 55]]))).toBe(null);
+  });
+
+  it('lets rows glide when one is moved, added or deleted', () => {
+    expect(rowChanges(rows('a', 'b', 'c'), rows('b', 'a', 'c'))).toEqual({ added: new Set(), glide: true });
+    expect(rowChanges(rows('a', 'b'), rows('a', 'x', 'b'))).toEqual({ added: new Set(['x']), glide: true });
+    expect(rowChanges(rows('a', 'b'), rows('b'))).toEqual({ added: new Set(), glide: true });
+  });
+
+  it('does not glide when many rows change at once', () => {
+    expect(rowChanges(rows('a'), rows('a', 'b', 'c'))).toEqual({ added: new Set(['b', 'c']), glide: false });
+  });
+});
+
+describe('justCompletedTable', () => {
+  it('is true only when the last open row was completed', () => {
+    expect(justCompletedTable({ total: 3, done: 2 }, { total: 3, done: 3 })).toBe(true);
+    expect(justCompletedTable({ total: 3, done: 1 }, { total: 3, done: 2 })).toBe(false);
+    expect(justCompletedTable({ total: 3, done: 2 }, { total: 2, done: 2 })).toBe(false);
+    expect(justCompletedTable({ total: 0, done: 0 }, { total: 0, done: 0 })).toBe(false);
   });
 });
 

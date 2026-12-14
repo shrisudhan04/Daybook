@@ -11,8 +11,8 @@ import { FormDialog } from './FormDialog';
 
 const list = (names) => names.map((n) => `"${n}"`).join(', ');
 
-/** Brings the rows of one Excel sheet into this table, after showing what will change. */
-export function ImportDialog({ entry, onClose }) {
+/** Brings the rows of one Excel sheet into this table, after showing what will change. `onImport` is called right before. */
+export function ImportDialog({ entry, onImport, onClose }) {
   const toast = useToast();
   const { table } = entry;
   const [excel, setExcel] = useState(null);
@@ -48,6 +48,7 @@ export function ImportDialog({ entry, onClose }) {
       ready={ready}
       onClose={onClose}
       onSave={async () => {
+        onImport();
         const { before, summary: done } = await importIntoTable(entry.id, found, how);
         toast.push({
           message: `Imported: ${plural(done.added, 'row')} added, ${done.updated} changed.`,

@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Columns3, FileUp, FilterX, Heading, ListFilter, MoreHorizontal, Pencil, Plus, Replace, Search, SearchX, Table2, TableProperties, Trash2, X,
+  ArrowDown, ArrowUp, Check, Columns3, FileUp, FilterX, Heading, ListFilter, MoreHorizontal, Pencil, Plus, Replace, Search, SearchX, Table2, TableProperties, Trash2, X,
 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useColumnResize } from '../../hooks/useColumnResize';
+import { useRowMotion } from '../../hooks/useRowMotion';
 import {
   addRow, bringBackRow, deleteEntry, moveRow, removeRow, restoreEntry, setCell, setColumnWidths, setSection,
 } from '../../services/moduleService';
-import { cellText, columnWidths, isSection, liveRows, mainColumn, progress } from '../../utils/tables';
+import { cellText, columnWidths, isSection, isWorkingStatus, liveRows, mainColumn, progress } from '../../utils/tables';
 import { allRowCount, rowCount, SORT_LABELS, splitMatches, usableFilters, viewRows } from '../../utils/tableView';
 import { cx, plural } from '../../utils/cx';
+import { afterAnimation, justCompletedTable, reducedMotion } from '../../utils/motion';
 import { Button, IconButton } from '../ui/Button';
+import { Confetti } from '../ui/Confetti';
+import { CountUp } from '../ui/CountUp';
 import { DateInput } from '../ui/DateInput';
 import { EmptyState, SectionBadge } from '../ui/misc';
 import { Popup } from '../ui/Popup';
@@ -116,7 +120,7 @@ function StatusCell({ column, value, onSave, onEditStatuses }) {
   const option = column.options.find((o) => o.id === value);
   return (
     <Select
-      className={cx('status-pick', option && `status--${option.color}`)}
+      className={cx('status-pick', option && `status--${option.color}`, option && !option.done && isWorkingStatus(option.label) && 'is-working')}
       aria-label={`${column.name}: ${option?.label || 'not set'}`}
       value={option?.id ?? null}
       placeholder="Choose"
@@ -177,6 +181,9 @@ export function TableView({ entry, goTo, onDeleted }) {
   const [added, setAdded] = useState(null); // the row just added: its first cell opens for typing
   const [limit, setLimit] = useState(PAGE);
   const [marked, setMarked] = useState(null); // the row you came for, lit up for a moment
+  const [saved, setSaved] = useState(null); // the cell you just changed: { cell, n }, where n is new each time
+  const [cheers, setCheers] = useState(0); // how often the table was completed
+  const statusSetAt = useRef(0);
   const addedRef = useRef(null);
   const markedRef = useRef(null);
   const foundRef = useRef(null);
@@ -187,6 +194,7 @@ export function TableView({ entry, goTo, onDeleted }) {
   // Once the status you filter by is gone, show everything again.
   const filter = status === 'none' ? (summary.none ? 'none' : null) : summary.counts.some((c) => c.option.id === status) ? status : null;
   const shown = useMemo(() => viewRows(table, { query, status: filter, ...view }), [table, query, filter, view]);
+  const motion = useRowMotion(shown, { slideIn: !goTo?.id });
   const filters = usableFilters(table, view.filters);
   const sorted = view.sort && table.columns.find((c) => c.id === view.sort.column);
   const filtered = !!query.trim() || !!filter || filters.length > 0;
@@ -217,6 +225,20 @@ export function TableView({ entry, goTo, onDeleted }) {
     if (marked) markedRef.current?.scrollIntoView({ block: 'center' });
   }, [marked, goTo?.key]);
 
+  // Confetti once you mark the last row completed.
+  const counted = useRef(summary);
+  useEffect(() => {
+    if (justCompletedTable(counted.current, summary) && Date.now() - statusSetAt.current < 3000) setCheers((n) => n + 1);
+    counted.current = summary;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [summary.done, summary.total]);
+
+  useEffect(() => {
+    if (!saved) return undefined;
+    const timer = setTimeout(() => setSaved(null), 1500);
+    return () => clearTimeout(timer);
+  }, [saved]);
+
   useEffect(() => {
     if (foundCell) foundRef.current?.scrollIntoView({ block: 'center', inline: 'nearest' });
   }, [foundCell]);
@@ -243,23 +265,45 @@ export function TableView({ entry, goTo, onDeleted }) {
   const run = (promise) => promise.catch((err) => toast.error(err.message));
   const resize = useColumnResize(columnWidths(table.columns), (widths) => run(setColumnWidths(id, widths)));
   const rowRef = (row) => (row.id === marked ? markedRef : row.id === added ? addedRef : undefined);
-  const add = (options) =>
-    run(
+  const add = (options) => {
+    motion.expect('add');
+    return run(
       addRow(id, options).then((row) => {
         showAll();
         if (!options?.afterId && options?.afterId !== null) setLimit((n) => Math.max(n, all.length + 1));
         setAdded(row.id);
       }),
     );
-  const remove = (row) =>
-    run(
-      removeRow(id, row.id).then(() =>
-        toast.push({
-          message: isSection(row) ? 'Heading deleted.' : 'Row deleted.',
-          action: { label: 'Undo', onClick: () => run(bringBackRow(id, row.id)) },
-        }),
-      ),
-    );
+  };
+  const move = (row, by) => {
+    motion.expect('move');
+    run(moveRow(id, row.id, by));
+  };
+  const bringBack = (row) => {
+    motion.expect('add');
+    run(bringBackRow(id, row.id));
+  };
+  const remove = (row) => {
+    const fade = reducedMotion() ? null : motion.fadeOut(row.id);
+    const go = () => {
+      motion.expect('remove');
+      run(
+        removeRow(id, row.id).then(
+          () =>
+            toast.push({
+              message: isSection(row) ? 'Heading deleted.' : 'Row deleted.',
+              action: { label: 'Undo', onClick: () => bringBack(row) },
+            }),
+          (err) => {
+            fade?.cancel(); // it is still there
+            throw err;
+          },
+        ),
+      );
+    };
+    if (fade) afterAnimation(140, go);
+    else go();
+  };
   const removeTable = () =>
     run(
       deleteEntry(id).then(() => {
@@ -273,8 +317,8 @@ export function TableView({ entry, goTo, onDeleted }) {
     return [
       { icon: Plus, label: 'Add row below', onClick: () => add({ afterId: row.id }) },
       { icon: Heading, label: 'Add heading above', onClick: () => add({ afterId: all[i - 1]?.id ?? null, section: '' }) },
-      { icon: ArrowUp, label: 'Move up', disabled: !!sorted || i === 0, onClick: () => run(moveRow(id, row.id, -1)) },
-      { icon: ArrowDown, label: 'Move down', disabled: !!sorted || i === all.length - 1, onClick: () => run(moveRow(id, row.id, 1)) },
+      { icon: ArrowUp, label: 'Move up', disabled: !!sorted || i === 0, onClick: () => move(row, -1) },
+      { icon: ArrowDown, label: 'Move down', disabled: !!sorted || i === all.length - 1, onClick: () => move(row, 1) },
       { icon: Trash2, label: isSection(row) ? 'Delete heading' : 'Delete row', danger: true, onClick: () => remove(row) },
     ];
   };
@@ -298,7 +342,10 @@ export function TableView({ entry, goTo, onDeleted }) {
 
   const renderCell = (row, c) => {
     const value = row.cells[c.id];
-    const save = (v) => run(setCell(id, row.id, c.id, v));
+    const save = (v) => {
+      if (c === main) statusSetAt.current = Date.now();
+      run(setCell(id, row.id, c.id, v).then(() => setSaved((s) => ({ cell: `${row.id} ${c.id}`, n: (s?.n || 0) + 1 }))));
+    };
     if (c.type === 'status') return <StatusCell column={c} value={value} onSave={save} onEditStatuses={() => setDialog('columns')} />;
     if (c.type === 'date') return <DateInput className="cell-date" aria-label={c.name} value={value || ''} onChange={save} clearable />;
     return (
@@ -337,7 +384,7 @@ export function TableView({ entry, goTo, onDeleted }) {
           <StatusBar counts={summary.counts} total={summary.total} />
           <div className="status-filter" role="group" aria-label={`Show by ${main.name}`}>
             <button type="button" className={cx('status-chip', !filter && 'is-active')} aria-pressed={!filter} onClick={() => setStatus(null)}>
-              All <b>{summary.total}</b>
+              All <CountUp value={summary.total} />
             </button>
             {summary.counts.map(({ option, count }) => (
               <button
@@ -347,12 +394,12 @@ export function TableView({ entry, goTo, onDeleted }) {
                 aria-pressed={filter === option.id}
                 onClick={() => setStatus(filter === option.id ? null : option.id)}
               >
-                <span className="status-dot" aria-hidden /> {option.label} <b>{count}</b>
+                <span className="status-dot" aria-hidden /> {option.label} <CountUp value={count} />
               </button>
             ))}
             {summary.none > 0 && (
               <button type="button" className={cx('status-chip', filter === 'none' && 'is-active')} aria-pressed={filter === 'none'} onClick={() => setStatus(filter === 'none' ? null : 'none')}>
-                Not set <b>{summary.none}</b>
+                Not set <CountUp value={summary.none} />
               </button>
             )}
           </div>
@@ -468,10 +515,10 @@ export function TableView({ entry, goTo, onDeleted }) {
                 <th className="mtable__menu" aria-label="Row actions" />
               </tr>
             </thead>
-            <tbody>
+            <tbody ref={motion.ref}>
               {shown.slice(0, limit).map((row) =>
                 isSection(row) ? (
-                  <tr key={row.id} className={cx('mtable__section', row.id === marked && 'is-marked')} ref={rowRef(row)}>
+                  <tr key={row.id} data-row={row.id} className={cx('mtable__section', row.id === marked && 'is-marked')} ref={rowRef(row)}>
                     <th colSpan={table.columns.length} scope="colgroup" className={isFound(row, null) ? 'is-found' : undefined} ref={isFound(row, null) ? foundRef : undefined}>
                       <EditableText value={row.section} label="Heading" placeholder="Untitled heading" startOpen={added === row.id} search={searchIn(null)} onSave={(v) => run(setSection(id, row.id, v))} />
                     </th>
@@ -480,10 +527,11 @@ export function TableView({ entry, goTo, onDeleted }) {
                     </td>
                   </tr>
                 ) : (
-                  <tr key={row.id} className={row.id === marked ? 'is-marked' : undefined} ref={rowRef(row)}>
+                  <tr key={row.id} data-row={row.id} className={row.id === marked ? 'is-marked' : undefined} ref={rowRef(row)}>
                     {table.columns.map((c) => (
-                      <td key={c.id} className={cx(`is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
+                      <td key={c.id} className={cx(`is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', saved?.cell === `${row.id} ${c.id}` && `is-saved is-saved--${saved.n % 2}`, hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
                         {renderCell(row, c)}
+                        {c.type !== 'status' && saved?.cell === `${row.id} ${c.id}` && <Check key={saved.n} size={14} strokeWidth={3} className="saved-tick" aria-hidden />}
                       </td>
                     ))}
                     <td className="mtable__menu">
@@ -502,6 +550,7 @@ export function TableView({ entry, goTo, onDeleted }) {
         </div>
       )}
 
+      {cheers > 0 && <Confetti key={cheers} screen />}
       {finding && (
         <FindReplace
           id={id}
@@ -517,7 +566,7 @@ export function TableView({ entry, goTo, onDeleted }) {
           }}
         />
       )}
-      {dialog === 'import' && <ImportDialog entry={entry} onClose={() => setDialog(null)} />}
+      {dialog === 'import' && <ImportDialog entry={entry} onImport={() => motion.expect('import')} onClose={() => setDialog(null)} />}
       {dialog === 'view' && <SortFilterDialog table={table} view={view} onChange={setView} onClose={() => setDialog(null)} />}
       {dialog === 'columns' && <ColumnsDialog entry={entry} onClose={() => setDialog(null)} />}
       {dialog === 'rename' && <RenameDialog entry={entry} onClose={() => setDialog(null)} />}

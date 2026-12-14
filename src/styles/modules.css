@@ -50,8 +50,9 @@
   background: var(--tone);
 }
 
-.status-bar > span[style='width: 0%;'] {
+.status-bar > span.is-none {
   min-width: 0;
+  margin-right: -2px; /* takes back its gap */
 }
 
 /* All modules */
@@ -873,10 +874,21 @@
   animation: row-marked 2.6s var(--ease);
 }
 
+.mtable .is-marked > :first-child {
+  animation-name: row-marked, row-marked-edge;
+}
+
 @keyframes row-marked {
   0%,
   60% {
-    background: var(--marker);
+    background: var(--accent-soft);
+  }
+}
+
+@keyframes row-marked-edge {
+  0%,
+  60% {
+    box-shadow: inset 4px 0 var(--accent);
   }
 }
 
@@ -1386,5 +1398,22 @@
 
   .statuses__done {
     min-width: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  /* The whole card lights up, not its cells. */
+  .mtable tr.is-marked {
+    animation: row-marked 2.6s var(--ease), row-marked-edge 2.6s var(--ease);
+  }
+
+  .mtable .is-marked > *,
+  .mtable .is-marked > :first-child {
+    background: transparent;
+    animation: none;
+  }
+
+  .mtable td:first-child > .saved-tick {
+    right: 44px; /* not under the row menu */
   }
 }

@@ -199,7 +199,151 @@
   }
 }
 
+/* 7. Module tables. Their rows move with hooks/useRowMotion.js. */
+.status-bar > span {
+  transition: width 450ms var(--ease);
+}
+
+.status-pick.input {
+  transition: background-color 300ms var(--ease), color 300ms var(--ease), border-color 300ms var(--ease);
+}
+
+/* Two names for one animation, so it starts again when the same cell changes twice. */
+.is-saved--0 .status-pick {
+  animation: status-pop-0 350ms var(--ease);
+}
+
+.is-saved--1 .status-pick {
+  animation: status-pop-1 350ms var(--ease);
+}
+
+@keyframes status-pop-0 {
+  45% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes status-pop-1 {
+  45% {
+    transform: scale(1.1);
+  }
+}
+
+.mtable td.is-saved {
+  position: relative;
+}
+
+.saved-tick {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  box-sizing: content-box;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--success-soft);
+  color: var(--success);
+  opacity: 0;
+  pointer-events: none;
+  animation: saved-tick 1400ms var(--ease);
+}
+
+@keyframes saved-tick {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  15%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.status-pick.is-working > .status-dot {
+  position: relative;
+}
+
+.status-pick.is-working > .status-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--tone);
+  animation: dot-beat 2s ease-out infinite;
+}
+
+@keyframes dot-beat {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+.count-up {
+  display: inline-block;
+  text-align: center;
+}
+
+.count-up__roll {
+  display: inline-block;
+  animation: count-roll 260ms var(--ease);
+}
+
+@keyframes count-roll {
+  from {
+    opacity: 0.2;
+    transform: translateY(-7px);
+  }
+}
+
+/* The row you completed can be far from the top, so this shows wherever you are. */
+.confetti--screen {
+  position: fixed;
+  top: 50%;
+  z-index: 60;
+  pointer-events: none;
+}
+
+/* Module cards slide in, then their bars fill. */
+.module-cards > li {
+  --wait: 300ms;
+  animation: row-in 320ms var(--wait) var(--ease) backwards;
+}
+
+.module-cards > li:nth-child(1) {
+  --wait: 0ms;
+}
+
+.module-cards > li:nth-child(2) {
+  --wait: 60ms;
+}
+
+.module-cards > li:nth-child(3) {
+  --wait: 120ms;
+}
+
+.module-cards > li:nth-child(4) {
+  --wait: 180ms;
+}
+
+.module-cards > li:nth-child(5) {
+  --wait: 240ms;
+}
+
+.module-card .status-bar > span {
+  transform-origin: left;
+  animation: seg-fill 600ms calc(var(--wait) + 200ms) var(--ease) backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .status-pick.is-working > .status-dot::after,
+  .saved-tick {
+    animation: none;
+    display: none;
+  }
   .task-check__dots {
     display: none;
   }

@@ -32,6 +32,7 @@ const WORDS = {
 };
 const COLOR_FOR = new Map(Object.entries(WORDS).flatMap(([color, words]) => words.map((w) => [w, color])));
 const DONE_WORDS = new Set(['completed', 'complete', 'done', 'closed', 'finished', 'resolved']);
+const WORKING_WORDS = new Set(['in progress', 'ongoing', 'started', 'wip', 'in review', 'active', 'doing']);
 /** Words that say how far something is, unlike "Confirmed" or "Phase 1". */
 const PROGRESS_WORDS = new Set([
   ...DONE_WORDS, ...WORDS.blue, 'pending', 'open', 'to do', 'todo', 'waiting', 'on hold', 'not started', 'blocked', 'overdue', 'query',
@@ -40,6 +41,8 @@ const PROGRESS_WORDS = new Set([
 export const tidy = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 export const sameText = (a, b) => tidy(a).toLowerCase() === tidy(b).toLowerCase();
 export const isProgressWord = (s) => PROGRESS_WORDS.has(tidy(s).toLowerCase());
+/** Work that is going on now, so its dot beats. */
+export const isWorkingStatus = (s) => WORKING_WORDS.has(tidy(s).toLowerCase());
 export const isKnownStatus = (s) => COLOR_FOR.has(tidy(s).toLowerCase());
 
 export const newOption = (label = '', color) => ({
