@@ -60,10 +60,9 @@ const EXTENSIONS = [
 
 /**
  * A long press on a phone selects a word and focuses the text in one go. The editor would then
- * put its own cursor back, so take over what was selected first.
+ * put its own cursor back, so take over what is selected before it does.
  */
 function keepTouchSelection(view) {
-  if (view.isDestroyed) return;
   const s = window.getSelection();
   if (!s || s.isCollapsed || !view.dom.contains(s.anchorNode) || !view.dom.contains(s.focusNode)) return;
   const anchor = view.posAtDOM(s.anchorNode, s.anchorOffset);
@@ -149,9 +148,7 @@ export const QuestionTextEditor = forwardRef(function QuestionTextEditor(
       attributes: { class: cx('question-edit', className), role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'true' },
       handleDOMEvents: {
         focus: (view) => {
-          // The editor restores its cursor 20 ms after focus.
-          setTimeout(() => keepTouchSelection(view), 0);
-          setTimeout(() => keepTouchSelection(view), 10);
+          keepTouchSelection(view);
           return false;
         },
       },
