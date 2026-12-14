@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, CheckCircle2, Circle, CornerUpRight, ListTodo, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, CheckCircle2, Circle, CornerUpRight, GripVertical, ListTodo, Trash2 } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useToast } from '../../context/ToastContext';
 import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
@@ -9,12 +9,13 @@ import {
 import { isOpen } from '../../utils/taskLogic';
 import { cx } from '../../utils/cx';
 import { IconButton } from '../ui/Button';
+import { WaitingFor } from './WaitingFor';
 
 /**
  * One question and its answer. Typing saves itself after a pause; the field you
  * are typing in is never overwritten by a change arriving from another device.
  */
-export function QuestionCard({ meetingId, question: q, index, count, carriedTo, onOpenMeeting, autoFocus }) {
+export function QuestionCard({ meetingId, question: q, index, count, carriedTo, onOpenMeeting, autoFocus, people, dragProps, onDragStart }) {
   const { tasks, openTaskEditor } = usePlanner();
   const toast = useToast();
   const [text, setText] = useState(q.text);
@@ -83,7 +84,11 @@ export function QuestionCard({ meetingId, question: q, index, count, carriedTo, 
   const state = q.answered ? 'answered' : q.carriedTo ? 'carried' : 'open';
 
   return (
-    <li ref={cardRef} className={cx('question', `question--${state}`, autoFocus && 'is-highlighted')}>
+    <li
+      ref={cardRef}
+      className={cx('question', `question--${state}`, autoFocus && 'is-highlighted', dragProps.className)}
+      style={dragProps.style}
+    >
       <button
         type="button"
         className="question__status"
@@ -135,7 +140,7 @@ export function QuestionCard({ meetingId, question: q, index, count, carriedTo, 
           }}
         />
 
-        {(carriedTo || q.carriedTo || task) && (
+        {(carriedTo || q.carriedTo || task || state === 'open') && (
           <div className="question__links">
             {q.carriedTo && !q.answered && (
               <button
@@ -154,11 +159,18 @@ export function QuestionCard({ meetingId, question: q, index, count, carriedTo, 
                 {isOpen(task) ? 'Task' : 'Task done'}: {task.title}
               </button>
             )}
+            {state === 'open' && <WaitingFor meetingId={meetingId} question={q} people={people} />}
           </div>
         )}
       </div>
 
       <div className="question__actions">
+        {count > 1 && (
+          // The arrows do the same from the keyboard.
+          <span className="question__grip" title="Drag to reorder" aria-hidden onPointerDown={onDragStart}>
+            <GripVertical size={16} />
+          </span>
+        )}
         <IconButton icon={ArrowUp} size={14} label="Move up" disabled={index === 0} onClick={() => run(moveQuestion(meetingId, q.id, -1))} />
         <IconButton
           icon={ArrowDown}

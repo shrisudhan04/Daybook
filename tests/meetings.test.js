@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase, db as phone } from '../src/db/database';
 import { syncOnce } from '../src/sync/engine';
 import {
-  addActionItem, addQuestion, carryOverOpenQuestions, createMeeting, endMeeting, moveQuestion, questionToTask, removeQuestion, restoreQuestion,
+  addActionItem, addQuestion, carryOverOpenQuestions, createMeeting, endMeeting, moveQuestion, moveQuestionTo, questionToTask, setWaitingFor, removeQuestion, restoreQuestion,
   startMeeting, updateMeetingDetails, updateQuestion,
 } from '../src/services/meetingService';
 import { softDeleteNote, updateNote } from '../src/services/noteService';
 import {
-  activeQuestions, countdownLabel, editQuestion, matchesMeeting, meetingAsText, mergeQuestions, newQuestion, openQuestionsByMeeting,
+  activeQuestions, countdownLabel, daysWaiting, editQuestion, groupsWaitingFor, knownPeople, questionsAsText, waitingPeople, matchesMeeting, meetingAsText, mergeQuestions, newQuestion, openQuestionsByMeeting,
   meetingPhase, nextHalfHour, nextMeeting, questionCounts, splitMeetings,
 } from '../src/utils/meetings';
 import { addDaysKey, toDayKey } from '../src/utils/date';
@@ -292,5 +292,56 @@ describe('running a meeting', () => {
     await updateNote(m.id, { meeting: { ...m.meeting, questions: same } });
     await moveQuestion(m.id, same[2].id, -1);
     expect(texts(await phone.notes.get(m.id))).toEqual(['One', 'Three', 'Two']);
+  });
+});
+
+describe('waiting for someone', () => {
+  it('remembers who and since when, until cleared', async () => {
+    const m = await createMeeting({ title: 'Queries', questions: ['One', 'Two'] });
+    const [one] = m.meeting.questions;
+    const read = async () => activeQuestions(await phone.notes.get(m.id))[0];
+    await setWaitingFor(m.id, one.id, '  Priya ');
+    const first = await read();
+    expect(first).toMatchObject({ waitingFor: 'Priya', answered: false });
+    await tick();
+    await setWaitingFor(m.id, one.id, 'Priya');
+    expect((await read()).waitingSince).toBe(first.waitingSince);
+    expect(daysWaiting(first, addDaysKey(today, 3))).toBe(3);
+    await setWaitingFor(m.id, one.id, null);
+    expect(await read()).toMatchObject({ waitingFor: null, waitingSince: null });
+  });
+
+  it('filters and copies the open questions for one person', async () => {
+    const m = await createMeeting({ title: 'Queries', questions: ['One\n\na) first', 'Two', 'Three'] });
+    const [one, two] = m.meeting.questions;
+    await setWaitingFor(m.id, one.id, 'Priya');
+    await setWaitingFor(m.id, two.id, 'priya');
+    await updateQuestion(m.id, one.id, { answer: 'Checking', answered: false });
+    expect(knownPeople([await phone.notes.get(m.id)])).toEqual(['Priya']);
+    const groups = openQuestionsByMeeting([await phone.notes.get(m.id)]);
+    expect(waitingPeople(groups)).toEqual([{ name: 'Priya', count: 2 }]);
+    const text = questionsAsText(groupsWaitingFor(groups, 'PRIYA'));
+    expect(text).toBe('Queries\n\n1. One\n\na) first\n   So far: Checking\n   Waiting for: Priya\n\n2. Two\n   Waiting for: priya');
+  });
+
+  it('keeps who it waits for when the question moves to a follow-up', async () => {
+    const m = await createMeeting({ title: 'Queries', questions: ['One', 'Two'] });
+    await setWaitingFor(m.id, m.meeting.questions[1].id, 'Priya');
+    const next = await carryOverOpenQuestions(m.id, { date: addDaysKey(today, 7) });
+    const moved = activeQuestions(await phone.notes.get(next.id));
+    expect(moved.map((q) => [q.text, q.waitingFor || null])).toEqual([['One', null], ['Two', 'Priya']]);
+  });
+});
+
+describe('dragging a question', () => {
+  it('moves it to any place and ignores places outside the list', async () => {
+    const m = await createMeeting({ title: 'Order', questions: ['A', 'B', 'C', 'D'] });
+    const id = (i) => m.meeting.questions[i].id;
+    await moveQuestionTo(m.id, id(0), 2);
+    expect(texts(await phone.notes.get(m.id))).toEqual(['B', 'C', 'A', 'D']);
+    await moveQuestionTo(m.id, id(3), 0);
+    expect(texts(await phone.notes.get(m.id))).toEqual(['D', 'B', 'C', 'A']);
+    await moveQuestionTo(m.id, id(3), 9);
+    expect(texts(await phone.notes.get(m.id))).toEqual(['D', 'B', 'C', 'A']);
   });
 });

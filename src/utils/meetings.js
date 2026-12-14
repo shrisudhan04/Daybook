@@ -4,13 +4,15 @@
  *
  *   { date: 'YYYY-MM-DD', time: 'HH:MM' | null, duration: minutes, attendees: string[],
  *     startedAt, endedAt: ISO times set when the meeting is run with "Start meeting",
- *     questions: [{ id, text, answer, answered, taskId, carriedTo, createdAt, updatedAt, deletedAt }] }
+ *     questions: [{ id, text, answer, answered, waitingFor, waitingSince, taskId, carriedTo,
+ *       createdAt, updatedAt, deletedAt }] }
  *
  * Removed questions stay in the list with deletedAt set, so a removal made on one
  * device isn't undone by the other device's copy when the two are merged.
  */
 
-import { atTime, formatTime, relativeDay, toDayKey } from './date';
+import { differenceInCalendarDays } from 'date-fns';
+import { atTime, formatTime, fromDayKey, relativeDay, toDayKey } from './date';
 
 /** Meetings saved before durations existed count as half an hour. */
 export const DEFAULT_DURATION = 30;
@@ -112,11 +114,54 @@ export function openQuestionsByMeeting(meetings) {
     .sort((a, b) => meetingMoment(a.meeting).localeCompare(meetingMoment(b.meeting)));
 }
 
+/* ---- Waiting for someone ---- */
+
+/** Whole days since a question started waiting for someone. */
+export const daysWaiting = (q, todayKey) =>
+  q.waitingSince ? Math.max(0, differenceInCalendarDays(fromDayKey(todayKey), new Date(q.waitingSince))) : 0;
+
+const personKey = (name) => (name || '').trim().toLowerCase();
+
+/** Who open questions are waiting for: [{ name, count }], most questions first. */
+export function waitingPeople(groups) {
+  const byKey = new Map();
+  for (const q of groups.flatMap((g) => g.questions)) {
+    const key = personKey(q.waitingFor);
+    if (!key) continue;
+    if (!byKey.has(key)) byKey.set(key, { name: q.waitingFor, count: 0 });
+    byKey.get(key).count += 1;
+  }
+  return [...byKey.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/** Only the open questions waiting for one person. */
+export const groupsWaitingFor = (groups, name) =>
+  groups
+    .map((g) => ({ ...g, questions: g.questions.filter((q) => personKey(q.waitingFor) === personKey(name)) }))
+    .filter((g) => g.questions.length);
+
+/** Open questions as plain text, for a message or an email. */
+export function questionsAsText(groups) {
+  return groups
+    .map(({ meeting, questions }) =>
+      [
+        meetingTitle(meeting),
+        ...questions.map((q, i) => {
+          const lines = [`${i + 1}. ${q.text.trim()}`];
+          if (q.answer?.trim()) lines.push(`   So far: ${q.answer.trim()}`);
+          if (q.waitingFor) lines.push(`   Waiting for: ${q.waitingFor}`);
+          return lines.join('\n');
+        }),
+      ].join('\n\n'),
+    )
+    .join('\n\n\n');
+}
+
 export function matchesMeeting(m, query) {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   const parts = [m.title, m.contentText, ...(m.meeting?.attendees || [])];
-  for (const question of activeQuestions(m)) parts.push(question.text, question.answer);
+  for (const question of activeQuestions(m)) parts.push(question.text, question.answer, question.waitingFor);
   return parts.filter(Boolean).join(' ').toLowerCase().includes(q);
 }
 
@@ -130,7 +175,7 @@ export function meetingAsText(m, { formatDate = (d) => d, tasks = [] } = {}) {
   if (qs.length) {
     lines.push('', 'Questions');
     qs.forEach((q, i) => {
-      const state = q.answered ? '' : q.carriedTo ? ' (moved to a later meeting)' : ' (open)';
+      const state = q.answered ? '' : q.carriedTo ? ' (moved to a later meeting)' : q.waitingFor ? ` (open, waiting for ${q.waitingFor})` : ' (open)';
       lines.push(`${i + 1}. ${q.text}${state}`);
       if (q.answer?.trim()) lines.push(`   Answer: ${q.answer.trim()}`);
     });
@@ -227,6 +272,16 @@ export function frequentPeople(meetings) {
   const count = new Map();
   for (const m of meetings) for (const name of m.meeting?.attendees || []) count.set(name, (count.get(name) || 0) + 1);
   return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
+}
+
+/** Everyone you meet with, then anyone else a question has waited for. */
+export function knownPeople(meetings) {
+  const names = [
+    ...frequentPeople(meetings),
+    ...meetings.flatMap((m) => activeQuestions(m).map((q) => q.waitingFor)).filter(Boolean),
+  ];
+  const seen = new Set();
+  return names.filter((n) => !seen.has(personKey(n)) && seen.add(personKey(n)));
 }
 
 export function initials(name) {

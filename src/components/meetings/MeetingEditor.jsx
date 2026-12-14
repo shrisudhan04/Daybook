@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Loader, MessageCircleQuestion, Pin, PinOff, Play, Plus, RotateCcw, Trash2,
   Users, X,
@@ -7,12 +7,13 @@ import { useClock } from '../../context/ClockContext';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useToast } from '../../context/ToastContext';
 import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
+import { useDragReorder } from '../../hooks/useDragReorder';
 import { restoreNote, softDeleteNote, togglePin, updateNote } from '../../services/noteService';
 import {
-  addQuestion, carryOverOpenQuestions, startMeeting, updateMeetingDetails, ATTENDEES_MAX,
+  addQuestion, carryOverOpenQuestions, moveQuestionTo, startMeeting, updateMeetingDetails, ATTENDEES_MAX,
 } from '../../services/meetingService';
 import {
-  activeQuestions, canStart, durationLabel, isRunning, meetingAsText, meetingDuration, meetingTitle, minutesTaken,
+  activeQuestions, canStart, durationLabel, isRunning, knownPeople, meetingAsText, meetingDuration, meetingTitle, minutesTaken,
   questionCounts,
 } from '../../utils/meetings';
 import { addDaysKey, formatMoment, formatTime, fullDate, relativeDay } from '../../utils/date';
@@ -21,7 +22,7 @@ import { RichTextEditor } from '../notes/RichTextEditor';
 import { Button, IconButton } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { ActionItems, meetingTasks } from './ActionItems';
-import { MeetingMode } from './MeetingMode';
+import { Confetti, MeetingMode } from './MeetingMode';
 import { DURATIONS } from './NewMeetingDialog';
 import { QuestionCard } from './QuestionCard';
 
@@ -182,7 +183,22 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
 
   const questions = activeQuestions(m);
   const counts = questionCounts(m);
-  const knownPeople = [...new Set(meetings.flatMap((x) => x.meeting?.attendees || []))].sort((a, b) => a.localeCompare(b));
+  const people = [...new Set([...(m.meeting.attendees || []), ...knownPeople(meetings)])];
+  const reorder = useDragReorder((id, index) => run(moveQuestionTo(m.id, id, index)));
+
+  // A short cheer when the last open question gets its answer, not when an answered meeting is opened.
+  const allAnswered = counts.total > 0 && counts.answered === counts.total;
+  const wasAnswered = useRef(allAnswered);
+  const [cheer, setCheer] = useState(false);
+  useEffect(() => {
+    const justNow = allAnswered && !wasAnswered.current;
+    wasAnswered.current = allAnswered;
+    setCheer(justNow);
+    if (!justNow) return undefined;
+    const id = setTimeout(() => setCheer(false), 2000);
+    return () => clearTimeout(id);
+  }, [allAnswered]);
+  const attendeeNames = [...new Set(meetings.flatMap((x) => x.meeting?.attendees || []))].sort((a, b) => a.localeCompare(b));
   const carriedLabel = (id) => {
     const target = meetings.find((x) => x.id === id);
     return target ? { id, label: `${meetingTitle(target)} (${meetingWhen(target, todayKey)})` } : null;
@@ -265,7 +281,7 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
         </label>
         <AttendeeInput
           attendees={m.meeting.attendees || []}
-          suggestions={knownPeople}
+          suggestions={attendeeNames}
           onChange={(attendees) => saveDetails({ attendees })}
         />
       </div>
@@ -312,7 +328,8 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
             Questions to discuss
           </h2>
           {counts.total > 0 && (
-            <span className="meeting-progress" aria-label={`${counts.answered} of ${counts.total} answered`}>
+            <span className={cx('meeting-progress', cheer && 'is-cheering')} aria-label={`${counts.answered} of ${counts.total} answered`}>
+              {cheer && !running && <Confetti />}
               <span className="meeting-progress__bar" aria-hidden>
                 <span style={{ width: `${progress}%` }} />
               </span>
@@ -322,7 +339,7 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
         </header>
 
         {questions.length > 0 ? (
-          <ol className="questions">
+          <ol className="questions" ref={reorder.listRef}>
             {questions.map((q, i) => (
               <QuestionCard
                 key={q.id}
@@ -336,6 +353,9 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
                   onOpenMeeting(id);
                 }}
                 autoFocus={q.id === focusQuestionId}
+                people={people}
+                dragProps={reorder.itemProps(i)}
+                onDragStart={(e) => reorder.start(e, q.id, i)}
               />
             ))}
           </ol>

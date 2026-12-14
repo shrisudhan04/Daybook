@@ -10,6 +10,7 @@ import { createTask } from './taskService';
 export const QUESTION_MAX = 2000;
 export const ANSWER_MAX = 20000;
 export const ATTENDEES_MAX = 50;
+export const WAITING_MAX = 80;
 
 /** Creates a meeting (a note with kind 'meeting'). */
 export function createMeeting({ title = '', date = toDayKey(), time = null, duration = DEFAULT_DURATION, attendees = [], questions = [] } = {}) {
@@ -109,16 +110,33 @@ export const removeQuestion = (id, questionId) =>
 
 export const restoreQuestion = (id, questionId) => updateQuestion(id, questionId, { deletedAt: null });
 
+/** Notes who has to come back on a question, or clears it with null. Choosing the same person keeps the start date. */
+export function setWaitingFor(id, questionId, name) {
+  const waitingFor = name?.trim().slice(0, WAITING_MAX) || null;
+  return changeMeeting(id, (m) => ({
+    ...m,
+    questions: m.questions.map((q) => {
+      if (q.id !== questionId || (q.waitingFor || null) === waitingFor) return q;
+      return editQuestion(q, { waitingFor, waitingSince: waitingFor && new Date().toISOString() });
+    }),
+  }));
+}
+
 /** Moves a question up or down one place. */
-export function moveQuestion(id, questionId, direction) {
+export const moveQuestion = (id, questionId, direction) => placeQuestion(id, questionId, (i) => i + direction);
+
+/** Moves a question to a place in the list, counting from 0. */
+export const moveQuestionTo = (id, questionId, index) => placeQuestion(id, questionId, () => index);
+
+function placeQuestion(id, questionId, placeFrom) {
   return changeMeeting(id, (m) => {
     const visible = m.questions.filter((q) => !q.deletedAt);
     const i = visible.findIndex((q) => q.id === questionId);
-    const j = i + direction;
-    if (i < 0 || j < 0 || j >= visible.length) return m;
-    // Swap their creation times: that is the order everywhere, and merging keeps it.
+    const j = placeFrom(i);
+    if (i < 0 || j === i || j < 0 || j >= visible.length) return m;
+    // Hand the creation times round: that is the order everywhere, and merging keeps it.
     const order = [...visible];
-    [order[i], order[j]] = [visible[j], visible[i]];
+    order.splice(j, 0, ...order.splice(i, 1));
     // Questions added together can share a time, so keep the times strictly rising.
     const createdAt = new Map();
     let last = -Infinity;
@@ -172,6 +190,18 @@ export async function carryOverOpenQuestions(id, { date, time = null, title } = 
     attendees: note.meeting.attendees,
     questions: open.map((q) => q.text),
   });
+  // Whoever a question was waiting for still owes the answer.
+  if (open.some((q) => q.waitingFor)) {
+    const added = activeQuestions(next);
+    const waiting = new Map(open.map((q, i) => [added[i]?.id, q]));
+    await changeMeeting(next.id, (m) => ({
+      ...m,
+      questions: m.questions.map((q) => {
+        const { waitingFor = null, waitingSince = null } = waiting.get(q.id) || {};
+        return waitingFor ? editQuestion(q, { waitingFor, waitingSince }) : q;
+      }),
+    }));
+  }
   const openIds = new Set(open.map((q) => q.id));
   await changeMeeting(id, (m) => ({
     ...m,

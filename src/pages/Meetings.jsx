@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { LayoutTemplate, MessageCircleQuestion, Pin, Plus, Search, SearchX, Users, X } from 'lucide-react';
+import { Copy, LayoutTemplate, MessageCircleQuestion, Pin, Plus, Search, SearchX, Users, X } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -10,12 +10,14 @@ import { MeetingEditor, meetingWhen } from '../components/meetings/MeetingEditor
 import { NewMeetingDialog } from '../components/meetings/NewMeetingDialog';
 import { NextMeeting } from '../components/meetings/NextMeeting';
 import { OpenQuestion } from '../components/meetings/OpenQuestion';
+import { Avatar } from '../components/meetings/People';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/misc';
 import { Segmented } from '../components/ui/Segmented';
 import { createMeeting } from '../services/meetingService';
 import {
-  frequentPeople, matchesMeeting, meetingTitle, nextMeeting, openQuestionsByMeeting, questionCounts, splitMeetings,
+  groupsWaitingFor, knownPeople, matchesMeeting, meetingTitle, nextMeeting, openQuestionsByMeeting, questionCounts,
+  questionsAsText, splitMeetings, waitingPeople,
 } from '../utils/meetings';
 import { cx, plural } from '../utils/cx';
 
@@ -30,10 +32,16 @@ export default function Meetings() {
   const [query, setQuery] = useState('');
   const [view, setView] = useState('all');
   const [planning, setPlanning] = useState(false);
+  const [waitingName, setWaitingName] = useState(null);
 
   const matching = useMemo(() => meetings.filter((m) => matchesMeeting(m, query)), [meetings, query]);
   const { upcoming, past } = useMemo(() => splitMeetings(matching, todayKey), [matching, todayKey]);
   const openGroups = useMemo(() => openQuestionsByMeeting(matching), [matching]);
+  const waiting = useMemo(() => waitingPeople(openGroups), [openGroups]);
+  // Back to everyone once nothing waits for that person any more.
+  const person = waiting.find((p) => p.name.toLowerCase() === waitingName?.toLowerCase());
+  const shownGroups = person ? groupsWaitingFor(openGroups, person.name) : openGroups;
+  const people = useMemo(() => knownPeople(meetings), [meetings]);
   const openTotal = useMemo(
     () => openQuestionsByMeeting(meetings).reduce((n, g) => n + g.questions.length, 0),
     [meetings],
@@ -53,6 +61,15 @@ export default function Meetings() {
       select(m.id);
     } catch (err) {
       toast.error(err.message);
+    }
+  };
+
+  const copyQuestions = async () => {
+    try {
+      await navigator.clipboard.writeText(questionsAsText(shownGroups));
+      toast.success(`${plural(shownGroups.reduce((n, g) => n + g.questions.length, 0), 'question')} copied. Paste them into a message.`);
+    } catch {
+      toast.error("Couldn't copy to the clipboard.");
     }
   };
 
@@ -196,8 +213,35 @@ export default function Meetings() {
               </EmptyState>
             ) : (
               <div className="notes-list__scroll">
+                {view === 'questions' && (
+                  <div className="question-filters">
+                    {waiting.length > 0 && (
+                      <>
+                        <button type="button" className={cx('filter-chip', !person && 'is-active')} aria-pressed={!person} onClick={() => setWaitingName(null)}>
+                          Everyone
+                        </button>
+                        {waiting.map((p) => (
+                          <button
+                            key={p.name}
+                            type="button"
+                            className={cx('filter-chip', p === person && 'is-active')}
+                            aria-pressed={p === person}
+                            title={`Waiting for ${p.name}`}
+                            onClick={() => setWaitingName(p === person ? null : p.name)}
+                          >
+                            <Avatar name={p.name} size="xs" />
+                            {p.name} {p.count}
+                          </button>
+                        ))}
+                      </>
+                    )}
+                    <Button variant="ghost" size="sm" icon={Copy} onClick={copyQuestions}>
+                      Copy list
+                    </Button>
+                  </div>
+                )}
                 {view === 'questions' ? (
-                  openGroups.map(({ meeting: m, questions }) => (
+                  shownGroups.map(({ meeting: m, questions }) => (
                     <section key={m.id} className="open-group">
                       <button type="button" className="open-group__head" onClick={() => select(m.id)}>
                         <span>{meetingTitle(m)}</span>
@@ -207,8 +251,9 @@ export default function Meetings() {
                         {questions.map((q) => (
                           <OpenQuestion
                             key={q.id}
-                            meetingId={m.id}
+                            meeting={m}
                             question={q}
+                            people={people}
                             selected={selectedId === m.id && focusQuestionId === q.id}
                             onOpen={() => select(m.id, q.id)}
                           />
@@ -268,7 +313,7 @@ export default function Meetings() {
 
       {planning && (
         <NewMeetingDialog
-          people={frequentPeople(meetings)}
+          people={people}
           onClose={() => setPlanning(false)}
           onCreated={(m) => {
             setPlanning(false);

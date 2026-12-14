@@ -215,6 +215,9 @@ short form with ready-made starting questions.
 keeps the meeting running; **End meeting** shows a short summary and offers a follow-up for anything still open. Action items
 are ordinary tasks linked to the meeting.
 
+Open questions can be answered from the list, and marked as waiting for someone. The **Open questions** view filters by that
+person and copies the list as text.
+
 A meeting is a note with `kind: 'meeting'` (`src/utils/meetings.js`), so it syncs, backs up and goes to the trash like any
 note. Meetings have no reminders of their own yet.
 

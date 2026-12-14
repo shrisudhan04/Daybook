@@ -1,17 +1,29 @@
+import { useState } from 'react';
 import { ListTodo, MessageCircleQuestion } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useClock } from '../../context/ClockContext';
 import { useToast } from '../../context/ToastContext';
 import { setTaskDone } from '../../services/taskService';
-import { activeQuestions, isOpenQuestion, meetingPhase, meetingTitle } from '../../utils/meetings';
+import { activeQuestions, isOpenQuestion, knownPeople, meetingPhase, meetingTitle } from '../../utils/meetings';
 import { isOpen } from '../../utils/taskLogic';
 import { formatDue } from '../../utils/date';
+import { Button } from '../ui/Button';
 import { TaskCheck } from '../ui/TaskCheck';
 import { meetingTasks } from './ActionItems';
 import { OpenQuestion } from './OpenQuestion';
 
 const SHOWN = 5;
-const more = (n) => n > SHOWN && <p className="hint">And {n - SHOWN} more.</p>;
+
+/** The first few of a list, with a button for the rest. */
+function useShown(list) {
+  const [all, setAll] = useState(false);
+  const button = list.length > SHOWN && (
+    <Button variant="ghost" size="sm" className="show-more" aria-expanded={all} onClick={() => setAll(!all)}>
+      {all ? 'Show fewer' : `Show ${list.length - SHOWN} more`}
+    </Button>
+  );
+  return [all ? list : list.slice(0, SHOWN), button];
+}
 
 /** What meetings left behind: action items not done yet, and questions nobody answered. */
 export function LooseEnds({ meetings, onOpen }) {
@@ -29,6 +41,10 @@ export function LooseEnds({ meetings, onOpen }) {
     .sort((a, b) => (b.meeting.date || '').localeCompare(a.meeting.date || ''))
     .flatMap((m) => activeQuestions(m).filter(isOpenQuestion).map((q) => ({ m, q })));
 
+  const [todoShown, todoMore] = useShown(todo);
+  const [unansweredShown, unansweredMore] = useShown(unanswered);
+  const people = knownPeople(meetings);
+
   if (!todo.length && !unanswered.length) return null;
   return (
     <div className="loose-ends">
@@ -39,7 +55,7 @@ export function LooseEnds({ meetings, onOpen }) {
             Still to do
           </h2>
           <ul className="action-items">
-            {todo.slice(0, SHOWN).map((t) => (
+            {todoShown.map((t) => (
               <li key={t.id} className="action-item">
                 <TaskCheck
                   checked={false}
@@ -53,7 +69,7 @@ export function LooseEnds({ meetings, onOpen }) {
               </li>
             ))}
           </ul>
-          {more(todo.length)}
+          {todoMore}
         </section>
       )}
       {unanswered.length > 0 && (
@@ -63,11 +79,18 @@ export function LooseEnds({ meetings, onOpen }) {
             Still unanswered
           </h2>
           <ul className="open-group__list">
-            {unanswered.slice(0, SHOWN).map(({ m, q }) => (
-              <OpenQuestion key={q.id} meetingId={m.id} question={q} from={meetingTitle(m)} onOpen={() => onOpen(m.id, q.id)} />
+            {unansweredShown.map(({ m, q }) => (
+              <OpenQuestion
+                key={q.id}
+                meeting={m}
+                question={q}
+                people={people}
+                from={meetingTitle(m)}
+                onOpen={() => onOpen(m.id, q.id)}
+              />
             ))}
           </ul>
-          {more(unanswered.length)}
+          {unansweredMore}
         </section>
       )}
     </div>

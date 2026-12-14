@@ -97,6 +97,14 @@ function FocusQuestion({ meetingId, question: q }) {
 
 const CONFETTI = Array.from({ length: 16 }, (_, i) => i);
 
+export const Confetti = () => (
+  <span className="confetti" aria-hidden>
+    {CONFETTI.map((i) => (
+      <i key={i} style={{ '--i': i, '--c': `var(--cat-${(i % 8) + 1})` }} />
+    ))}
+  </span>
+);
+
 function WrapUp({ meeting: m, onCopy, onFollowUp, onResume, onClose }) {
   const { tasks } = usePlanner();
   const counts = questionCounts(m);
@@ -106,13 +114,7 @@ function WrapUp({ meeting: m, onCopy, onFollowUp, onResume, onClose }) {
   const all = asked > 0 && !counts.open;
   return (
     <div className="wrap-up">
-      {all && (
-        <span className="confetti" aria-hidden>
-          {CONFETTI.map((i) => (
-            <i key={i} style={{ '--i': i, '--c': `var(--cat-${(i % 8) + 1})` }} />
-          ))}
-        </span>
-      )}
+      {all && <Confetti />}
       {asked > 0 ? (
         <Ring value={counts.answered / asked} size={128} stroke={10}>
           {counts.answered}/{asked}
