@@ -658,6 +658,7 @@ input[type='datetime-local'].input {
 .modal {
   width: 100%;
   max-height: 88vh;
+  max-height: 88dvh;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -695,9 +696,22 @@ input[type='datetime-local'].input {
 .modal__body {
   padding: var(--space-4) var(--space-5);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+/* Parts keep their full height, so the pop-up scrolls instead of cutting them off. */
+.modal__body > * {
+  flex-shrink: 0;
+}
+
+.modal__header,
+.modal__footer {
+  flex: none;
 }
 
 .modal__footer {
@@ -739,6 +753,7 @@ input[type='datetime-local'].input {
   }
   .modal {
     max-height: 94vh;
+    max-height: 94dvh;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     border-bottom: 0;
   }
@@ -778,6 +793,15 @@ input[type='datetime-local'].input {
 .menu__item:hover,
 .menu__item:focus-visible {
   background: var(--surface-2);
+}
+
+.snooze-menu {
+  min-width: 190px;
+}
+
+.snooze-menu .menu__item {
+  display: block;
+  width: 100%;
 }
 
 /* Toasts */

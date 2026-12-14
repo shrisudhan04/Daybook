@@ -1147,6 +1147,8 @@
   bottom: 24px;
   z-index: 35;
   width: min(360px, calc(100vw - 16px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   padding: var(--space-3) var(--space-4) var(--space-4);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);

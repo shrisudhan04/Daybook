@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { addDays, addMinutes, setHours, setMinutes, startOfDay } from 'date-fns';
 import { AlarmClock, Check, ChevronDown, X } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { dismissReminder, setTaskDone, snoozeReminder } from '../../services/taskService';
 import { Button } from '../ui/Button';
+import { Popup } from '../ui/Popup';
 
 const SNOOZE_OPTIONS = [
   { label: '10 minutes', at: () => addMinutes(new Date(), 10) },
@@ -17,20 +18,6 @@ export function SnoozeMenu({ task, size = 'sm' }) {
   const ref = useRef(null);
   const toast = useToast();
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (e) => {
-      if (!ref.current?.contains(e.target)) setOpen(false);
-    };
-    const onKey = (e) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
   const snooze = async (option) => {
     setOpen(false);
     try {
@@ -42,21 +29,21 @@ export function SnoozeMenu({ task, size = 'sm' }) {
   };
 
   return (
-    <div className="menu-anchor" ref={ref}>
+    <span className="menu-anchor" ref={ref}>
       <Button size={size} icon={AlarmClock} onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}>
         Snooze
         <ChevronDown size={12} aria-hidden />
       </Button>
       {open && (
-        <div className="menu" role="menu">
+        <Popup anchor={ref} onClose={() => setOpen(false)} className="popup--list snooze-menu" role="menu">
           {SNOOZE_OPTIONS.map((o) => (
             <button key={o.label} type="button" role="menuitem" className="menu__item" onClick={() => snooze(o)}>
               {o.label}
             </button>
           ))}
-        </div>
+        </Popup>
       )}
-    </div>
+    </span>
   );
 }
 

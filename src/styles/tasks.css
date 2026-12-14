@@ -566,6 +566,9 @@
   bottom: 20px;
   z-index: 45;
   width: min(340px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -670,6 +673,7 @@
     left: 12px;
     width: auto;
     bottom: 80px;
+    max-height: calc(100dvh - 100px);
   }
 }
 
