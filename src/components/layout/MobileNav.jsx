@@ -23,9 +23,8 @@ export function MobileNav({ items, onAdd }) {
   const sheet = useRef(null);
   const [today, tasks, modules] = IN_BAR.map((to) => items.find((n) => n.to === to));
   const others = items.filter((n) => !IN_BAR.includes(n.to));
-  // A page opened from More takes its place in the bar, so you can see where you are.
+  // More is marked while one of its pages is open, but always stays More.
   const here = others.find((n) => matchPath({ path: n.to, end: false }, pathname));
-  const MoreIcon = here?.icon || Menu;
 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
@@ -53,11 +52,11 @@ export function MobileNav({ items, onAdd }) {
         type="button"
         className={cx('mobile-nav__link', here && 'is-active')}
         aria-expanded={open}
-        aria-label={here ? `${here.label}, more pages` : 'More pages'}
+        aria-label={here ? `More pages, ${here.label} is open` : 'More pages'}
         onClick={() => setOpen(true)}
       >
-        <MoreIcon size={22} aria-hidden />
-        <span>{here ? here.label : 'More'}</span>
+        <Menu size={22} aria-hidden />
+        <span>More</span>
       </button>
       {open && (
         <Popup anchor={bar} className="more-pages" onClose={close}>
