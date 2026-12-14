@@ -40,7 +40,7 @@ function findMain(columns, rows) {
 }
 
 /**
- * The table in a sheet: { title, subtitle, columns, rows, main, headerRow, count, left }.
+ * The table in a sheet: { title, subtitle, columns, rows, main, madeStatus, headerRow, count, left }.
  * Pass `headerRow` (0-based, -1 for none) to choose the headings yourself. Null for an empty sheet.
  */
 export function sheetTable(sheet, { headerRow } = {}) {
@@ -148,9 +148,11 @@ export function sheetTable(sheet, { headerRow } = {}) {
 
   // Every table can be marked: give it a status column when the sheet has none.
   let { main, showsProgress } = findMain(columns, rows);
+  let madeStatus = null;
   if (!main && columns.length < TABLE_LIMITS.columns) {
     main = newColumn(columns.some((c) => sameText(c.name, 'Status')) ? 'Progress' : 'Status', 'status');
     columns.push(main);
+    madeStatus = main.id;
     rows.forEach((r) => {
       if (r.cells) r.cells[main.id] = main.options[0].id;
     });
@@ -162,6 +164,7 @@ export function sheetTable(sheet, { headerRow } = {}) {
     columns,
     rows,
     main: main?.id ?? null,
+    madeStatus, // the column that isn't in the sheet
     headerRow: header,
     count: rows.filter((r) => r.cells).length,
     left: raw.length - kept.length,

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { FileSpreadsheet, Upload } from 'lucide-react';
-import { cellText, isSection, TABLE_LIMITS } from '../../utils/tables';
+import { cellText, isSection, sameText, TABLE_LIMITS } from '../../utils/tables';
 import { cx, plural } from '../../utils/cx';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
@@ -33,6 +33,26 @@ async function readExcel(file) {
   };
 }
 
+/** Several files as one: { fileName, title, sheets, problems }, with the files that can't be read in `problems`. */
+async function readFiles(files) {
+  const read = [];
+  const problems = [];
+  for (const file of files) {
+    try {
+      read.push(await readExcel(file));
+    } catch (err) {
+      problems.push(files.length > 1 ? `${file.name}: ${err.message}` : err.message);
+    }
+  }
+  if (!read.length) throw new Error(problems.join(' '));
+  return {
+    title: read[0].title,
+    fileName: read.map((f) => f.fileName).join(', '),
+    sheets: read.flatMap((f, i) => f.sheets.map((s) => ({ ...s, key: `${i}/${s.sheet.name}`, name: read.length > 1 ? `${f.fileName}: ${s.sheet.name}` : s.sheet.name }))),
+    problems,
+  };
+}
+
 /** The tables to add, ready for moduleService. */
 export async function tablesFrom(excel) {
   const { tableFromSheet } = await import('../../utils/sheetTable');
@@ -43,19 +63,29 @@ export async function tablesFrom(excel) {
 
 export const tableCount = (excel) => excel?.sheets.filter((s) => s.include && s.found).length ?? 0;
 
-/** Choose an Excel file, then check the tables found in it before anything is saved. */
-export function ExcelPicker({ value, onChange, label = 'Excel file' }) {
+/**
+ * Choose Excel files, then check the tables found in them before anything is saved.
+ * With `single`, the title of a table, you choose one file and one sheet of it instead.
+ */
+export function ExcelPicker({ value, onChange, single, label = single ? 'Excel file' : 'Excel files' }) {
   const input = useRef(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
 
-  const read = async (file) => {
-    if (!file || busy) return;
+  const read = async (list) => {
+    const files = [...(list || [])].slice(0, single ? 1 : undefined);
+    if (!files.length || busy) return;
     setBusy(true);
     setError('');
     try {
-      onChange(await readExcel(file));
+      const { problems, ...excel } = await readFiles(files);
+      if (single) {
+        const best = excel.sheets.find((s) => sameText(s.title, single) || sameText(s.sheet.name, single)) || excel.sheets.find((s) => s.include);
+        excel.sheets = excel.sheets.map((s) => ({ ...s, include: s === best }));
+      }
+      onChange(excel);
+      setError(problems.join(' '));
     } catch (err) {
       onChange(null);
       setError(err.message);
@@ -77,21 +107,22 @@ export function ExcelPicker({ value, onChange, label = 'Excel file' }) {
         onDrop={(e) => {
           e.preventDefault();
           setOver(false);
-          read(e.dataTransfer.files?.[0]);
+          read(e.dataTransfer.files);
         }}
       >
         <FileSpreadsheet size={22} aria-hidden />
-        <p className="excel__name">{busy ? 'Reading the file…' : value ? value.fileName : 'Every sheet becomes a table, with its own columns and rows.'}</p>
+        <p className="excel__name">{busy ? 'Reading…' : value ? value.fileName : single ? 'Columns with the same name are matched.' : 'Every sheet becomes a table. You can choose several files.'}</p>
         <Button size="sm" icon={Upload} disabled={busy} onClick={() => input.current.click()}>
-          {value ? 'Choose another' : 'Choose Excel file'}
+          {value ? 'Choose again' : single ? 'Choose Excel file' : 'Choose Excel files'}
         </Button>
         <input
           ref={input}
           type="file"
           accept={TYPES}
+          multiple={!single}
           hidden
           onChange={(e) => {
-            read(e.target.files?.[0]);
+            read(e.target.files);
             e.target.value = '';
           }}
         />
@@ -101,14 +132,24 @@ export function ExcelPicker({ value, onChange, label = 'Excel file' }) {
           {error}
         </p>
       )}
-      {value?.sheets.map((s, i) => (
-        <SheetPreview key={s.sheet.name} item={s} many={value.sheets.length > 1} onChange={(patch) => change(i, patch)} />
-      ))}
+      {single && value?.sheets.length > 1 && (
+        <Field label="Sheet">
+          <Select
+            value={value.sheets.find((s) => s.include).key}
+            options={value.sheets.map((s) => ({ value: s.key, label: s.name }))}
+            onChange={(key) => onChange({ ...value, sheets: value.sheets.map((s) => ({ ...s, include: s.key === key })) })}
+          />
+        </Field>
+      )}
+      {value?.sheets.map(
+        (s, i) =>
+          (!single || s.include) && <SheetPreview key={s.key} item={s} many={!single && value.sheets.length > 1} titled={!single} onChange={(patch) => change(i, patch)} />,
+      )}
     </div>
   );
 }
 
-function SheetPreview({ item, many, onChange }) {
+function SheetPreview({ item, many, titled, onChange }) {
   const { sheet, found, include } = item;
   const chooseHeader = async (row) => {
     const { sheetTable } = await import('../../utils/sheetTable');
@@ -125,25 +166,27 @@ function SheetPreview({ item, many, onChange }) {
   const headings = found ? found.rows.filter(isSection).length : 0;
 
   return (
-    <section className={cx('sheet', !include && 'is-off')} aria-label={sheet.name}>
+    <section className={cx('sheet', !include && 'is-off')} aria-label={item.name}>
       {many && (
         <div className="sheet__head">
-          <span className="sheet__name">{sheet.name}</span>
-          <button type="button" role="switch" className="switch" aria-checked={include} aria-label={`Add ${sheet.name}`} onClick={() => onChange({ include: !include })}>
+          <span className="sheet__name">{item.name}</span>
+          <button type="button" role="switch" className="switch" aria-checked={include} aria-label={`Add ${item.name}`} onClick={() => onChange({ include: !include })}>
             <span className="switch__thumb" />
           </button>
         </div>
       )}
       {include && (
         <>
-          <div className="form-grid">
-            <Field label="Table title">
-              <input className="input" value={item.title} maxLength={TABLE_LIMITS.title} onChange={(e) => onChange({ title: e.target.value })} />
-            </Field>
-            <Field label="Subtitle">
-              <input className="input" value={item.subtitle} maxLength={TABLE_LIMITS.subtitle} placeholder="Optional" onChange={(e) => onChange({ subtitle: e.target.value })} />
-            </Field>
-          </div>
+          {titled && (
+            <div className="form-grid">
+              <Field label="Table title">
+                <input className="input" value={item.title} maxLength={TABLE_LIMITS.title} onChange={(e) => onChange({ title: e.target.value })} />
+              </Field>
+              <Field label="Subtitle">
+                <input className="input" value={item.subtitle} maxLength={TABLE_LIMITS.subtitle} placeholder="Optional" onChange={(e) => onChange({ subtitle: e.target.value })} />
+              </Field>
+            </div>
+          )}
           <Field label="Column headings are in">
             <Select value={headerRow} options={headerOptions} onChange={chooseHeader} />
           </Field>

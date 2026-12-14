@@ -236,6 +236,18 @@ file, whatever its columns are: it finds the headings, a title above them, secti
 cells, and shows the result before saving. Pictures, colours and formulas are not taken over, only the values. Tables can
 also be made by hand, and every cell is edited in place.
 
+**Export Excel** saves the open table; **Export all** saves every table of a module, or of all modules, with a sheet for
+each (`src/services/excelExport.js`). Search suggests modules, tables and rows and goes to the one you choose. Drag the edge
+of a column heading to change its width.
+
+The arrow in a column heading sorts and filters like Excel (`src/utils/tableView.js`). Rows stay under their heading, your
+own order is kept, and each device remembers its own sorting and filters. **Find and replace** (Ctrl+F or Ctrl+H) works on
+the rows that are showing and can be undone.
+
+**Import Excel** in a module or for a new one takes several files, and every sheet becomes a table. Inside a table it puts
+the rows of one sheet into that table: it updates matching rows, adds rows, or replaces them all
+(`src/utils/importRows.js`), shows what will change first, and can be undone.
+
 **Columns and statuses** sets a table's own columns, and the name, colour and order of its statuses. A status marked Done
 counts towards the progress bar.
 

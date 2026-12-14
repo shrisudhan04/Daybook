@@ -1,15 +1,18 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, FileSpreadsheet, Pencil, Plus, Table2, Trash2, Upload } from 'lucide-react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, FileSpreadsheet, FileUp, Pencil, Plus, Table2, Trash2 } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
 import { NewModuleDialog, NewTableDialog, RenameDialog, UploadDialog } from '../components/modules/ModuleDialogs';
+import { ExportButton } from '../components/modules/ExportButton';
+import { ModuleSearch } from '../components/modules/ModuleSearch';
+import { StatusBar } from '../components/modules/StatusBar';
 import { TableView } from '../components/modules/TableView';
 import { Button, IconButton } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/misc';
 import { deleteEntry, restoreEntry } from '../services/moduleService';
-import { moduleProgress } from '../utils/tables';
+import { moduleProgress, progress } from '../utils/tables';
 import { cx, plural } from '../utils/cx';
 
 const byOrder = (a, b) => (a.order || 0) - (b.order || 0) || a.createdAt.localeCompare(b.createdAt);
@@ -18,6 +21,7 @@ export default function Modules() {
   const { modules, tables, loading } = usePlanner();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const [dialog, setDialog] = useState(null); // 'module' | 'table' | 'upload' | 'rename'
 
   const tablesOf = useMemo(() => {
@@ -27,10 +31,13 @@ export default function Modules() {
   }, [modules, tables]);
   const sorted = useMemo(() => [...modules].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [modules]);
 
+  const everything = useMemo(() => sorted.map((m) => ({ module: m, tables: tablesOf.get(m.id) })), [sorted, tablesOf]);
+
   if (loading) return <div className="page page--loading" aria-busy="true" />;
 
   const selected = modules.find((m) => m.id === params.get('id'));
-  const open = (id, table) => setParams(id ? { id, ...(table ? { table } : {}) } : {}, { replace: !!table });
+  const open = (id, table, row) => setParams(id ? { id, ...(table ? { table } : {}), ...(row ? { row } : {}) } : {});
+  const goTo = (found) => open(found.moduleId, found.tableId, found.rowId);
   const close = () => setDialog(null);
 
   if (!selected) {
@@ -40,11 +47,16 @@ export default function Modules() {
           title="Modules"
           subtitle={modules.length ? plural(modules.length, 'module') : 'Your own tables, made by hand or from an Excel file'}
           actions={
-            <Button variant="primary" icon={Plus} onClick={() => setDialog('module')}>
-              New module
-            </Button>
+            <>
+              <IconButton tip icon={FileUp} size={18} label="Import Excel files as a new module" onClick={() => setDialog('module')} />
+              {tables.length > 0 && sorted.some((m) => tablesOf.get(m.id).length) && (
+                <ExportButton tables={sorted.flatMap((m) => tablesOf.get(m.id))} name="Daybook modules" label="Export all modules to Excel" />
+              )}
+              <IconButton tip icon={Plus} size={18} label="New module" onClick={() => setDialog('module')} />
+            </>
           }
         />
+        {modules.length > 0 && <ModuleSearch modules={everything} placeholder="Search modules, tables and rows" onGo={goTo} />}
         {modules.length ? (
           <ul className="module-cards">
             {sorted.map((m) => {
@@ -82,7 +94,7 @@ export default function Modules() {
                 </Button>
               }
             >
-              A module holds tables of anything you want to track. Upload an Excel file and Daybook builds the table, or make one yourself.
+              A module holds tables of anything you want to track. Import Excel files and Daybook builds the tables, or make one yourself.
             </EmptyState>
           </div>
         )}
@@ -92,7 +104,7 @@ export default function Modules() {
   }
 
   const own = tablesOf.get(selected.id);
-  const current = own.find((t) => t.id === params.get('table')) || own[0];
+  const current = own.find((t) => t.id === params.get('table'));
   const p = moduleProgress(own);
 
   const removeModule = async () => {
@@ -110,8 +122,8 @@ export default function Modules() {
 
   return (
     <div className="page page--modules page--module">
-      <button type="button" className="module-back" onClick={() => open(null)}>
-        <ArrowLeft size={16} aria-hidden /> All modules
+      <button type="button" className="module-back" onClick={() => open(current && selected.id)}>
+        <ArrowLeft size={16} aria-hidden /> {current ? 'All tables' : 'All modules'}
       </button>
       <PageHeader
         showSettingsLink={false}
@@ -119,19 +131,28 @@ export default function Modules() {
         subtitle={[selected.subtitle, p.total > 0 && `${p.done} of ${p.total} completed`].filter(Boolean).join(' · ')}
         actions={
           <>
-            <IconButton icon={Pencil} label="Edit module title" onClick={() => setDialog('rename')} />
-            <IconButton icon={Trash2} tone="danger" label="Delete module" onClick={removeModule} />
-            <Button icon={Upload} onClick={() => setDialog('upload')}>
-              Upload Excel
-            </Button>
-            <Button icon={Plus} onClick={() => setDialog('table')}>
-              New table
-            </Button>
+            <IconButton tip size={18} icon={Pencil} label="Edit module title" onClick={() => setDialog('rename')} />
+            <IconButton tip size={18} icon={Trash2} tone="danger" label="Delete module" onClick={removeModule} />
+            <IconButton tip size={18} icon={FileUp} label="Import Excel files" onClick={() => setDialog('upload')} />
+            {own.length > 0 && (
+              <ExportButton tables={own} name={selected.title} label="Export all tables to Excel" />
+            )}
+            <IconButton tip size={18} icon={Plus} label="New table" onClick={() => setDialog('table')} />
           </>
         }
       />
 
-      {own.length > 1 && (
+      {own.length > 0 && (
+        <ModuleSearch
+          key={`search-${current?.id}`}
+          modules={current ? [everything.find((e) => e.module === selected), ...everything.filter((e) => e.module !== selected)] : everything.filter((e) => e.module === selected)}
+          first={current?.id}
+          placeholder={current ? 'Go to a module, table or row' : 'Search the tables and rows of this module'}
+          onGo={goTo}
+        />
+      )}
+
+      {current && own.length > 1 && (
         <nav className="module-tabs" aria-label="Tables">
           {own.map((t) => (
             <button key={t.id} type="button" className={cx('module-tab', t === current && 'is-active')} aria-current={t === current ? 'true' : undefined} onClick={() => open(selected.id, t.id)}>
@@ -142,17 +163,53 @@ export default function Modules() {
       )}
 
       {current ? (
-        <TableView key={current.id} entry={current} onDeleted={() => setParams({ id: selected.id }, { replace: true })} />
+        <TableView key={current.id} entry={current} goTo={{ id: params.get('row'), key: location.key }} onDeleted={() => setParams({ id: selected.id }, { replace: true })} />
+      ) : own.length ? (
+        <ul className="module-cards">
+          {own.map((t) => {
+            const s = progress(t.table);
+            return (
+              <li key={t.id}>
+                <button type="button" className="module-card" onClick={() => open(selected.id, t.id)}>
+                  <span className="module-card__title">{t.title}</span>
+                  {t.subtitle && <span className="module-card__subtitle">{t.subtitle}</span>}
+                  <span className="module-card__facts">
+                    {plural(s.total, 'row')}, {plural(t.table.columns.length, 'column')}
+                  </span>
+                  {s.column && s.total > 0 && (
+                    <span className="module-card__progress">
+                      <StatusBar counts={s.counts} total={s.total} />
+                      {s.done} of {s.total} completed
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       ) : (
         <div className="module-empty">
-          <EmptyState icon={FileSpreadsheet} title="No tables yet">
-            Upload an Excel file to build the whole table from it, or choose New table to make one yourself.
+          <EmptyState
+            icon={FileSpreadsheet}
+            title="No tables yet"
+            action={
+              <>
+                <Button icon={FileUp} onClick={() => setDialog('upload')}>
+                  Import Excel files
+                </Button>{' '}
+                <Button icon={Plus} onClick={() => setDialog('table')}>
+                  New table
+                </Button>
+              </>
+            }
+          >
+            Import Excel files to build the tables from them, or make one yourself.
           </EmptyState>
         </div>
       )}
 
       {dialog === 'table' && <NewTableDialog moduleId={selected.id} onClose={close} onAdded={(t) => open(selected.id, t.id)} />}
-      {dialog === 'upload' && <UploadDialog moduleId={selected.id} onClose={close} onAdded={(t) => open(selected.id, t.id)} />}
+      {dialog === 'upload' && <UploadDialog moduleId={selected.id} onClose={close} onAdded={(t) => open(selected.id, t?.id)} />}
       {dialog === 'rename' && <RenameDialog entry={selected} onClose={close} />}
     </div>
   );

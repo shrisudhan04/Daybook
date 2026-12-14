@@ -1,8 +1,10 @@
 import { db } from '../db/database';
 import { newId } from '../utils/cx';
 import {
-  applyColumns, buildTable, cellText, isSection, liveRows, mainColumn, parseDay, placeRow, sameText, starterColumns, TABLE_LIMITS, tidy,
+  applyColumns, buildTable, cellText, clampWidth, cleanValue, isSection, liveRows, mainColumn, placeRow, sameText, starterColumns, TABLE_LIMITS, tidy,
 } from '../utils/tables';
+import { importRows } from '../utils/importRows';
+import { replaceText } from '../utils/tableView';
 import { createNote, purgeNote, restoreNote, softDeleteNote, updateNote } from './noteService';
 
 /*
@@ -70,21 +72,6 @@ const changeRow = (id, rowId, change) =>
     return next === row ? t : { ...t, rows: t.rows.map((r) => (r === row ? { ...next, updatedAt: new Date().toISOString() } : r)) };
   });
 
-/** What gets stored for something typed into a column. Throws when it doesn't fit the column. */
-function cleanValue(column, value) {
-  const text = String(value ?? '').replace(/\s+$/, '');
-  if (!text.trim()) return undefined;
-  if (column.type === 'status') return column.options.some((o) => o.id === text) ? text : undefined;
-  if (text.length > TABLE_LIMITS.cell) throw new Error(`Keep a cell under ${TABLE_LIMITS.cell} characters.`);
-  if (column.type === 'number' && !/^[-+]?[\d\s,.]*\d%?$/.test(text.trim())) throw new Error(`"${column.name}" takes numbers only.`);
-  if (column.type === 'date') {
-    const day = parseDay(text);
-    if (!day) throw new Error(`"${column.name}" takes dates only.`);
-    return day;
-  }
-  return column.type === 'number' ? text.trim() : text;
-}
-
 export const setCell = (id, rowId, columnId, value) =>
   changeRow(id, rowId, (row, t) => {
     const column = t.columns.find((c) => c.id === columnId);
@@ -95,6 +82,69 @@ export const setCell = (id, rowId, columnId, value) =>
     if (next === undefined) delete cells[columnId];
     return { ...row, cells };
   });
+
+/**
+ * Changes many cells at once: each is { rowId, columnId, from, to }, where columnId null is the text of a heading.
+ * A cell that no longer holds `from` is left alone, so an undo never overwrites something newer.
+ */
+export const changeCells = (id, changes) =>
+  changeTable(id, (t) => {
+    const byRow = Map.groupBy ? Map.groupBy(changes, (c) => c.rowId) : changes.reduce((m, c) => m.set(c.rowId, [...(m.get(c.rowId) || []), c]), new Map());
+    const now = new Date().toISOString();
+    return {
+      ...t,
+      rows: t.rows.map((row) => {
+        const mine = byRow.get(row.id);
+        if (!mine || row.deletedAt) return row;
+        const next = { ...row, updatedAt: now };
+        for (const { columnId, from, to } of mine) {
+          if (columnId === null) {
+            if (row.section === from) next.section = to;
+          } else if (row.cells?.[columnId] === from) {
+            next.cells = { ...next.cells, [columnId]: to };
+            if (to === undefined) delete next.cells[columnId];
+          }
+        }
+        return next;
+      }),
+    };
+  });
+
+/**
+ * Replaces text in the given cells ([{ rowId, columnId }]). Gives the changes, to undo them with changeCells, and how
+ * many cells were skipped because the new text doesn't fit: letters in a number column, or a status that doesn't exist.
+ */
+export async function replaceCells(id, cells, find, replacement, options) {
+  const { table } = await db.notes.get(id);
+  const rows = new Map(liveRows(table).map((r) => [r.id, r]));
+  const changes = [];
+  let skipped = 0;
+  for (const { rowId, columnId } of cells) {
+    const row = rows.get(rowId);
+    if (!row) continue;
+    if (columnId === null) {
+      const to = tidy(replaceText(row.section, find, replacement, options)).slice(0, TABLE_LIMITS.title);
+      if (to !== row.section) changes.push({ rowId, columnId, from: row.section, to });
+      continue;
+    }
+    const column = table.columns.find((c) => c.id === columnId);
+    if (!column) continue;
+    const from = row.cells[columnId];
+    const text = replaceText(cellText(column, from), find, replacement, options);
+    let to;
+    try {
+      const option = column.type === 'status' && text.trim() ? column.options.find((o) => sameText(o.label, text)) : null;
+      if (option === undefined) throw new Error('No such status.');
+      to = cleanValue(column, option ? option.id : text);
+    } catch {
+      skipped += 1;
+      continue;
+    }
+    if (to !== from) changes.push({ rowId, columnId, from, to });
+  }
+  if (changes.length) await changeCells(id, changes);
+  return { changes, skipped };
+}
 
 export const setSection = (id, rowId, text) =>
   changeRow(id, rowId, (row) => {
@@ -144,6 +194,14 @@ export const bringBackRow = (id, rowId) => changeRow(id, rowId, (row) => ({ ...r
 
 export const setColumns = (id, columns, main) => changeTable(id, (t) => applyColumns(t, columns, main));
 
+/** Sets how wide each column is, in pixels and in the order of the columns; null lets the table size itself. */
+export const setColumnWidths = (id, widths) =>
+  changeTable(id, (t) => ({
+    ...t,
+    columns: t.columns.map(({ width: _, ...c }, i) => (widths?.[i] ? { ...c, width: clampWidth(widths[i]) } : c)),
+    columnsAt: new Date().toISOString(),
+  }));
+
 /** The filled cells a change to the columns would empty: [{ name, count }]. Throws when the change can't be made. */
 export function lostByColumns(table, columns, main) {
   const after = new Map(applyColumns(table, columns, main).rows.map((r) => [r.id, r]));
@@ -153,6 +211,33 @@ export function lostByColumns(table, columns, main) {
     return count ? [{ name: c.name, count }] : [];
   });
 }
+
+/** Puts the rows of an Excel sheet into a table. Gives { summary, before }, where `before` is for undoImport. */
+export async function importIntoTable(id, found, how) {
+  let result;
+  await changeTable(id, (t) => {
+    const { table, summary } = importRows(t, found, how);
+    result = { summary, before: t };
+    return table;
+  });
+  return result;
+}
+
+/** Puts a table back as it was before an import. */
+export const undoImport = (id, before) =>
+  changeTable(id, (t) => {
+    const now = new Date().toISOString();
+    const old = new Map(before.rows.map((r) => [r.id, r]));
+    return {
+      ...before,
+      columnsAt: now,
+      rows: t.rows.map((row) => {
+        const was = old.get(row.id);
+        if (!was) return row.deletedAt ? row : { ...row, deletedAt: now, updatedAt: now };
+        return was.updatedAt === row.updatedAt ? row : { ...was, deletedAt: was.deletedAt ?? null, updatedAt: now };
+      }),
+    };
+  });
 
 export const deleteEntry = softDeleteNote;
 

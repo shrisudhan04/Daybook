@@ -72,6 +72,11 @@
   box-shadow: none;
 }
 
+/* We have our own clear button. */
+.notes-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
 .notes-search__clear {
   display: grid;
   place-items: center;

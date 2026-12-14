@@ -102,6 +102,50 @@
   opacity: 0.35;
 }
 
+/* A tooltip in Daybook's style, made from the label of an icon button */
+.tip {
+  position: relative;
+}
+
+@media (hover: hover) {
+  .tip::after {
+    content: attr(aria-label);
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    padding: 5px 9px;
+    border-radius: var(--radius-sm);
+    background: var(--text);
+    color: var(--bg);
+    font-size: var(--text-xs);
+    font-weight: 550;
+    line-height: 1.4;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--dur) var(--ease);
+  }
+
+  .tip--right::after {
+    top: 50%;
+    right: auto;
+    left: calc(100% + 8px);
+    transform: translateY(-50%);
+  }
+
+  .tip:hover,
+  .tip:focus-visible {
+    z-index: 5;
+  }
+
+  .tip:hover::after,
+  .tip:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
 .pill {
   height: 28px;
   padding: 0 12px;

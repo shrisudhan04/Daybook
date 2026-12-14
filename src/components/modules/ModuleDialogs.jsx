@@ -1,49 +1,10 @@
 import { useState } from 'react';
-import { useToast } from '../../context/ToastContext';
 import { addTables, createModule, renameEntry } from '../../services/moduleService';
 import { TABLE_LIMITS } from '../../utils/tables';
 import { plural } from '../../utils/cx';
-import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
-import { Modal } from '../ui/Modal';
 import { ExcelPicker, tableCount, tablesFrom } from './ExcelPicker';
-
-/** A form in a dialog that closes once `onSave` has worked, and shows why when it hasn't. */
-function FormDialog({ title, saveLabel, ready, size, onSave, onClose, children }) {
-  const toast = useToast();
-  const [saving, setSaving] = useState(false);
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!ready || saving) return;
-    setSaving(true);
-    try {
-      await onSave();
-      onClose();
-    } catch (err) {
-      setSaving(false);
-      toast.error(err.message);
-    }
-  };
-  return (
-    <Modal
-      title={title}
-      size={size}
-      onRequestClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" type="submit" form="module-form" disabled={!ready || saving}>
-            {saveLabel}
-          </Button>
-        </>
-      }
-    >
-      <form id="module-form" className="module-form" onSubmit={submit}>
-        {children}
-      </form>
-    </Modal>
-  );
-}
+import { FormDialog } from './FormDialog';
 
 function TitleFields({ value, onChange, example }) {
   return (
@@ -90,7 +51,7 @@ export function NewModuleDialog({ onClose, onCreated }) {
     >
       <TitleFields value={form} onChange={setForm} example="Website changes" />
       <ExcelPicker
-        label="Start from an Excel file (optional)"
+        label="Start from Excel files (optional)"
         value={excel}
         onChange={(next) => {
           setExcel(next);
@@ -101,18 +62,21 @@ export function NewModuleDialog({ onClose, onCreated }) {
   );
 }
 
-/** Adds the tables of an Excel file to a module. */
+/** Adds the tables of one or more Excel files to a module. */
 export function UploadDialog({ moduleId, onClose, onAdded }) {
   const [excel, setExcel] = useState(null);
   const count = tableCount(excel);
   return (
     <FormDialog
-      title="Upload Excel"
+      title="Import Excel files"
       size="lg"
       saveLabel={count > 1 ? `Add ${count} tables` : 'Add table'}
       ready={count > 0}
       onClose={onClose}
-      onSave={async () => onAdded((await addTables(moduleId, await tablesFrom(excel)))[0])}
+      onSave={async () => {
+        const added = await addTables(moduleId, await tablesFrom(excel));
+        onAdded(added.length === 1 ? added[0] : null);
+      }}
     >
       <ExcelPicker value={excel} onChange={setExcel} />
     </FormDialog>

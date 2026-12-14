@@ -8,6 +8,7 @@
 .sidebar {
   position: sticky;
   top: 0;
+  z-index: 20; /* its tooltips lie over the page */
   height: 100vh;
   display: flex;
   flex-direction: column;
@@ -22,6 +23,11 @@
   align-items: center;
   gap: var(--space-2);
   padding: 0 var(--space-2);
+}
+
+.sidebar__toggle {
+  margin-left: auto;
+  margin-right: -6px;
 }
 
 .brand-mark {
@@ -217,44 +223,51 @@
   display: none;
 }
 
-/* Tablet: icon sidebar */
+/* The side menu closed to icons */
+.has-small-sidebar {
+  grid-template-columns: 76px minmax(0, 1fr);
+}
+
+.has-small-sidebar .sidebar {
+  padding: var(--space-4) var(--space-3);
+  align-items: center;
+}
+
+.has-small-sidebar :is(.brand-name, .nav-link__label, .sidebar__new span, .sidebar__new kbd, .theme-toggle span, .voice-status span, .sidebar__hint) {
+  display: none;
+}
+
+.has-small-sidebar .sidebar__brand {
+  flex-direction: column;
+  padding: 0;
+}
+
+.has-small-sidebar .sidebar__toggle {
+  margin: 0;
+}
+
+.has-small-sidebar .sidebar__new {
+  justify-content: center;
+  padding: 10px;
+}
+
+.has-small-sidebar .nav-link {
+  justify-content: center;
+  padding: 11px;
+  position: relative;
+}
+
+.has-small-sidebar .nav-link__count {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 0.625rem;
+}
+
+/* Tablet */
 @media (max-width: 1080px) {
-  .app {
-    grid-template-columns: 76px minmax(0, 1fr);
-  }
-  .sidebar {
-    padding: var(--space-4) var(--space-3);
-    align-items: center;
-  }
-  .brand-name,
-  .nav-link__label,
-  .sidebar__new span,
-  .sidebar__new kbd,
-  .theme-toggle span,
-  .voice-status span,
-  .sidebar__hint {
-    display: none;
-  }
-  .sidebar__brand {
-    padding: 0;
-  }
-  .sidebar__new {
-    justify-content: center;
-    padding: 10px;
-  }
-  .nav-link {
-    justify-content: center;
-    padding: 11px;
-    position: relative;
-  }
-  .nav-link__count {
-    position: absolute;
-    top: 2px;
-    right: 0;
-    min-width: 18px;
-    padding: 0 5px;
-    font-size: 0.625rem;
-  }
   .page {
     padding: var(--space-6) var(--space-6) var(--space-12);
   }

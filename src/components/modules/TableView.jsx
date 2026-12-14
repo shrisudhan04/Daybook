@@ -1,28 +1,60 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Columns3, Heading, MoreHorizontal, Pencil, Plus, Search, SearchX, TableProperties, Trash2, X,
+  ArrowDown, ArrowUp, Columns3, FileUp, Heading, ListFilter, MoreHorizontal, Pencil, Plus, Replace, Search, SearchX, TableProperties, Trash2, X,
 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import { useColumnResize } from '../../hooks/useColumnResize';
 import {
-  addRow, bringBackRow, deleteEntry, moveRow, removeRow, restoreEntry, setCell, setSection,
+  addRow, bringBackRow, deleteEntry, moveRow, removeRow, restoreEntry, setCell, setColumnWidths, setSection,
 } from '../../services/moduleService';
-import { cellText, isSection, liveRows, mainColumn, progress, visibleRows } from '../../utils/tables';
+import { cellText, columnWidths, isSection, liveRows, mainColumn, progress } from '../../utils/tables';
+import { allRowCount, rowCount, SORT_LABELS, splitMatches, usableFilters, viewRows } from '../../utils/tableView';
 import { cx, plural } from '../../utils/cx';
 import { Button, IconButton } from '../ui/Button';
 import { DateInput } from '../ui/DateInput';
 import { EmptyState } from '../ui/misc';
 import { Popup } from '../ui/Popup';
 import { Select } from '../ui/Select';
+import { ColumnMenu, SortFilterDialog } from './ColumnMenu';
 import { ColumnsDialog } from './ColumnsDialog';
+import { ExportButton } from './ExportButton';
+import { FindReplace } from './FindReplace';
+import { ImportDialog } from './ImportDialog';
 import { RenameDialog } from './ModuleDialogs';
 import { StatusBar } from './StatusBar';
 
 const PAGE = 150; // rows shown at a time
 const LONG_TEXT = 80;
+const MENU_WIDTH = 40;
 const EDIT_STATUSES = 'edit-statuses';
 
+/** How you sort and filter a table. This device remembers it; the table itself keeps your own order. */
+function useSavedView(id) {
+  const key = `daybook-table-view-${id}`;
+  const [view, setView] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key)) || {};
+    } catch {
+      return {};
+    }
+  });
+  const change = useCallback(
+    (next) => {
+      setView(next);
+      try {
+        if (next.sort || Object.keys(next.filters || {}).length) localStorage.setItem(key, JSON.stringify(next));
+        else localStorage.removeItem(key);
+      } catch {
+        // It still works until you leave the page.
+      }
+    },
+    [key],
+  );
+  return [view, change];
+}
+
 /** Text that turns into a field when you click it. Enter saves, Shift+Enter starts a new line, Escape cancels. */
-function EditableText({ value, label, placeholder = '', startOpen = false, numeric = false, className, onSave }) {
+function EditableText({ value, label, placeholder = '', startOpen = false, numeric = false, className, search, onSave }) {
   const [draft, setDraft] = useState(startOpen ? value : null);
   const cancelled = useRef(false);
   const open = () => {
@@ -45,7 +77,7 @@ function EditableText({ value, label, placeholder = '', startOpen = false, numer
           open();
         }}
       >
-        {value || placeholder}
+        {value && search ? splitMatches(value, search.find, search).map((p, i) => (p.match ? <mark key={i}>{p.text}</mark> : p.text)) : value || placeholder}
       </div>
     );
   }
@@ -128,35 +160,93 @@ function RowMenu({ label, items }) {
   );
 }
 
-/** One table of a module: its progress, search, and rows you can edit in place. */
-export function TableView({ entry, onDeleted }) {
+/**
+ * One table of a module: its progress, search, and rows you can edit in place.
+ * `goTo` is { id, key }: the row to show, and a key that is new each time you go to one.
+ */
+export function TableView({ entry, goTo, onDeleted }) {
   const toast = useToast();
   const { id, table } = entry;
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState(null);
-  const [dialog, setDialog] = useState(null); // 'columns' | 'rename'
+  const [view, setView] = useSavedView(id);
+  const [finding, setFinding] = useState(null); // a new number each time Find is asked for
+  const [foundCell, setFoundCell] = useState(null); // { rowId, columnId }
+  const [sought, setSought] = useState(null); // what Find looks for: { find, matchCase, whole, column }
+  const [dialog, setDialog] = useState(null); // 'columns' | 'rename' | 'view' | 'import'
   const [added, setAdded] = useState(null); // the row just added: its first cell opens for typing
   const [limit, setLimit] = useState(PAGE);
+  const [marked, setMarked] = useState(null); // the row you came for, lit up for a moment
   const addedRef = useRef(null);
+  const markedRef = useRef(null);
+  const foundRef = useRef(null);
 
   const summary = progress(table);
   const main = mainColumn(table);
   const all = liveRows(table);
   // Once the status you filter by is gone, show everything again.
   const filter = status === 'none' ? (summary.none ? 'none' : null) : summary.counts.some((c) => c.option.id === status) ? status : null;
-  const shown = visibleRows(table, { query, status: filter });
-  const filtered = !!query.trim() || !!filter;
+  const shown = useMemo(() => viewRows(table, { query, status: filter, ...view }), [table, query, filter, view]);
+  const filters = usableFilters(table, view.filters);
+  const sorted = view.sort && table.columns.find((c) => c.id === view.sort.column);
+  const filtered = !!query.trim() || !!filter || filters.length > 0;
+  const showAll = () => {
+    setQuery('');
+    setStatus(null);
+    if (view.filters) setView({ ...view, filters: {} });
+  };
+  const clearFilter = (columnId) => setView({ ...view, filters: Object.fromEntries(Object.entries(view.filters).filter(([k]) => k !== columnId)) });
 
   useEffect(() => {
     if (added) addedRef.current?.scrollIntoView({ block: 'nearest' });
   }, [added, shown.length]);
 
+  // Going to a row: show all rows, far enough to include it, then scroll to it.
+  useEffect(() => {
+    if (!goTo?.id) return undefined;
+    const i = viewRows(table, { sort: view.sort }).findIndex((r) => r.id === goTo.id);
+    if (i < 0) return undefined;
+    showAll();
+    setLimit((n) => Math.max(n, i + 1));
+    setMarked(goTo.id);
+    const timer = setTimeout(() => setMarked(null), 2600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goTo?.id, goTo?.key]);
+  useEffect(() => {
+    if (marked) markedRef.current?.scrollIntoView({ block: 'center' });
+  }, [marked, goTo?.key]);
+
+  useEffect(() => {
+    if (foundCell) foundRef.current?.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }, [foundCell]);
+
+  // Ctrl+F and Ctrl+H, as in Excel.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || !['f', 'h'].includes(e.key.toLowerCase())) return;
+      if (e.metaKey && e.key.toLowerCase() === 'h') return; // hides the window on a Mac
+      if (document.body.classList.contains('has-modal') || document.querySelector('[data-popup]')) return;
+      e.preventDefault();
+      setFinding((n) => (n || 0) + 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const showFound = (cell) => {
+    const i = shown.findIndex((r) => r.id === cell.rowId);
+    setLimit((n) => Math.max(n, i + 1));
+    setFoundCell(cell);
+  };
+  const isFound = (row, columnId) => !!foundCell && foundCell.rowId === row.id && foundCell.columnId === columnId;
+
   const run = (promise) => promise.catch((err) => toast.error(err.message));
+  const resize = useColumnResize(columnWidths(table.columns), (widths) => run(setColumnWidths(id, widths)));
+  const rowRef = (row) => (row.id === marked ? markedRef : row.id === added ? addedRef : undefined);
   const add = (options) =>
     run(
       addRow(id, options).then((row) => {
-        setQuery('');
-        setStatus(null);
+        showAll();
         if (!options?.afterId && options?.afterId !== null) setLimit((n) => Math.max(n, all.length + 1));
         setAdded(row.id);
       }),
@@ -183,8 +273,8 @@ export function TableView({ entry, onDeleted }) {
     return [
       { icon: Plus, label: 'Add row below', onClick: () => add({ afterId: row.id }) },
       { icon: Heading, label: 'Add heading above', onClick: () => add({ afterId: all[i - 1]?.id ?? null, section: '' }) },
-      { icon: ArrowUp, label: 'Move up', disabled: i === 0, onClick: () => run(moveRow(id, row.id, -1)) },
-      { icon: ArrowDown, label: 'Move down', disabled: i === all.length - 1, onClick: () => run(moveRow(id, row.id, 1)) },
+      { icon: ArrowUp, label: 'Move up', disabled: !!sorted || i === 0, onClick: () => run(moveRow(id, row.id, -1)) },
+      { icon: ArrowDown, label: 'Move down', disabled: !!sorted || i === all.length - 1, onClick: () => run(moveRow(id, row.id, 1)) },
       { icon: Trash2, label: isSection(row) ? 'Delete heading' : 'Delete row', danger: true, onClick: () => remove(row) },
     ];
   };
@@ -198,6 +288,14 @@ export function TableView({ entry, onDeleted }) {
     table.columns.filter((c) => c.type === 'text' && all.some((r) => !isSection(r) && (r.cells[c.id]?.length || 0) > LONG_TEXT)).map((c) => c.id),
   );
 
+  // Every match is marked: what Find looks for, or else what you search the table for.
+  const search = sought?.find ? sought : query.trim() ? { find: query.replace(/\s+/g, ' ').trim() } : null;
+  const searchIn = (columnId) => (search && (!search.column || search.column === columnId) ? search : undefined);
+  const hasMatch = (row, c) => {
+    const here = (c.type === 'status' || c.type === 'date') && searchIn(c.id);
+    return !!here && splitMatches(cellText(c, row.cells[c.id]), here.find, here).some((p) => p.match);
+  };
+
   const renderCell = (row, c) => {
     const value = row.cells[c.id];
     const save = (v) => run(setCell(id, row.id, c.id, v));
@@ -209,6 +307,7 @@ export function TableView({ entry, onDeleted }) {
         label={c.name}
         numeric={c.type === 'number'}
         startOpen={added === row.id && c.id === firstTyped}
+        search={searchIn(c.id)}
         onSave={save}
       />
     );
@@ -222,11 +321,11 @@ export function TableView({ entry, onDeleted }) {
           {entry.subtitle && <p className="module-table__subtitle">{entry.subtitle}</p>}
         </div>
         <div className="module-table__actions">
-          <Button size="sm" icon={Columns3} onClick={() => setDialog('columns')}>
-            Columns and statuses
-          </Button>
-          <IconButton icon={Pencil} label="Edit table title" onClick={() => setDialog('rename')} />
-          <IconButton icon={Trash2} tone="danger" label="Delete table" onClick={removeTable} />
+          <IconButton tip size={18} icon={Columns3} label="Columns and statuses" onClick={() => setDialog('columns')} />
+          <IconButton tip size={18} icon={FileUp} label="Import Excel into this table" onClick={() => setDialog('import')} />
+          <ExportButton tables={[entry]} name={entry.title} label="Export this table to Excel" />
+          <IconButton tip size={18} icon={Pencil} label="Edit table title" onClick={() => setDialog('rename')} />
+          <IconButton tip size={18} icon={Trash2} tone="danger" label="Delete table" onClick={removeTable} />
         </div>
       </header>
 
@@ -269,13 +368,37 @@ export function TableView({ entry, onDeleted }) {
             )}
           </div>
         )}
-        <Button icon={Heading} onClick={() => add({ section: '' })}>
-          Add heading
-        </Button>
+        {all.length > 0 && (
+          <>
+            <IconButton tip size={18} icon={ListFilter} className="module-table__view" label="Sort and filter" onClick={() => setDialog('view')} />
+            <IconButton tip size={18} icon={Replace} label="Find and replace (Ctrl+H)" onClick={() => setFinding((n) => (n || 0) + 1)} />
+          </>
+        )}
+        <IconButton tip size={18} icon={Heading} label="Add heading" onClick={() => add({ section: '' })} />
         <Button variant="primary" icon={Plus} onClick={() => add()}>
           Add row
         </Button>
       </div>
+
+      {(sorted || filters.length > 0) && (
+        <div className="view-chips" role="group" aria-label="Sorting and filters in use">
+          {sorted && (
+            <button type="button" className="status-chip is-active" onClick={() => setView({ ...view, sort: null })} aria-label={`Stop sorting by ${sorted.name}`}>
+              {sorted.name}: {SORT_LABELS[sorted.type][view.sort.dir === 'desc' ? 1 : 0].replace('Sort ', '')} <X size={12} aria-hidden />
+            </button>
+          )}
+          {filters.map(({ column }) => (
+            <button key={column.id} type="button" className="status-chip is-active" onClick={() => clearFilter(column.id)} aria-label={`Clear the filter on ${column.name}`}>
+              Filtered by {column.name} <X size={12} aria-hidden />
+            </button>
+          ))}
+          {filters.length > 0 && (
+            <span className="view-chips__count" role="status">
+              {rowCount(shown)} of {plural(allRowCount(table), 'row')}
+            </span>
+          )}
+        </div>
+      )}
 
       {shown.length === 0 ? (
         <div className="module-table__none">
@@ -287,10 +410,7 @@ export function TableView({ entry, onDeleted }) {
               action={
                 <Button
                   size="sm"
-                  onClick={() => {
-                    setQuery('');
-                    setStatus(null);
-                  }}
+                  onClick={showAll}
                 >
                   Show all rows
                 </Button>
@@ -304,12 +424,37 @@ export function TableView({ entry, onDeleted }) {
         </div>
       ) : (
         <div className="mtable-wrap">
-          <table className="mtable">
+          <table
+            className={cx('mtable', resize.widths && 'is-sized')}
+            style={resize.widths && { '--table-width': `${resize.widths.reduce((a, b) => a + b, MENU_WIDTH)}px` }}
+          >
+            {resize.widths && (
+              <colgroup>
+                {resize.widths.map((w, i) => (
+                  <col key={table.columns[i]?.id ?? i} style={{ width: w }} />
+                ))}
+                <col style={{ width: MENU_WIDTH }} />
+              </colgroup>
+            )}
             <thead>
-              <tr>
-                {table.columns.map((c) => (
-                  <th key={c.id} scope="col" className={`is-${c.type}`}>
-                    {c.name}
+              <tr ref={resize.headRef}>
+                {table.columns.map((c, i) => (
+                  <th key={c.id} scope="col" className={`is-${c.type}`} aria-sort={sorted === c ? (view.sort.dir === 'desc' ? 'descending' : 'ascending') : undefined}>
+                    <span className="mtable__name">
+                      <span>{c.name}</span>
+                      <ColumnMenu table={table} column={c} view={view} onChange={setView} />
+                    </span>
+                    <span
+                      role="separator"
+                      aria-orientation="vertical"
+                      aria-label={`Width of ${c.name}`}
+                      tabIndex={0}
+                      className="mtable__resize"
+                      title="Drag to change the width. Double-click to reset all widths."
+                      onPointerDown={(e) => resize.start(e, i)}
+                      onKeyDown={(e) => resize.onKeyDown(e, i)}
+                      onDoubleClick={() => run(setColumnWidths(id, null))}
+                    />
                   </th>
                 ))}
                 <th className="mtable__menu" aria-label="Row actions" />
@@ -318,18 +463,18 @@ export function TableView({ entry, onDeleted }) {
             <tbody>
               {shown.slice(0, limit).map((row) =>
                 isSection(row) ? (
-                  <tr key={row.id} className="mtable__section" ref={row.id === added ? addedRef : undefined}>
-                    <th colSpan={table.columns.length} scope="colgroup">
-                      <EditableText value={row.section} label="Heading" placeholder="Untitled heading" startOpen={added === row.id} onSave={(v) => run(setSection(id, row.id, v))} />
+                  <tr key={row.id} className={cx('mtable__section', row.id === marked && 'is-marked')} ref={rowRef(row)}>
+                    <th colSpan={table.columns.length} scope="colgroup" className={isFound(row, null) ? 'is-found' : undefined} ref={isFound(row, null) ? foundRef : undefined}>
+                      <EditableText value={row.section} label="Heading" placeholder="Untitled heading" startOpen={added === row.id} search={searchIn(null)} onSave={(v) => run(setSection(id, row.id, v))} />
                     </th>
                     <td className="mtable__menu">
                       <RowMenu label="Heading actions" items={menuFor(row)} />
                     </td>
                   </tr>
                 ) : (
-                  <tr key={row.id} ref={row.id === added ? addedRef : undefined}>
+                  <tr key={row.id} className={row.id === marked ? 'is-marked' : undefined} ref={rowRef(row)}>
                     {table.columns.map((c) => (
-                      <td key={c.id} className={cx(`is-${c.type}`, long.has(c.id) && 'is-long')} data-label={c.name}>
+                      <td key={c.id} className={cx(`is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
                         {renderCell(row, c)}
                       </td>
                     ))}
@@ -349,6 +494,23 @@ export function TableView({ entry, onDeleted }) {
         </div>
       )}
 
+      {finding && (
+        <FindReplace
+          id={id}
+          table={table}
+          rows={shown}
+          current={foundCell}
+          onShow={showFound}
+          onSearch={setSought}
+          focusKey={finding}
+          onClose={() => {
+            setFinding(null);
+            setFoundCell(null);
+          }}
+        />
+      )}
+      {dialog === 'import' && <ImportDialog entry={entry} onClose={() => setDialog(null)} />}
+      {dialog === 'view' && <SortFilterDialog table={table} view={view} onChange={setView} onClose={() => setDialog(null)} />}
       {dialog === 'columns' && <ColumnsDialog entry={entry} onClose={() => setDialog(null)} />}
       {dialog === 'rename' && <RenameDialog entry={entry} onClose={() => setDialog(null)} />}
     </section>

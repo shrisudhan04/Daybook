@@ -210,6 +210,7 @@
 
 .module-table__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
 }
@@ -634,6 +635,396 @@
   white-space: nowrap;
 }
 
+/* Search with suggestions */
+.module-search {
+  width: 100%;
+  max-width: 560px;
+}
+
+.module-search__list {
+  max-width: min(560px, calc(100vw - 16px));
+  max-height: min(420px, var(--popup-room));
+}
+
+.module-search__item {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+
+.module-search__item > svg {
+  margin-top: 2px;
+  color: var(--text-3);
+}
+
+.module-search__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.module-search__title {
+  overflow-wrap: anywhere;
+}
+
+.module-search__title mark {
+  border-radius: 2px;
+  background: var(--marker);
+  color: var(--marker-text);
+}
+
+.module-search__where {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+.module-search__none {
+  padding: 10px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.mtable .is-marked > * {
+  animation: row-marked 2.6s var(--ease);
+}
+
+@keyframes row-marked {
+  0%,
+  60% {
+    background: var(--marker);
+  }
+}
+
+/* Column widths set by hand */
+.mtable__resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 13px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.mtable__resize::after {
+  content: '';
+  position: absolute;
+  inset: 8px 0 8px auto;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--border-strong);
+}
+
+.mtable__resize:hover::after,
+.mtable__resize:focus-visible::after,
+.mtable__resize:active::after {
+  inset: 0 0 0 auto;
+  width: 3px;
+  background: var(--accent);
+}
+
+.mtable__resize:focus-visible {
+  outline: none;
+}
+
+.is-resizing,
+.is-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+@media (min-width: 721px) {
+  .mtable.is-sized {
+    table-layout: fixed;
+    width: var(--table-width);
+  }
+
+  .mtable.is-sized thead th {
+    padding: 9px 10px;
+    white-space: normal;
+  }
+
+  /* In a narrow column the arrow goes below the name. */
+  .mtable.is-sized .mtable__name {
+    flex-wrap: wrap;
+  }
+
+  .mtable.is-sized .mtable__name > span {
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
+
+  .mtable.is-sized td.is-text,
+  .mtable.is-sized td.is-number,
+  .mtable.is-sized td.is-status,
+  .mtable.is-sized td.is-date {
+    min-width: 0;
+  }
+
+  .mtable.is-sized .status-pick.input {
+    max-width: calc(100% - 8px);
+  }
+}
+
+.import-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.import-summary b {
+  color: var(--text);
+}
+
+.import-summary .is-warning {
+  color: var(--danger);
+}
+
+/* Sorting and filtering from the column headings */
+.mtable__name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mtable__name > span {
+  min-width: 0;
+}
+
+.mtable__filter {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: -2px 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-2);
+}
+
+.mtable__filter:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.mtable__filter.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.view-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--space-5);
+}
+
+.view-chips__count {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.module-table__view {
+  display: none;
+}
+
+.column-popup {
+  width: 290px;
+}
+
+.column-menu {
+  display: flex;
+  flex-direction: column;
+}
+
+.column-menu__group {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+}
+
+.column-menu__group .option__label {
+  flex: 1;
+}
+
+.column-menu__filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.column-menu__values {
+  display: flex;
+  flex-direction: column;
+  max-height: 210px;
+  padding: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.column-menu__values > * {
+  flex: none;
+}
+
+.column-menu__foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.modal .column-menu {
+  margin-top: var(--space-3);
+}
+
+.modal .column-menu__group {
+  padding: 4px 0;
+}
+
+.modal .column-menu__filter,
+.modal .column-menu__foot {
+  padding-inline: 0;
+}
+
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.check-item:hover {
+  background: var(--surface-sunken);
+}
+
+.check-item__box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.check-item__box.is-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+
+.check-item__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Find and replace floats, so the table stays in view */
+.find-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 35;
+  width: min(360px, calc(100vw - 16px));
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.find-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.find-panel__head h3 {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.find-panel__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.find-panel__find {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.find-panel__find .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.find-panel__count {
+  min-width: 58px;
+  text-align: center;
+  font-size: var(--text-xs);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.find-panel__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.find-panel__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.mtable td {
+  scroll-margin-right: 44px; /* not under the row menu */
+}
+
+.cell-text mark {
+  border-radius: 2px;
+  background: var(--marker);
+  color: var(--marker-text);
+}
+
+.mtable .has-match .input {
+  box-shadow: 0 0 0 2px var(--marker);
+}
+
+.mtable .is-found {
+  background: color-mix(in srgb, var(--marker) 45%, var(--surface));
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
 /* Phone: each row becomes a card, with the column names beside the values. */
 @media (max-width: 720px) {
   .page--module .page-header__actions {
@@ -659,6 +1050,20 @@
     flex: 1;
   }
 
+  .module-table__view {
+    display: inline-grid;
+  }
+
+  .view-chips {
+    padding: 0 var(--space-4);
+  }
+
+  .find-panel {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    right: 8px;
+    bottom: auto;
+  }
+
   .mtable-wrap {
     max-height: none;
     overflow: visible;
@@ -670,7 +1075,8 @@
     display: block;
   }
 
-  .mtable thead {
+  .mtable thead,
+  .mtable colgroup {
     display: none;
   }
 

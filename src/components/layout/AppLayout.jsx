@@ -1,15 +1,17 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useMemo } from 'react';
 import {
-  CalendarDays, History, LayoutDashboard, ListTodo, Mic, Moon, NotebookPen, Plus, Settings, StickyNote, Sun, Table2, Users,
+  CalendarDays, History, LayoutDashboard, ListTodo, Mic, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, StickyNote, Sun, Table2, Users,
 } from 'lucide-react';
 import { WAKE_PHRASE } from '../../utils/voice';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useClock } from '../../context/ClockContext';
 import { updateSettings } from '../../services/settingsService';
+import { useSidebar } from '../../hooks/useSidebar';
 import { resolveTheme } from '../../hooks/useTheme';
 import { isOpen, todaysPlan } from '../../utils/taskLogic';
 import { cx } from '../../utils/cx';
+import { IconButton } from '../ui/Button';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -37,6 +39,9 @@ export function AppLayout() {
   const { tasks, settings, openQuickAdd, voice } = usePlanner();
   const { todayKey } = useClock();
   const { pathname } = useLocation();
+  const { closed, toggle } = useSidebar();
+  /** With only icons showing, each gets a tooltip. */
+  const named = (label) => (closed ? { 'aria-label': label } : {});
 
   const openToday = useMemo(() => todaysPlan(tasks, todayKey).filter(isOpen).length, [tasks, todayKey]);
   const isDark = resolveTheme(settings.theme) === 'dark';
@@ -48,7 +53,7 @@ export function AppLayout() {
   const toggleTheme = () => updateSettings({ theme: isDark ? 'light' : 'dark' });
 
   return (
-    <div className="app">
+    <div className={cx('app', closed && 'has-small-sidebar')}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -61,15 +66,24 @@ export function AppLayout() {
             </svg>
           </span>
           <span className="brand-name">Daybook</span>
+          <IconButton
+            tip
+            className={cx('sidebar__toggle', closed && 'tip--right')}
+            icon={closed ? PanelLeftOpen : PanelLeftClose}
+            size={18}
+            label={closed ? 'Open menu' : 'Close menu'}
+            aria-expanded={!closed}
+            onClick={toggle}
+          />
         </div>
 
         <div className="sidebar__actions">
-          <button type="button" className="btn btn--primary btn--md sidebar__new" onClick={() => openQuickAdd('task')}>
+          <button type="button" className={cx('btn btn--primary btn--md sidebar__new', closed && 'tip tip--right')} {...named('New task')} onClick={() => openQuickAdd('task')}>
             <Plus size={16} aria-hidden />
             <span>New task</span>
             <kbd>T</kbd>
           </button>
-          <button type="button" className="btn btn--ghost btn--md sidebar__new" onClick={() => openQuickAdd('note')}>
+          <button type="button" className={cx('btn btn--ghost btn--md sidebar__new', closed && 'tip tip--right')} {...named('Quick note')} onClick={() => openQuickAdd('note')}>
             <StickyNote size={16} aria-hidden />
             <span>Quick note</span>
             <kbd>N</kbd>
@@ -78,7 +92,7 @@ export function AppLayout() {
 
         <nav className="sidebar__nav">
           {NAV.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('nav-link', isActive && 'is-active')}>
+            <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('nav-link', isActive && 'is-active', closed && 'tip tip--right')} {...named(label)}>
               <Icon size={18} aria-hidden />
               <span className="nav-link__label">{label}</span>
               {to === '/tasks' && openToday > 0 && (
@@ -102,7 +116,7 @@ export function AppLayout() {
               <span>{voice.status === 'speaking' ? 'Speaking…' : `Say “${WAKE_PHRASE}”`}</span>
             </button>
           )}
-          <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}>
+          <button type="button" className={cx('theme-toggle', closed && 'tip tip--right')} onClick={toggleTheme} aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}>
             {isDark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
             <span>{isDark ? 'Light theme' : 'Dark theme'}</span>
           </button>

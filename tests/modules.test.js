@@ -4,12 +4,16 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase, db as phone } from '../src/db/database';
 import { syncOnce } from '../src/sync/engine';
 import { exportBackup, importBackup } from '../src/services/backupService';
+import { sheetNames, tablesWorkbook } from '../src/services/excelExport';
+import { changeCells, importIntoTable, replaceCells, undoImport } from '../src/services/moduleService';
+import { conditionProblem, filterChoices, findCells, splitMatches, viewRows } from '../src/utils/tableView';
+import { importRows, keyColumns, suggestImport } from '../src/utils/importRows';
 import { softDeleteNote } from '../src/services/noteService';
 import {
-  addRow, addTables, bringBackRow, createModule, lostByColumns, moveRow, purgeEntry, removeRow, renameEntry, restoreEntry, setCell, setColumns, setSection,
+  addRow, addTables, bringBackRow, createModule, lostByColumns, moveRow, purgeEntry, removeRow, renameEntry, restoreEntry, setCell, setColumns, setColumnWidths, setSection,
 } from '../src/services/moduleService';
 import { sheetTable, tableFromSheet } from '../src/utils/sheetTable';
-import { cellText, isSection, liveRows, mainColumn, newColumn, newOption, optionsFrom, parseDay, progress, visibleRows } from '../src/utils/tables';
+import { buildTable, cellText, columnWidths, findInModules, isSection, liveRows, mainColumn, newColumn, newOption, optionsFrom, parseDay, progress, visibleRows } from '../src/utils/tables';
 import { columnLetter, parseAddress, readWorkbook } from '../src/utils/xlsx';
 import { createFakeCloud } from './fakeCloud';
 
@@ -157,12 +161,12 @@ describe('finding the table in a sheet', () => {
   });
 });
 
-describe('tables made by hand', () => {
-  const start = async () => {
-    const { module, tables } = await createModule({ title: ' Garden ', subtitle: 'Spring', tables: [{ title: 'Jobs' }] });
-    return { module, id: tables[0].id, get: async () => (await phone.notes.get(tables[0].id)).table };
-  };
+const start = async () => {
+  const { module, tables } = await createModule({ title: ' Garden ', subtitle: 'Spring', tables: [{ title: 'Jobs' }] });
+  return { module, id: tables[0].id, get: async () => (await phone.notes.get(tables[0].id)).table };
+};
 
+describe('tables made by hand', () => {
   it('starts with an item, a status and remarks, and new rows are pending', async () => {
     const { module, id, get } = await start();
     expect(module).toMatchObject({ title: 'Garden', subtitle: 'Spring', kind: 'module' });
@@ -277,10 +281,226 @@ describe('tables made by hand', () => {
     expect(names(visibleRows(await get(), { status: done }))).toEqual(['Back', 'Shed']);
   });
 
+  it('keeps the widths you give the columns, through a change of columns, until they are reset', async () => {
+    const { id, get } = await start();
+    expect(columnWidths((await get()).columns)).toBeNull();
+    await setColumnWidths(id, [300, 10, 150.4]);
+    let t = await get();
+    expect(columnWidths(t.columns)).toEqual([300, 60, 150]);
+    await setColumns(id, [...t.columns, newColumn('New')], t.main);
+    t = await get();
+    expect(columnWidths(t.columns)).toEqual([300, 60, 150, 180]);
+    await setColumnWidths(id, null);
+    expect(columnWidths((await get()).columns)).toBeNull();
+  });
+
+  it('finds modules, tables, headings and rows, the open table first', async () => {
+    const { module, id, get } = await start();
+    const [other] = await addTables(module.id, [{ title: 'Garden tools' }]);
+    const item = (await get()).columns[0].id;
+    const row = await addRow(id);
+    await setCell(id, row.id, item, `${'Long text. '.repeat(20)}Water the GARDEN\nbeds`);
+    const heading = await addRow(id, { section: 'Garden wall' });
+    const elsewhere = await addRow(other.id);
+    await setCell(other.id, elsewhere.id, other.table.columns[0].id, 'Garden fork');
+    const entries = [{ module, tables: [await phone.notes.get(id), await phone.notes.get(other.id)] }];
+    const found = findInModules(entries, ' garden', other.id);
+    expect(found.map((f) => [f.type, f.rowId ?? f.tableId ?? f.moduleId])).toEqual([
+      ['module', module.id], ['table', other.id], ['row', elsewhere.id], ['row', row.id], ['section', heading.id],
+    ]);
+    expect(found[3].text).toMatch(/^….*Water the GARDEN beds$/);
+    expect(found[3].where).toBe('Jobs');
+    const byStatus = findInModules(entries, 'pending', id)[0];
+    expect(byStatus).toMatchObject({ rowId: row.id, where: 'Jobs · Status: Pending' });
+    expect(findInModules(entries, 'nowhere')).toEqual([]);
+    expect(findInModules(entries, ' ')).toEqual([]);
+  });
+
   it('reads dates written in the usual ways', () => {
     expect(['2026-12-14', '14 Dec 2026', '14-Dec-26', '14/12/2026', '31/2/2026', 'soon'].map(parseDay)).toEqual([
       '2026-12-14', '2026-12-14', '2026-12-14', '2026-12-14', null, null,
     ]);
+  });
+});
+
+describe('sorting, filtering and finding', () => {
+  const columns = [newColumn('No.', 'number'), newColumn('Job'), newColumn('By', 'date'), newColumn('Status', 'status')];
+  const [no, job, by, status] = columns.map((c) => c.id);
+  const [pending, started, done] = columns[3].options.map((o) => o.id);
+  const row = (n, j, d, s) => ({ cells: Object.fromEntries([[no, n], [job, j], [by, d], [status, s]].filter(([, v]) => v)) });
+  const table = buildTable(columns, [
+    row('10', 'paint', '2026-12-20', pending),
+    { section: 'Garden' },
+    row('9', 'Water $1', '2026-12-14', done),
+    row('', 'apple tree'),
+    row('1,000', 'Water (all)', '2026-01-05', started),
+    { section: 'House' },
+    row('2', 'Phase 10', '', pending),
+    row('3', 'phase 2', '2027-01-01', done),
+  ]);
+  const jobs = (view) => viewRows(table, view).map((r) => r.section ?? r.cells[job]);
+  const only = (column, filter) => ({ filters: { [column]: { type: columns.find((c) => c.id === column).type, ...filter } } });
+
+  it('sorts under each heading, with numbers by value and blanks last', () => {
+    expect(jobs({ sort: { column: no, dir: 'asc' } })).toEqual(['paint', 'Garden', 'Water $1', 'Water (all)', 'apple tree', 'House', 'Phase 10', 'phase 2']);
+    expect(jobs({ sort: { column: no, dir: 'desc' } })).toEqual(['paint', 'Garden', 'Water (all)', 'Water $1', 'apple tree', 'House', 'phase 2', 'Phase 10']);
+    expect(jobs({ sort: { column: job, dir: 'asc' } })).toEqual(['paint', 'Garden', 'apple tree', 'Water (all)', 'Water $1', 'House', 'phase 2', 'Phase 10']);
+    expect(jobs({ sort: { column: by, dir: 'desc' } }).slice(1, 5)).toEqual(['Garden', 'Water $1', 'Water (all)', 'apple tree']);
+    expect(jobs({ sort: { column: 'gone', dir: 'asc' } })).toEqual(jobs({}));
+  });
+
+  it('filters by values and by conditions, and drops headings with nothing under them', () => {
+    expect(jobs(only(status, { values: [done, ''] }))).toEqual(['Garden', 'Water $1', 'apple tree', 'House', 'phase 2']);
+    expect(jobs(only(no, { op: 'above', value: '9' }))).toEqual(['paint', 'Garden', 'Water (all)']);
+    expect(jobs(only(no, { op: 'between', value: '10', value2: '3' }))).toEqual(['paint', 'Garden', 'Water $1', 'House', 'phase 2']);
+    expect(jobs(only(by, { op: 'below', value: '2026-12-20' }))).toEqual(['Garden', 'Water $1', 'Water (all)']);
+    expect(jobs(only(job, { op: 'starts', value: 'WATER' }))).toEqual(['Garden', 'Water $1', 'Water (all)']);
+    expect(jobs(only(status, { op: 'notContains', value: 'pend' }))).toEqual(['Garden', 'Water $1', 'apple tree', 'Water (all)', 'House', 'phase 2']);
+    // A filter made while the column had another type no longer counts.
+    expect(jobs({ filters: { [no]: { type: 'text', values: ['x'] } } })).toEqual(jobs({}));
+    expect(conditionProblem(columns[0], { op: 'above', value: 'x' })).not.toBe('');
+    expect(conditionProblem(columns[0], { op: 'between', value: '1', value2: '' })).not.toBe('');
+    expect(conditionProblem(columns[0], { op: 'above', value: '1' })).toBe('');
+  });
+
+  it('offers the values the other filters leave, sorted, blanks last', () => {
+    expect(filterChoices(table, columns[0]).map((c) => c.label)).toEqual(['2', '3', '9', '10', '1,000', '']);
+    const filters = { [status]: { type: 'status', values: [done] }, [no]: { type: 'number', values: ['9'] } };
+    expect(filterChoices(table, columns[0], filters).map((c) => c.label)).toEqual(['3', '9']);
+  });
+
+  it('finds and replaces text as typed, skips what does not fit, and undoes', async () => {
+    const { module } = await start();
+    const [{ id }] = await addTables(module.id, [{ title: 'Find', table }]);
+    const get = async () => (await phone.notes.get(id)).table;
+    const rows = () => viewRows(table);
+    expect(findCells(table, rows(), 'water').length).toBe(2);
+    expect(findCells(table, rows(), 'water', { matchCase: true })).toEqual([]);
+    expect(findCells(table, rows(), 'phase 2', { whole: true }).length).toBe(1);
+    expect(findCells(table, rows(), '$1').length).toBe(1);
+    expect(findCells(table, rows(), 'house')).toEqual([{ rowId: table.rows[5].id, columnId: null }]);
+    expect(findCells(table, rows(), 'pending', { column: job })).toEqual([]);
+
+    expect(splitMatches('Built, not rebuilt', 'built')).toEqual([
+      { text: 'Built', match: true }, { text: ', not re', match: false }, { text: 'built', match: true },
+    ]);
+    expect(splitMatches('Built', 'uilt', { whole: true })).toEqual([{ text: 'Built', match: false }]);
+
+    const water = await replaceCells(id, findCells(table, rows(), 'Water'), 'water', '$& it');
+    expect(water).toMatchObject({ skipped: 0 });
+    expect((await get()).rows[2].cells[job]).toBe('$& it $1');
+    await changeCells(id, water.changes.map((c) => ({ ...c, from: c.to, to: c.from })));
+    expect((await get()).rows.map((r) => r.cells)).toEqual(table.rows.map((r) => r.cells));
+
+    const statuses = await replaceCells(id, findCells(table, rows(), 'Pending'), 'pending', 'completed');
+    expect(statuses.changes.map((c) => c.to)).toEqual([done, done]);
+    expect(await replaceCells(id, findCells(table, rows(), 'In progress'), 'In progress', 'Nope')).toEqual({ changes: [], skipped: 1 });
+    expect(await replaceCells(id, findCells(table, rows(), '10', { column: no }), '10', 'ten')).toEqual({ changes: [], skipped: 1 });
+  });
+});
+
+describe('exporting to Excel', () => {
+  it('writes a sheet per table that gives the same table when uploaded again', async () => {
+    const columns = [newColumn('No.', 'number'), newColumn('Job'), newColumn('By', 'date'), newColumn('Status', 'status')];
+    const [no, job, by, status] = columns.map((c) => c.id);
+    const [pending, , done] = columns[3].options.map((o) => o.id);
+    const table = buildTable(columns, [
+      { section: 'Garden <1> & more' },
+      { cells: { [no]: '1', [job]: ' Water "it"\nand wait', [by]: '2026-12-14', [status]: done } },
+      { cells: { [no]: '1,200.5', [job]: '=1+1', [status]: pending } },
+      { section: 'House' },
+      { cells: { [no]: '3', [job]: 'Paint', [by]: '2027-01-02', [status]: pending } },
+    ]);
+    table.rows[4].deletedAt = '2026-12-14T00:00:00.000Z';
+    const book = readWorkbook(tablesWorkbook([{ title: 'Jobs', subtitle: 'This week', table }, { title: 'Jobs', table }]));
+    expect(book.map((s) => s.name)).toEqual(['Jobs', 'Jobs (2)']);
+    const again = sheetTable(book[0]);
+    expect(again).toMatchObject({ title: 'Jobs', subtitle: 'This week' });
+    expect(again.columns.map((c) => [c.name, c.type])).toEqual([['No.', 'number'], ['Job', 'text'], ['By', 'date'], ['Status', 'status']]);
+    expect(asText(again)).toEqual([
+      'Garden <1> & more',
+      ['1', 'Water "it"\nand wait', '2026-12-14', 'Completed'],
+      ['1200.5', '=1+1', '', 'Pending'],
+      'House',
+    ]);
+  });
+
+  it('gives sheets names Excel accepts', () => {
+    expect(sheetNames(['A/B: [x]?', '', 'a b x', 'History', 'x'.repeat(40), 'X'.repeat(40), "'quoted'"])).toEqual([
+      'A B x', 'Table', 'a b x (2)', 'History (2)', 'x'.repeat(31), `${'X'.repeat(27)} (2)`, 'quoted',
+    ]);
+  });
+});
+
+describe('importing Excel into a table', () => {
+  const columns = [newColumn('No.', 'number'), newColumn('Job'), newColumn('Status', 'status'), newColumn('Own notes')];
+  const [no, job, status, notes] = columns.map((c) => c.id);
+  const [pending, started, done] = columns[2].options.map((o) => o.id);
+  const table = buildTable(columns, [
+    { section: 'Garden' },
+    { cells: { [no]: '1', [job]: 'Water', [status]: pending, [notes]: 'keep' } },
+    { cells: { [no]: '2', [job]: 'Dig', [status]: started } },
+    { section: 'House' },
+    { cells: { [no]: '3', [job]: 'Paint', [status]: done } },
+  ]);
+  const cell = (text, kind = 'text') => (text ? { text, kind } : undefined);
+  const sheet = (rows) => sheetTable({ name: 'S', merges: [], rows: rows.map((r) => r.map((v) => (typeof v === 'number' ? cell(String(v), 'number') : cell(v)))) });
+  const newer = () =>
+    sheet([
+      ['No.', 'Job', 'Status', 'Owner'],
+      [1, 'Water', 'Completed', 'Asha'],
+      [2, '', 'In progress', 'Ben'],
+      [3, 'Paint', 'Parked', 'Asha'],
+      [4, 'Mow', 'Pending', 'Ben'],
+    ]);
+  const look = (t) => liveRows(t).map((r) => r.section ?? t.columns.map((c) => cellText(c, r.cells[c.id])));
+
+  it('updates the rows with the same number, adds the others, and keeps what the file leaves empty', () => {
+    const found = newer();
+    expect(keyColumns(table, found).map((c) => c.name)).toEqual(['No.', 'Job']);
+    const how = suggestImport(table, found);
+    expect(how).toEqual({ mode: 'update', key: no });
+    const { table: next, summary } = importRows(table, found, how);
+    expect(summary).toEqual({ added: 1, updated: 3, headings: 0, misfits: 0, newColumns: ['Owner'], newStatuses: ['Parked'] });
+    expect(look(next)).toEqual([
+      'Garden',
+      ['1', 'Water', 'Completed', 'keep', 'Asha'],
+      ['2', 'Dig', 'In progress', '', 'Ben'],
+      'House',
+      ['3', 'Paint', 'Parked', '', 'Asha'],
+      ['4', 'Mow', 'Pending', '', 'Ben'],
+    ]);
+    expect(table.columns.length).toBe(4);
+    expect(importRows(next, found, how).summary).toMatchObject({ added: 0, updated: 0, newColumns: [], newStatuses: [] });
+  });
+
+  it('adds to the end when the file is about something else, and leaves out what does not fit', () => {
+    const found = sheet([['No.', 'Job', 'Size'], [1, 'Cook', 'L'], ['x', 'Bake', 'M']]);
+    expect(suggestImport(table, found).mode).toBe('add');
+    const { table: next, summary } = importRows(table, found, { mode: 'add' });
+    expect(summary).toMatchObject({ added: 2, misfits: 1, newColumns: ['Size'] });
+    expect(look(next).slice(-2)).toEqual([['1', 'Cook', 'Pending', '', 'L'], ['', 'Bake', 'Pending', '', 'M']]);
+  });
+
+  it('puts a new row under its heading', () => {
+    const found = { ...newer(), rows: [] };
+    const [a, b] = found.columns;
+    found.rows = [{ section: 'garden' }, { cells: { [a.id]: '7', [b.id]: 'Rake' } }, { cells: { [a.id]: '8', [b.id]: 'Hoe' } }, { section: 'Car' }, { cells: { [a.id]: '9', [b.id]: 'Wash' } }];
+    const { table: next } = importRows(table, found, { mode: 'update', key: no });
+    expect(look(next).map((r) => (Array.isArray(r) ? r[1] : r))).toEqual(['Garden', 'Water', 'Dig', 'Rake', 'Hoe', 'House', 'Paint', 'Car', 'Wash']);
+  });
+
+  it('replaces all rows, and undo brings them back', async () => {
+    const { module } = await start();
+    const [{ id }] = await addTables(module.id, [{ title: 'Import', table }]);
+    const get = async () => (await phone.notes.get(id)).table;
+    for (const mode of ['replace', 'update', 'add']) {
+      const { before, summary } = await importIntoTable(id, newer(), { mode, key: no });
+      expect(summary.added).toBe(mode === 'update' ? 1 : 4);
+      if (mode === 'replace') expect(look(await get()).map((r) => r[1])).toEqual(['Water', '', 'Paint', 'Mow']);
+      await undoImport(id, before);
+      expect(look(await get())).toEqual(look(table));
+    }
   });
 });
 

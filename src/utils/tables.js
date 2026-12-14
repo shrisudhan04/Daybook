@@ -1,7 +1,7 @@
 /**
  * Pure rules for module tables. A table is a note with kind 'table':
  *   table: { columns, columnsAt, main, rows }
- *   column: { id, name, type: text | number | date | status, options? }
+ *   column: { id, name, type: text | number | date | status, options?, width? }
  *   option (of a status column): { id, label, color, done }
  *   row:    { id, order, updatedAt, deletedAt?, cells: { [columnId]: value } }  or  { ..., section: 'Heading' }
  * A status cell holds the option's id, so renaming or recolouring a status needs no change to the rows.
@@ -124,6 +124,70 @@ export function moduleProgress(tables) {
   );
 }
 
+const DEFAULT_WIDTH = 180;
+export const clampWidth = (px) => Math.round(Math.min(1200, Math.max(60, px)));
+
+/** The width of each column, once any of them was set; null while the table sizes itself. */
+export const columnWidths = (columns) => (columns.some((c) => c.width) ? columns.map((c) => c.width || DEFAULT_WIDTH) : null);
+
+const SNIPPET = 90;
+/** A long text cut down to the part around what was searched for. */
+function snippet(text, query) {
+  const at = text.toLowerCase().indexOf(query);
+  const start = at + query.length > SNIPPET ? Math.max(0, at - 30) : 0;
+  const part = text.slice(start, start + SNIPPET);
+  return `${start ? '…' : ''}${part}${start + SNIPPET < text.length ? '…' : ''}`;
+}
+
+const MOST_FOUND = { module: 4, table: 6, row: 12 };
+
+/**
+ * Modules, tables and rows that contain the text: [{ type, key, moduleId, tableId?, rowId?, text, where }].
+ * `modules` is [{ module, tables }]. Titles come before rows, and the rows of table `first` before other rows.
+ */
+export function findInModules(modules, query, first) {
+  const text = tidy(query).toLowerCase();
+  if (!text) return [];
+  const has = (value) => tidy(value).toLowerCase().includes(text);
+  const found = { module: [], table: [], row: [] };
+  const entries = modules.flatMap(({ module, tables }) => tables.map((table) => ({ module, table })));
+  for (const { module } of modules) {
+    if (has(module.title) || has(module.subtitle))
+      found.module.push({ type: 'module', key: module.id, moduleId: module.id, text: module.title, where: module.subtitle || 'Module' });
+  }
+  for (const { module, table } of entries) {
+    if (has(table.title) || has(table.subtitle))
+      found.table.push({ type: 'table', key: table.id, moduleId: module.id, tableId: table.id, text: table.title, where: `Table in ${module.title}` });
+  }
+  for (const { module, table } of [...entries.filter((e) => e.table.id === first), ...entries.filter((e) => e.table.id !== first)]) {
+    if (found.row.length >= MOST_FOUND.row) break;
+    const { columns } = table.table;
+    const numbered = columns[0]?.type === 'number' ? columns[0] : null;
+    for (const row of liveRows(table.table)) {
+      const base = { moduleId: module.id, tableId: table.id, rowId: row.id, key: row.id };
+      if (isSection(row)) {
+        if (has(row.section)) found.row.push({ ...base, type: 'section', text: snippet(tidy(row.section), text), where: `Heading in ${table.title}` });
+        continue;
+      }
+      const column = columns.find((c) => has(cellText(c, row.cells[c.id])));
+      if (!column) continue;
+      // A number or a status says little by itself, so show what the row is about.
+      const main = columns.find((c) => c.type === 'text' && row.cells[c.id]);
+      const shown = column.type === 'text' || !main ? column : main;
+      const number = numbered && numbered !== shown && row.cells[numbered.id];
+      found.row.push({
+        ...base,
+        type: 'row',
+        text: snippet(tidy(cellText(shown, row.cells[shown.id])), text),
+        where: [table.title, number && `${numbered.name} ${number}`, column !== main && column !== numbered && `${column.name}${shown === column ? '' : `: ${cellText(column, row.cells[column.id])}`}`]
+          .filter(Boolean)
+          .join(' · '),
+      });
+    }
+  }
+  return Object.entries(MOST_FOUND).flatMap(([type, most]) => found[type].slice(0, most));
+}
+
 /** Rows that match the search and the chosen status, with the headings that still have rows under them. */
 export function visibleRows(table, { query = '', status = null } = {}) {
   const rows = liveRows(table);
@@ -174,6 +238,21 @@ export function parseDay(value) {
   return `${year}-${String(month).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
 }
 
+/** What gets stored for something typed into a column. Throws when it doesn't fit the column. */
+export function cleanValue(column, value) {
+  const text = String(value ?? '').replace(/\s+$/, '');
+  if (!text.trim()) return undefined;
+  if (column.type === 'status') return column.options.some((o) => o.id === text) ? text : undefined;
+  if (text.length > TABLE_LIMITS.cell) throw new Error(`Keep a cell under ${TABLE_LIMITS.cell} characters.`);
+  if (column.type === 'number' && !/^[-+]?[\d\s,.]*\d%?$/.test(text.trim())) throw new Error(`"${column.name}" takes numbers only.`);
+  if (column.type === 'date') {
+    const day = parseDay(text);
+    if (!day) throw new Error(`"${column.name}" takes dates only.`);
+    return day;
+  }
+  return column.type === 'number' ? text.trim() : text;
+}
+
 /** Throws with a message to show when the columns can't be used as they are. */
 export function checkColumns(columns) {
   if (!columns.length) throw new Error('A table needs at least one column.');
@@ -191,13 +270,14 @@ export function checkColumns(columns) {
   });
 }
 
-const cleanColumn = ({ id, name, type, options }) => ({
+export const cleanColumn = ({ id, name, type, options, width }) => ({
   id,
   name: tidy(name).slice(0, TABLE_LIMITS.name),
   type,
   ...(type === 'status'
     ? { options: options.map((o) => ({ id: o.id, label: tidy(o.label).slice(0, TABLE_LIMITS.label), color: o.color, done: !!o.done })) }
     : {}),
+  ...(width ? { width } : {}),
 });
 
 /** Changes a table's columns and statuses, and converts the cells of columns whose type changed. */

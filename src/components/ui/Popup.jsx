@@ -45,6 +45,8 @@ export function Popup({ anchor, onClose, onKey, modal = true, matchWidth = false
   // Before anything else on the page, so Escape closes this and not the dialog it is in.
   useEffect(() => {
     const onKeyDown = (e) => {
+      // With a dropdown open inside a popup, only the dropdown gets the keys.
+      if ([...document.querySelectorAll('[data-popup]')].at(-1) !== ref.current?.parentNode) return;
       const handled = e.key === 'Escape' ? (handlers.current.onClose(), true) : handlers.current.onKey?.(e);
       if (!handled) return;
       e.preventDefault();
