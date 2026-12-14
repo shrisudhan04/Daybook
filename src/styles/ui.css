@@ -966,6 +966,8 @@ input[type='datetime-local'].input {
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-pop);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
   font-size: var(--text-sm);
   animation: popup-in 120ms var(--ease);
 }
@@ -1036,6 +1038,7 @@ input[type='datetime-local'].input {
 }
 
 .picker-month__head {
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1054,6 +1057,36 @@ input[type='datetime-local'].input {
   font-size: var(--text-xs);
   font-weight: 600;
   color: var(--text-3);
+}
+
+.month-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -4px -8px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  color: inherit;
+}
+
+.month-button svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+.month-button:hover,
+.month-button[aria-expanded='true'] {
+  background: var(--surface-2);
+}
+
+.picker-months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-content: space-between;
+  width: 196px;
 }
 
 .picker-day,

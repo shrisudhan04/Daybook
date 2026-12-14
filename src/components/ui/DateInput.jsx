@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { addMonths, format, getDay, getDaysInMonth, startOfMonth } from 'date-fns';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { useClock } from '../../context/ClockContext';
 import { usePlanner } from '../../context/plannerContextObject';
 import { addDaysKey, fromDayKey, fullDate, isDayKey, isTimeString, toDayKey } from '../../utils/date';
 import { cx } from '../../utils/cx';
 import { Button, IconButton } from './Button';
+import { Column, MonthYear, monthKey } from './MonthYear';
 import { Popup } from './Popup';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -13,7 +14,7 @@ const HOUR_12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolved
 /** A phone would open its own date window; a mouse and keyboard can also type into the field. */
 const byTouch = () => window.matchMedia('(pointer: coarse)').matches;
 
-function Month({ day, cursor, todayKey, weekStartsOn, min, max, onMove, onPick }) {
+function Month({ day, cursor, todayKey, weekStartsOn, min, max, onMove, onPick, onTitle }) {
   const first = startOfMonth(fromDayKey(cursor));
   const blanks = (getDay(first) - weekStartsOn + 7) % 7;
   const days = Array.from({ length: getDaysInMonth(first) }, (_, i) => `${format(first, 'yyyy-MM')}-${pad(i + 1)}`);
@@ -21,7 +22,10 @@ function Month({ day, cursor, todayKey, weekStartsOn, min, max, onMove, onPick }
     <div className="picker-month">
       <div className="picker-month__head">
         <IconButton icon={ChevronLeft} size={16} label="Previous month" onClick={() => onMove(toDayKey(addMonths(first, -1)))} />
-        <strong aria-live="polite">{format(first, 'MMMM yyyy')}</strong>
+        <button type="button" tabIndex={-1} className="month-button" title="Choose month and year" onClick={onTitle}>
+          <span aria-live="polite">{format(first, 'MMMM yyyy')}</span>
+          <ChevronDown size={14} aria-hidden />
+        </button>
         <IconButton icon={ChevronRight} size={16} label="Next month" onClick={() => onMove(toDayKey(addMonths(first, 1)))} />
       </div>
       <div className="picker-month__grid">
@@ -47,31 +51,6 @@ function Month({ day, cursor, todayKey, weekStartsOn, min, max, onMove, onPick }
           </button>
         ))}
       </div>
-    </div>
-  );
-}
-
-function Column({ label, items, value, onPick }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const list = ref.current;
-    const on = list.querySelector('.is-selected');
-    if (on) list.scrollTop = on.offsetTop - (list.clientHeight - on.offsetHeight) / 2;
-  }, [value]);
-  return (
-    <div className="picker-column" ref={ref} role="group" aria-label={label}>
-      {items.map((x) => (
-        <button
-          key={x.value}
-          type="button"
-          tabIndex={-1}
-          className={cx('picker-cell', x.value === value && 'is-selected')}
-          aria-pressed={x.value === value}
-          onClick={() => onPick(x.value)}
-        >
-          {x.label}
-        </button>
-      ))}
     </div>
   );
 }
@@ -109,6 +88,7 @@ export function DateInput({ type = 'date', value, onChange, clearable = false, c
   const ref = useRef(null);
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState(todayKey);
+  const [byMonth, setByMonth] = useState(false); // months and years instead of days
 
   const [datePart, timePart] = type === 'time' ? ['', value] : type === 'date' ? [value, ''] : (value || '').split('T');
   const day = isDayKey(datePart) ? datePart : '';
@@ -120,6 +100,7 @@ export function DateInput({ type = 'date', value, onChange, clearable = false, c
   const show = () => {
     if (disabled) return;
     setCursor(inRange(day || todayKey));
+    setByMonth(false);
     setOpen(true);
   };
   const close = () => setOpen(false);
@@ -134,6 +115,13 @@ export function DateInput({ type = 'date', value, onChange, clearable = false, c
     if (e.key === 'Tab') {
       close();
       return false;
+    }
+    if (byMonth) {
+      const next = monthKey(e, cursor);
+      if (next) setCursor(inRange(next));
+      else if (e.key === 'Enter') setByMonth(false);
+      else return false;
+      return true;
     }
     if (e.key === 'Enter') {
       if (hasDate) pickDay(cursor);
@@ -199,7 +187,18 @@ export function DateInput({ type = 'date', value, onChange, clearable = false, c
           aria-label={type === 'time' ? 'Choose a time' : 'Choose a date'}
         >
           <div className="picker-body">
-            {hasDate && (
+            {hasDate && byMonth && (
+              <MonthYear
+                day={cursor}
+                min={min}
+                max={max}
+                onPick={(key, done) => {
+                  setCursor(inRange(key));
+                  if (done) setByMonth(false);
+                }}
+              />
+            )}
+            {hasDate && !byMonth && (
               <Month
                 day={day}
                 cursor={cursor}
@@ -209,9 +208,10 @@ export function DateInput({ type = 'date', value, onChange, clearable = false, c
                 max={max}
                 onMove={setCursor}
                 onPick={pickDay}
+                onTitle={() => setByMonth(true)}
               />
             )}
-            {hasTime && <TimeOfDay time={time} onPick={pickTime} />}
+            {hasTime && !byMonth && <TimeOfDay time={time} onPick={pickTime} />}
           </div>
           <div className="picker-foot">
             {clearable && value && (

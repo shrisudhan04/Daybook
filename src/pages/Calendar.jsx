@@ -12,6 +12,7 @@ import { CalendarReminder, indexByDay } from '../components/calendar/CalendarIte
 import { TaskRow } from '../components/tasks/TaskRow';
 import { Segmented } from '../components/ui/Segmented';
 import { Button, IconButton } from '../components/ui/Button';
+import { MonthYearButton } from '../components/ui/MonthYear';
 import { EmptyState } from '../components/ui/misc';
 import { rescheduleTask } from '../services/taskService';
 import { fromDayKey, fullDate, relativeDayInline, toDayKey } from '../utils/date';
@@ -53,8 +54,11 @@ export default function Calendar() {
   const step = (dir) => {
     const date = fromDayKey(cursor);
     const next = view === 'month' ? addMonths(date, dir) : view === 'week' ? addWeeks(date, dir) : addDays(date, dir);
-    setCursor(toDayKey(next));
-    if (view === 'day') setSelected(toDayKey(next));
+    goTo(toDayKey(next));
+  };
+  const goTo = (key) => {
+    setCursor(key);
+    if (view === 'day') setSelected(key);
   };
   const goToday = () => {
     setCursor(todayKey);
@@ -112,7 +116,9 @@ export default function Calendar() {
             Today
           </Button>
           <h2 className="cal-toolbar__title" aria-live="polite">
-            {title}
+            <MonthYearButton day={cursor} onChange={goTo}>
+              {title}
+            </MonthYearButton>
           </h2>
         </div>
         <Segmented label="Calendar view" value={view} onChange={setView} options={VIEWS} />
