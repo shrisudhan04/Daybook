@@ -83,7 +83,9 @@ export function mergeReminder(winner, loser) {
 }
 
 function mergeTask(winner, loser) {
-  const merged = { ...winner, reminder: mergeReminder(winner.reminder, loser.reminder) };
+  // A reminder of its own (utils/reminders.js) starts clean each time it moves to another time.
+  const moved = winner.kind === 'reminder' && (winner.dueDate !== loser.dueDate || winner.dueTime !== loser.dueTime);
+  const merged = { ...winner, reminder: moved ? winner.reminder : mergeReminder(winner.reminder, loser.reminder) };
   if (winner.dueDate === loser.dueDate && winner.dueTime === loser.dueTime) {
     merged.deadlineNotifiedFor = maxIso(winner.deadlineNotifiedFor, loser.deadlineNotifiedFor);
   }

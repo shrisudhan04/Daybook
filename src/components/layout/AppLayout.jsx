@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useMemo } from 'react';
 import {
-  CalendarDays, History, LayoutDashboard, ListTodo, Mic, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, StickyNote, Sun, Table2, Users,
+  AlarmClock, CalendarDays, LayoutDashboard, ListTodo, Mic, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, StickyNote, Sun, Table2, Users,
 } from 'lucide-react';
 import { WAKE_PHRASE } from '../../utils/voice';
 import { usePlanner } from '../../context/plannerContextObject';
@@ -22,7 +22,7 @@ const NAV = [
   { to: '/meetings', label: 'Meetings', icon: Users },
   { to: '/modules', label: 'Modules', icon: Table2 },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
-  { to: '/history', label: 'History', icon: History },
+  { to: '/reminders', label: 'Reminders', icon: AlarmClock },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -38,6 +38,7 @@ const TITLES = {
   '/meetings': 'Meetings',
   '/modules': 'Modules',
   '/calendar': 'Calendar',
+  '/reminders': 'Reminders',
   '/history': 'History',
   '/settings': 'Settings',
 };

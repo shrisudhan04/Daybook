@@ -116,7 +116,8 @@ export async function scheduleAlerts(alerts, shown = { open: [], theme: 'system'
           ring: !!a.alarm,
           kind: a.kind,
           label: a.label,
-          priority: a.priority,
+          priority: a.priority || '',
+          repeats: !!a.repeats,
         })),
       });
     }

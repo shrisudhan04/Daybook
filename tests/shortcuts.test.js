@@ -9,7 +9,11 @@ describe('menu keys', () => {
   });
 
   it('uses your own keys, and ignores what is not a key', () => {
-    expect(menuKeys({ notes: '3', meetings: '', history: 'F5', other: 'x' })).toMatchObject({ notes: '3', meetings: '', history: 'h' });
+    expect(menuKeys({ notes: '3', meetings: '', calendar: 'F5', other: 'x' })).toMatchObject({ notes: '3', meetings: '', calendar: 'c' });
+  });
+
+  it('leaves a later page without a key when you already use it', () => {
+    expect(menuKeys({ notes: 'r' })).toMatchObject({ notes: 'r', reminders: '' });
   });
 
   it('changes or removes a key', () => {

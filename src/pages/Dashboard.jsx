@@ -23,7 +23,7 @@ import { updateSettings } from '../services/settingsService';
 const PRIORITY_LIMIT = 8;
 
 export default function Dashboard() {
-  const { tasks, notes, settings, loading, openTaskEditor, activeReminders } = usePlanner();
+  const { tasks, reminders, notes, settings, loading, openTaskEditor, activeReminders } = usePlanner();
   const { now, todayKey } = useClock();
   const toast = useToast();
   const navigate = useNavigate();
@@ -50,7 +50,7 @@ export default function Dashboard() {
     .slice(0, 6);
 
   const activeIds = new Set(activeReminders.map((t) => t.id));
-  const soon = tasks
+  const soon = [...tasks, ...reminders]
     .map((t) => ({ task: t, at: nextReminderAt(t) }))
     .filter(({ task, at }) => at && at > now && at - now < 48 * 3600000 && !activeIds.has(task.id))
     .sort((a, b) => a.at - b.at)
@@ -167,7 +167,7 @@ export default function Dashboard() {
           )}
           {!activeReminders.length && !soon.length && (
             <EmptyState icon={Bell} title="No reminders in the next two days" compact>
-              Set one from a task&apos;s Reminder field.
+              Set one on the Reminders page, or in a task.
             </EmptyState>
           )}
           {permission === 'default' && (

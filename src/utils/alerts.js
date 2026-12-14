@@ -1,5 +1,6 @@
 import { dueAt, isOpen, nextReminderAt } from './taskLogic';
-import { formatTime } from './date';
+import { atTime, formatTime } from './date';
+import { isReminder, laterRings, repeats, ringLine } from './reminders';
 
 /** How far ahead alerts are handed to the OS. iPhone holds at most 64, so the list is also capped. */
 export const ALERT_HORIZON_MS = 14 * 24 * 60 * 60 * 1000;
@@ -24,6 +25,33 @@ function beforeLabel(minutes) {
 }
 
 /**
+ * The times one of the Reminders page's reminders goes off. A repeating one is handed over for every day
+ * ahead, so it keeps ringing while Daybook stays closed; each of its days has its own key.
+ */
+function reminderAlerts(row, now, until) {
+  const times = [];
+  const next = nextReminderAt(row);
+  if (next && next > now && next.getTime() <= until && row.reminder.firedFor !== next.toISOString()) times.push([row.dueDate, next]);
+  if (repeats(row)) for (const day of laterRings(row, now, until)) times.push([day, atTime(day, row.dueTime)]);
+  return times.map(([day, at]) => {
+    const key = repeats(row) ? `r:${row.id}@${day}` : `r:${row.id}`;
+    return {
+      key,
+      id: alertNumber(key),
+      kind: 'reminder',
+      alarm: !!row.reminder.alarm,
+      label: row.reminder.alarm ? 'Alarm' : 'Reminder',
+      taskId: row.id,
+      taskTitle: row.title,
+      repeats: repeats(row),
+      at: at.toISOString(),
+      title: `Reminder: ${row.title}`,
+      body: ringLine(row),
+    };
+  });
+}
+
+/**
  * Every reminder and deadline warning still to come, for the OS to deliver even
  * when Daybook is closed. The same wording as the in-app notifications.
  * Each task has at most one of each kind, so an alert's key never changes for a
@@ -34,6 +62,10 @@ export function upcomingAlerts(tasks, settings, now = new Date(), horizonMs = AL
   const alerts = [];
   for (const task of tasks || []) {
     if (!isOpen(task) || task.deletedAt) continue;
+    if (isReminder(task)) {
+      alerts.push(...reminderAlerts(task, now, until));
+      continue;
+    }
 
     const at = nextReminderAt(task);
     if (at && at.getTime() > now.getTime() && at.getTime() <= until && task.reminder.firedFor !== at.toISOString()) {

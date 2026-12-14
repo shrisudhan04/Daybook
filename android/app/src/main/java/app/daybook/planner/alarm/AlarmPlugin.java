@@ -69,7 +69,7 @@ public class AlarmPlugin extends Plugin {
     }
 
     /**
-     * {alarms: [{id, at, title, body, taskId, ring, kind, label, priority}], open: [task ids], theme}.
+     * {alarms: [{id, at, title, body, taskId, ring, kind, label, priority, repeats}], open: [task ids], theme}.
      * What is on screen about a task that is not in open any more is taken away.
      */
     @PluginMethod

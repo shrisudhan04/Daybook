@@ -5,6 +5,8 @@ import { showNotification } from '../services/notificationService';
 import { deliversInBackground } from '../platform/alerts';
 import { dueAt, isOpen, isReminderActive, nextReminderAt } from '../utils/taskLogic';
 import { formatTime } from '../utils/date';
+import { isReminder, missedUntil, ringLine } from '../utils/reminders';
+import { catchUp } from '../services/reminderService';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -31,6 +33,10 @@ export function useReminderEngine(tasks, settings, { onOpenTask, toast }) {
 
     for (const task of tasks) {
       if (!isOpen(task)) continue;
+      if (missedUntil(task, now)) {
+        catchUp(task.id, now).catch(() => {}); // goes off for its newer time once that is saved
+        continue;
+      }
 
       const at = nextReminderAt(task);
       if (at && at <= now) {
@@ -42,7 +48,7 @@ export function useReminderEngine(tasks, settings, { onOpenTask, toast }) {
           // Reminders missed by more than a day still land in the tray, without a burst of notifications.
           if (browser && now - at < DAY_MS) {
             showNotification(`Reminder: ${task.title}`, {
-              body: task.dueTime ? `Due ${formatTime(task.dueTime)}` : task.description?.slice(0, 120) || 'Open Daybook to act on it.',
+              body: isReminder(task) ? ringLine(task) : task.dueTime ? `Due ${formatTime(task.dueTime)}` : task.description?.slice(0, 120) || 'Open Daybook to act on it.',
               tag: `reminder-${task.id}`,
               onClick: () => onOpenTask(task.id),
             });
@@ -50,7 +56,7 @@ export function useReminderEngine(tasks, settings, { onOpenTask, toast }) {
         }
       }
 
-      if (settings.deadlineWarningMin > 0 && task.dueTime) {
+      if (settings.deadlineWarningMin > 0 && task.dueTime && !isReminder(task)) {
         const due = dueAt(task);
         const left = due - now;
         if (left > 0 && left <= settings.deadlineWarningMin * 60000) {

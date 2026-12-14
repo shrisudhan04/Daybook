@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { deliversInBackground, onAlertOpened, scheduleAlerts } from '../platform/alerts';
 import { upcomingAlerts } from '../utils/alerts';
-import { isOpen } from '../utils/taskLogic';
+import { isOpen, isReminderActive } from '../utils/taskLogic';
+import { isReminder } from '../utils/reminders';
 import { setTaskDone, snoozeReminder } from '../services/taskService';
 
 const SNOOZE_MS = 10 * 60 * 1000;
@@ -12,7 +13,8 @@ const TOP_UP_MS = 60 * 60 * 1000;
 function schedule(tasks, settings) {
   const on = settings.browserNotifications;
   return scheduleAlerts(on ? upcomingAlerts(tasks, settings) : [], {
-    open: on ? tasks.filter((t) => isOpen(t) && !t.deletedAt).map((t) => t.id) : [],
+    // A reminder of its own only belongs on screen while it is going off.
+    open: on ? tasks.filter((t) => isOpen(t) && !t.deletedAt && (!isReminder(t) || isReminderActive(t))).map((t) => t.id) : [],
     theme: settings.theme,
   });
 }

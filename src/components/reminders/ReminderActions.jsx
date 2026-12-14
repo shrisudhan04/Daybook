@@ -3,6 +3,7 @@ import { addDays, addMinutes, setHours, setMinutes, startOfDay } from 'date-fns'
 import { AlarmClock, Check, ChevronDown, X } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { dismissReminder, setTaskDone, snoozeReminder } from '../../services/taskService';
+import { isReminder } from '../../utils/reminders';
 import { Button } from '../ui/Button';
 import { Popup } from '../ui/Popup';
 
@@ -60,10 +61,12 @@ export function ReminderButtons({ task, size = 'sm' }) {
   return (
     <div className="reminder-buttons">
       <SnoozeMenu task={task} size={size} />
-      <Button size={size} icon={X} onClick={run(() => dismissReminder(task.id), null)}>
-        Dismiss
-      </Button>
-      <Button size={size} variant="primary" icon={Check} onClick={run(() => setTaskDone(task.id, true), `Completed "${task.title}".`)}>
+      {!isReminder(task) && (
+        <Button size={size} icon={X} onClick={run(() => dismissReminder(task.id), null)}>
+          Dismiss
+        </Button>
+      )}
+      <Button size={size} variant="primary" icon={Check} onClick={run(() => setTaskDone(task.id, true), isReminder(task) ? null : `Completed "${task.title}".`)}>
         Done
       </Button>
     </div>

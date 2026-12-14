@@ -8,15 +8,19 @@ export const MENU_SHORTCUTS = [
   { id: 'meetings', label: 'Meetings', to: '/meetings', key: 'm' },
   { id: 'modules', label: 'Modules', to: '/modules', key: 'u' },
   { id: 'calendar', label: 'Calendar', to: '/calendar', key: 'c' },
-  { id: 'history', label: 'History', to: '/history', key: 'h' },
+  { id: 'reminders', label: 'Reminders', to: '/reminders', key: 'r' },
   { id: 'settings', label: 'Settings', to: '/settings', key: 's' },
 ];
 
 const isKey = (k) => typeof k === 'string' && /^[a-z0-9]$/.test(k);
 
 /** { id: key } for the whole menu: your own choices (settings.shortcuts, '' for no key) over the standard keys. */
-export const menuKeys = (chosen) =>
-  Object.fromEntries(MENU_SHORTCUTS.map(({ id, key }) => [id, isKey(chosen?.[id]) || chosen?.[id] === '' ? chosen[id] : key]));
+export function menuKeys(chosen) {
+  const own = (id) => isKey(chosen?.[id]) || chosen?.[id] === '';
+  const taken = MENU_SHORTCUTS.filter((s) => own(s.id)).map((s) => chosen[s.id]);
+  // A page added later gets no key when you already use its standard one for something else.
+  return Object.fromEntries(MENU_SHORTCUTS.map(({ id, key }) => [id, own(id) ? chosen[id] : taken.includes(key) ? '' : key]));
+}
 
 /** The choices after giving one menu item another key ('' for none). Throws when the key can't be used. */
 export function chooseKey(chosen, id, pressed) {

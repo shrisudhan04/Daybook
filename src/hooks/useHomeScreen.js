@@ -18,7 +18,7 @@ export function useHomeScreen(tasks, settings, todayKey, { openQuickAdd, toast }
       const ticks = await takeWidgetTicks();
       for (const tick of ticks) {
         try {
-          await setTaskDone(tick.taskId, tick.done);
+          await setTaskDone(tick.taskId, tick.done, tick.at ? new Date(tick.at) : undefined);
         } catch {
           // The task was deleted meanwhile: nothing to tick.
         }

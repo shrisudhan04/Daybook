@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  BellRing, Check, Database, Download, Info, Keyboard, Mic, Monitor, Moon, Palette, Pencil, Plus, RotateCcw, Smartphone, Sun, Tags, Trash2, Upload, User, Volume2, X,
+  BellRing, Check, Database, Download, History, Info, Keyboard, Mic, Monitor, Moon, Palette, Pencil, Plus, RotateCcw, Smartphone, Sun, Tags, Trash2, Upload, User, Volume2, X,
 } from 'lucide-react';
 import { db } from '../db/database';
 import { usePlanner } from '../context/plannerContextObject';
@@ -51,7 +52,8 @@ import { noteTitle } from '../utils/notes';
 import { meetingTitle } from '../utils/meetings';
 import { plural } from '../utils/cx';
 
-const TRASH_KINDS = { task: 'Task', note: 'Note', meeting: 'Meeting', module: 'Module', table: 'Table' };
+const TRASH_KINDS = { task: 'Task', reminder: 'Reminder', note: 'Note', meeting: 'Meeting', module: 'Module', table: 'Table' };
+const isTaskRow = (item) => item.kind === 'task' || item.kind === 'reminder';
 const isModulePart = (item) => item.kind === 'module' || item.kind === 'table';
 
 const DEADLINE_WARNINGS = [
@@ -178,16 +180,17 @@ function updateHint(update) {
 }
 
 export default function Settings() {
-  const { settings, tasks, notes, voice, update } = usePlanner();
+  const { settings, tasks, reminders, notes, voice, update } = usePlanner();
   const { todayKey } = useClock();
   const toast = useToast();
+  const navigate = useNavigate();
   const fileRef = useRef(null);
   const [newCategory, setNewCategory] = useState('');
   const [categoryError, setCategoryError] = useState('');
   const [permission, setPermission] = useState(() => (platform === 'web' ? notificationPermission() : 'default'));
   const [exactAlarms, setExactAlarms] = useState(true);
   const [alarmScreen, setAlarmScreen] = useState(true);
-  const hasAlarms = tasks.some((t) => t.reminder?.alarm && t.reminder.mode !== 'none');
+  const hasAlarms = [...tasks, ...reminders].some((t) => t.reminder?.alarm && t.reminder.mode !== 'none');
 
   useEffect(() => {
     const check = () => {
@@ -207,7 +210,7 @@ export default function Settings() {
   const trashedTasks = useLiveQuery(() => db.tasks.filter((t) => !!t.deletedAt).toArray(), []) || [];
   const trashedNotes = useLiveQuery(() => db.notes.filter((n) => !!n.deletedAt).toArray(), []) || [];
   const trash = [
-    ...trashedTasks.map((t) => ({ kind: 'task', id: t.id, title: t.title, deletedAt: t.deletedAt })),
+    ...trashedTasks.map((t) => ({ kind: t.kind || 'task', id: t.id, title: t.title, deletedAt: t.deletedAt })),
     ...trashedNotes.map((n) => ({
       kind: n.kind || 'note',
       id: n.id,
@@ -285,10 +288,10 @@ export default function Settings() {
   };
 
   const restore = (item) =>
-    (item.kind === 'task' ? restoreTask : isModulePart(item) ? restoreEntry : restoreNote)(item.id)
+    (isTaskRow(item) ? restoreTask : isModulePart(item) ? restoreEntry : restoreNote)(item.id)
       .then(() => toast.success(`Restored "${item.title}".`))
       .catch((err) => toast.error(err.message));
-  const purge = (item) => (item.kind === 'task' ? purgeTask : isModulePart(item) ? purgeEntry : purgeNote)(item.id).catch((err) => toast.error(err.message));
+  const purge = (item) => (isTaskRow(item) ? purgeTask : isModulePart(item) ? purgeEntry : purgeNote)(item.id).catch((err) => toast.error(err.message));
   const emptyTrash = async () => {
     try {
       await Promise.all(trash.map(purge));
@@ -529,6 +532,9 @@ export default function Settings() {
             </Button>
             <Button icon={Upload} onClick={() => fileRef.current?.click()}>
               Import backup
+            </Button>
+            <Button icon={History} onClick={() => navigate('/history')}>
+              Open history
             </Button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={pickFile} />
           </div>

@@ -111,7 +111,10 @@ function createCards({ state, save, onAction, alarmSound }) {
       priority,
       alarm: alarm === true,
     };
-    state.cards = [...state.cards.filter((c) => c.key !== card.key), card];
+    // A repeating reminder has a key for each day; only its latest card stays.
+    const same = (c) => c.key === card.key || (taskId && c.taskId === taskId && c.kind === kind);
+    for (const c of state.cards) if (same(c)) ringUntil.delete(c.key);
+    state.cards = [...state.cards.filter((c) => !same(c)), card];
     if (card.alarm) ringUntil.set(card.key, Date.now() + RING_FOR_MS);
     else chime = true;
     if (!taskId) setTimeout(() => remove((c) => c === card || c.key === card.key), NOTE_FOR_MS);

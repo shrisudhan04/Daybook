@@ -17,9 +17,11 @@ import { useAppUpdate } from '../hooks/useAppUpdate';
 import { rolloverTasks } from '../services/taskService';
 import { updateSettings } from '../services/settingsService';
 import { plural } from '../utils/cx';
+import { isReminder } from '../utils/reminders';
 import { MENU_SHORTCUTS, menuKeys } from '../utils/shortcuts';
 import { TaskEditorModal } from '../components/tasks/TaskEditorModal';
 import { QuickAddPalette } from '../components/tasks/QuickAddPalette';
+import { ReminderEditor } from '../components/reminders/ReminderEditor';
 import { ReminderTray } from '../components/reminders/ReminderTray';
 import { ShareSheet } from '../components/share/ShareSheet';
 import { UpdateDialog } from '../components/update/UpdateDialog';
@@ -34,7 +36,9 @@ import { startSync } from '../sync/syncService';
  */
 export function PlannerProvider({ children }) {
   const settings = useSettings();
-  const tasks = useLiveQuery(() => db.tasks.filter((t) => !t.deletedAt).toArray(), []);
+  const rows = useLiveQuery(() => db.tasks.filter((t) => !t.deletedAt).toArray(), []);
+  // The Reminders page's own reminders are stored with the tasks (utils/reminders.js) but are not tasks.
+  const [tasks, reminders] = useMemo(() => (rows ? [rows.filter((r) => !isReminder(r)), rows.filter(isReminder)] : []), [rows]);
   const allNotes = useLiveQuery(() => db.notes.filter((n) => !n.deletedAt).toArray(), []);
   // Meetings, modules and their tables are stored as notes but shown on their own pages.
   const [notes, meetings, modules, tables] = useMemo(
@@ -84,12 +88,13 @@ export function PlannerProvider({ children }) {
     setQuickAdd(null);
     setEditor({ taskId, defaults, key: Date.now() });
   }, []);
+  const openReminder = useCallback((id = null) => setEditor({ taskId: id, isReminder: true, key: Date.now() }), []);
   const closeTaskEditor = useCallback(() => setEditor(null), []);
   const openQuickAdd = useCallback((mode = 'task') => setQuickAdd(mode), []);
 
-  const activeReminders = useReminderEngine(tasks, settings, { onOpenTask: openTaskEditor, toast });
+  const activeReminders = useReminderEngine(rows, settings, { onOpenTask: openTaskEditor, toast });
   const voice = useVoiceAssistant(tasks, settings, todayKey, toast);
-  useAlertScheduler(tasks, settings, { onOpenTask: openTaskEditor, toast });
+  useAlertScheduler(rows, settings, { onOpenTask: openTaskEditor, toast });
   // The widget's + starts fresh: whatever editor was left open closes first.
   const quickAddFromWidget = useCallback(() => {
     setEditor(null);
@@ -107,29 +112,36 @@ export function PlannerProvider({ children }) {
     () => ({
       settings,
       tasks: tasks ?? [],
+      reminders: reminders ?? [],
       notes: notes ?? [],
       meetings: meetings ?? [],
       modules: modules ?? [],
       tables: tables ?? [],
       loading: tasks === undefined || notes === undefined || !settings.loaded,
       openTaskEditor,
+      openReminder,
       closeTaskEditor,
       openQuickAdd,
       activeReminders,
       voice,
       update,
     }),
-    [settings, tasks, notes, meetings, modules, tables, openTaskEditor, closeTaskEditor, openQuickAdd, activeReminders, voice, update],
+    [settings, tasks, reminders, notes, meetings, modules, tables, openTaskEditor, openReminder, closeTaskEditor, openQuickAdd, activeReminders, voice, update],
   );
 
-  const editingTask = editor?.taskId ? (tasks || []).find((t) => t.id === editor.taskId) : null;
+  // A card or notification only knows an id, so what it belongs to decides which editor opens.
+  const editing = editor?.taskId ? (rows || []).find((t) => t.id === editor.taskId) : null;
+  const forReminder = editing ? isReminder(editing) : editor?.isReminder;
 
   return (
     <PlannerContext.Provider value={value}>
       {children}
-      {editor && (editor.taskId === null || editingTask) && (
-        <TaskEditorModal key={editor.key} task={editingTask} defaults={editor.defaults} onClose={closeTaskEditor} />
-      )}
+      {editor && (editor.taskId === null || editing) &&
+        (forReminder ? (
+          <ReminderEditor key={editor.key} reminder={editing} onClose={closeTaskEditor} />
+        ) : (
+          <TaskEditorModal key={editor.key} task={editing} defaults={editor.defaults} onClose={closeTaskEditor} />
+        ))}
       {quickAdd && <QuickAddPalette mode={quickAdd} onModeChange={setQuickAdd} onClose={() => setQuickAdd(null)} />}
       <ReminderTray reminders={activeReminders} />
       {update.offer && update.latest && <UpdateDialog update={update} />}

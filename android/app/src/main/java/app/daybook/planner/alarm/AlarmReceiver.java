@@ -24,6 +24,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             AlarmStore.Alarm alarm = AlarmStore.find(context, id);
             if (alarm == null) return; // cancelled since it was scheduled
             AlarmStore.remove(context, id);
+            if (alarm.repeats) clearEarlier(context, alarm);
             AlarmNotifier.show(context, alarm);
         } else if (ACTION_STOP.equals(action)) {
             AlarmNotifier.stop(context, id);
@@ -34,12 +35,23 @@ public class AlarmReceiver extends BroadcastReceiver {
         }
     }
 
+    /** A repeating reminder that rings again replaces what is still on screen from its last time. */
+    private static void clearEarlier(Context context, AlarmStore.Alarm alarm) {
+        for (AlarmStore.Alarm old : AlarmStore.shown(context)) {
+            if (old.id != alarm.id && old.taskId.equals(alarm.taskId)) AlarmNotifier.stop(context, old.id);
+        }
+    }
+
     /** Ticks the task off the way the home-screen widget does: Daybook saves it when it next runs. */
     static void done(Context context, AlarmStore.Alarm alarm) {
         List<AlarmStore.Alarm> all = AlarmStore.load(context);
         all.addAll(AlarmStore.shown(context));
         all.add(alarm);
-        AlertCanceller.cancel(context, all.stream().filter((a) -> a.taskId.equals(alarm.taskId)).mapToInt((a) -> a.id).distinct().toArray());
+        // Done with a repeating reminder is done for that day: its other days still ring.
+        AlertCanceller.cancel(
+            context,
+            all.stream().filter((a) -> a.id == alarm.id || (!alarm.repeats && a.taskId.equals(alarm.taskId))).mapToInt((a) -> a.id).distinct().toArray()
+        );
         if (!alarm.taskId.isEmpty()) TodayWidget.tick(context, alarm.taskId, true);
     }
 

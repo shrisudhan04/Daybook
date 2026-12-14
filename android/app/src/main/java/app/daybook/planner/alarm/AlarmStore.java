@@ -27,6 +27,8 @@ final class AlarmStore {
         final String label;
         /** 'high', 'medium', 'low', or "" */
         final String priority;
+        /** One of the days of a repeating reminder; its other days are alarms of their own. */
+        final boolean repeats;
 
         private Alarm(JSONObject o, long at, boolean snoozed) {
             this.id = o.optInt("id");
@@ -40,6 +42,7 @@ final class AlarmStore {
             this.kind = o.optString("kind", "reminder");
             this.label = o.optString("label", "Alarm");
             this.priority = o.optString("priority");
+            this.repeats = o.optBoolean("repeats");
         }
 
         Alarm snoozedUntil(long when) {
@@ -58,7 +61,8 @@ final class AlarmStore {
                     .put("ring", ring)
                     .put("kind", kind)
                     .put("label", label)
-                    .put("priority", priority);
+                    .put("priority", priority)
+                    .put("repeats", repeats);
             } catch (JSONException e) {
                 throw new IllegalStateException(e); // cannot happen with these values
             }

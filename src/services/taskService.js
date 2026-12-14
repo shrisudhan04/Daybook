@@ -3,8 +3,10 @@ import { db } from '../db/database';
 import { newId } from '../utils/cx';
 import { fromDayKey, toDayKey } from '../utils/date';
 import { nextOccurrence } from '../utils/recurrence';
+import { isReminder } from '../utils/reminders';
 import { ValidationError, validateTask } from '../utils/validation';
 import { logActivity } from './activityService';
+import { finishReminder, setReminderOn } from './reminderService';
 import { recordTombstone } from '../sync/tracking';
 
 /**
@@ -104,11 +106,18 @@ function shiftReminder(reminder, fromDate, toDate) {
   return withAlarm({ mode: 'custom', customAt: at.toISOString() }, reminder.alarm);
 }
 
-/** Completing a repeating task schedules its next occurrence; reopening it takes that back. */
-export async function setTaskDone(id, done) {
+/**
+ * Completing a repeating task schedules its next occurrence; reopening it takes that back.
+ * `at` is when it was ticked, for ticks made while Daybook was closed.
+ */
+export async function setTaskDone(id, done, at = new Date()) {
   return db.transaction('rw', db.tasks, db.activity, db.tombstones, async () => {
     const task = await db.tasks.get(id);
     if (!task) throw new Error('This task no longer exists.');
+    if (isReminder(task)) {
+      await (done ? finishReminder(task, at) : setReminderOn(id, true));
+      return { spawned: null };
+    }
     const now = nowIso();
     if (done && task.status !== 'done') {
       const patch = { status: 'done', completedAt: now, updatedAt: now };
@@ -204,7 +213,7 @@ export async function rolloverTasks(todayKey) {
     const stale = await db.tasks
       .where('dueDate')
       .below(todayKey)
-      .filter((t) => t.status !== 'done' && !t.deletedAt && !t.carriedOver)
+      .filter((t) => t.status !== 'done' && !t.deletedAt && !t.carriedOver && !isReminder(t))
       .toArray();
     for (const task of stale) {
       await db.tasks.update(task.id, { carriedOver: true });
@@ -219,7 +228,7 @@ export async function softDeleteTask(id) {
     const task = await db.tasks.get(id);
     if (!task) return;
     await db.tasks.update(id, { deletedAt: nowIso() });
-    await logActivity('task_deleted', task);
+    if (!isReminder(task)) await logActivity('task_deleted', task);
   });
 }
 
@@ -228,7 +237,7 @@ export async function restoreTask(id) {
     const task = await db.tasks.get(id);
     if (!task) throw new Error('This task was deleted permanently.');
     await db.tasks.update(id, { deletedAt: null });
-    await logActivity('task_restored', task);
+    if (!isReminder(task)) await logActivity('task_restored', task);
   });
 }
 

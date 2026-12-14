@@ -1,0 +1,130 @@
+/* The Reminders page */
+.page--reminders {
+  max-width: 860px;
+}
+
+.reminders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.alarm-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.alarm-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.alarm-row:last-child {
+  border-bottom: 0;
+}
+
+.alarm-row__open {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  text-align: left;
+}
+
+.alarm-row__open:hover {
+  background: var(--surface-2);
+}
+
+.alarm-row__time {
+  flex: none;
+  min-width: 5.2em;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.alarm-row__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.alarm-row__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.alarm-row__when {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.alarm-row__when svg {
+  flex: none;
+}
+
+.alarm-row.is-off :is(.alarm-row__time, .alarm-row__title) {
+  color: var(--text-3);
+}
+
+.alarm-row.is-ringing .alarm-row__when {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.alarm-row .reminder-buttons {
+  width: 100%;
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.reminder-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.day-picker {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.day-picker__day {
+  height: 38px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+
+.day-picker__day:hover {
+  border-color: var(--accent);
+}
+
+.day-picker__day.is-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+@media (max-width: 560px) {
+  .alarm-row__open {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding-inline: 0;
+  }
+}

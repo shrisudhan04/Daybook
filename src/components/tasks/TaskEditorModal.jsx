@@ -19,16 +19,9 @@ import { Button, IconButton } from '../ui/Button';
 import { DateInput } from '../ui/DateInput';
 import { Field } from '../ui/Field';
 import { Select } from '../ui/Select';
-import { platform } from '../../platform/alerts';
+import { AlarmToggle } from '../reminders/AlarmToggle';
 import { Segmented } from '../ui/Segmented';
 import { TaskCheck } from '../ui/TaskCheck';
-
-const ALARM_HINT =
-  platform === 'android'
-    ? 'Rings with your alarm sound until you stop or snooze it, even on the lock screen.'
-    : platform === 'electron'
-      ? 'Rings on this computer until you dismiss it.'
-      : 'Rings like an alarm in the Android and Windows apps. Here it shows as a normal reminder.';
 
 function toDraft(task) {
   const r = task.reminder || { mode: 'none' };
@@ -362,23 +355,7 @@ export function TaskEditorModal({ task, defaults = {}, onClose }) {
           )}
         </div>
         {draft.reminder.mode !== 'none' && (
-          <div className="alarm-toggle">
-            <BellRing size={16} aria-hidden />
-            <span className="alarm-toggle__text">
-              <span className="alarm-toggle__title" id="alarm-label">Ring as an alarm</span>
-              <span className="hint">{ALARM_HINT}</span>
-            </span>
-            <button
-              type="button"
-              role="switch"
-              className="switch"
-              aria-checked={!!draft.reminder.alarm}
-              aria-labelledby="alarm-label"
-              onClick={() => set({ reminder: { ...draft.reminder, alarm: !draft.reminder.alarm } })}
-            >
-              <span className="switch__thumb" />
-            </button>
-          </div>
+          <AlarmToggle on={!!draft.reminder.alarm} onChange={(alarm) => set({ reminder: { ...draft.reminder, alarm } })} />
         )}
         {reminderPreview && !errors.reminder && (
           <p className={cx('reminder-preview', reminderPreview < now && 'is-past')}>
