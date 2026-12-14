@@ -10,6 +10,7 @@ import { BarList, StackedBarChart } from '../components/charts/StackedBarChart';
 import { TaskRow } from '../components/tasks/TaskRow';
 import { Segmented } from '../components/ui/Segmented';
 import { Button, IconButton } from '../components/ui/Button';
+import { DateInput } from '../components/ui/DateInput';
 import { EmptyState, Panel } from '../components/ui/misc';
 import { ACTIVITY_LABELS, activityForDay } from '../services/activityService';
 import { RANGES, completedByCategory, productivity, streak } from '../utils/stats';
@@ -118,12 +119,11 @@ export default function History() {
         action={
           <div className="lookback__nav">
             <IconButton icon={ChevronLeft} label="Previous day" onClick={() => setDay((d) => addDaysKey(d, -1))} />
-            <input
-              type="date"
-              className="input input--sm"
+            <DateInput
+              className="input--sm"
               value={day}
               max={todayKey}
-              onChange={(e) => e.target.value && setDay(e.target.value)}
+              onChange={(key) => key && setDay(key)}
               aria-label="Choose a day"
             />
             <IconButton icon={ChevronRight} label="Next day" onClick={() => setDay((d) => addDaysKey(d, 1))} disabled={day >= todayKey} />

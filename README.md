@@ -251,3 +251,10 @@ supabase/schema.sql       cloud table, security rules and push function
 scripts/make-icons.mjs    renders the PNG icons (npm run icons)
 tests/                    Vitest
 ```
+
+## Dropdowns, dates and the alarm sound
+
+Dropdowns, suggestions and date and time pickers are Daybook's own (`src/components/ui/Select.jsx`, `DateInput.jsx`), so they follow
+the theme on every device. Use them instead of `<select>`, `<datalist>` and date inputs.
+
+**Settings → Alarm sound** chooses what alarms ring with. Each device has its own sounds, so the choice is not synced.

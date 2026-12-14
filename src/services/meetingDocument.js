@@ -1,6 +1,5 @@
 import { activeQuestions, answerOf, meetingTitle } from '../utils/meetings';
 import { questionRuns, trimFormatted } from '../utils/questionFormat';
-import { formatTime, fullDate } from '../utils/date';
 
 /** The app's text colours on white paper (the same mix as .q-color in meetings.css). */
 const COLORS = { 1: '236BBE', 2: 'C86231', 3: '059A81', 4: 'C78C0B', 5: 'C36D95', 6: '05751D', 7: '5A44C0', 8: 'C23F44' };
@@ -32,12 +31,6 @@ export async function questionsDocument(m, { includeAnswered = false } = {}) {
   const line = (children, after = 60) => new Paragraph({ children, indent: { left: INDENT }, spacing: { after } });
   const note = (text) => new TextRun({ text, color: GREY, italics: true });
   const label = (text) => new TextRun({ text: `${text} `, bold: true, color: GREY });
-
-  const { date, time, attendees = [] } = m.meeting || {};
-  const details = [
-    [date && fullDate(date), time && formatTime(time)].filter(Boolean).join(', '),
-    attendees.length && `Attendees: ${attendees.join(', ')}`,
-  ].filter(Boolean);
 
   const questions = questionsToExport(m, includeAnswered).flatMap((q) => {
     const below = [];
@@ -87,7 +80,6 @@ export async function questionsDocument(m, { includeAnswered = false } = {}) {
               children: [new TextRun({ text: meetingTitle(m), bold: true, size: 36, font: 'Calibri' })],
               spacing: { after: 80 },
             }),
-            ...details.map((text) => new Paragraph({ children: [new TextRun({ text, color: GREY })], spacing: { after: 40 } })),
             new Paragraph({
               heading: HeadingLevel.HEADING_1,
               children: [

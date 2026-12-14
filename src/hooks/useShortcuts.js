@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 const isTyping = (el) =>
-  el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+  el && (el.isContentEditable || ['INPUT', 'TEXTAREA'].includes(el.tagName) || el.getAttribute?.('role') === 'combobox');
 
 /**
  * Global single-key shortcuts. Keys are ignored while typing in a field or when a

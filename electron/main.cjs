@@ -37,7 +37,17 @@ let tray = null;
 let quitting = false;
 
 const stateFile = () => path.join(app.getPath('userData'), 'desktop-state.json');
-let state = { alerts: [], fired: {}, toldAboutTray: false, autostartSet: false };
+/** The looping sounds Windows has for alarms (Alarm, Alarm2 … Call10), and the file each one plays. */
+const ALARM_SOUNDS = [['Alarm', 'Alarm', 'Alarm'], ['Call', 'Ringtone', 'Ring']].flatMap(([event, title, file]) =>
+  Array.from({ length: 10 }, (_, i) => ({
+    id: i ? `${event}${i + 1}` : event,
+    title: `${title} ${i + 1}`,
+    file: `${file}${String(i + 1).padStart(2, '0')}.wav`,
+  })),
+);
+const alarmSound = (id) => ALARM_SOUNDS.find((s) => s.id === id) || ALARM_SOUNDS[0];
+
+let state = { alerts: [], fired: {}, toldAboutTray: false, autostartSet: false, alarmSound: 'Alarm' };
 
 function loadState() {
   try {
@@ -85,7 +95,7 @@ function alarmToast({ title, taskTitle, body }) {
       <image placement="appLogoOverride" hint-crop="circle" src="${xml(icon)}"/>
     </binding>
   </visual>
-  <audio src="ms-winsoundevent:Notification.Looping.Alarm" loop="true"/>
+  <audio src="ms-winsoundevent:Notification.Looping.${alarmSound(state.alarmSound).id}" loop="true"/>
   <actions>
     <action activationType="system" arguments="snooze" content=""/>
     <action activationType="system" arguments="dismiss" content=""/>
@@ -224,6 +234,10 @@ app.whenReady().then(() => {
 
   protocol.handle('app', (request) => {
     const { pathname } = new URL(request.url);
+    if (pathname.startsWith('/alarm-sound/')) {
+      const { file: wav } = alarmSound(pathname.slice('/alarm-sound/'.length));
+      return net.fetch(pathToFileURL(path.join(process.env.SystemRoot || 'C:\\Windows', 'Media', wav)).toString());
+    }
     let file = path.normalize(path.join(DIST, decodeURIComponent(pathname)));
     // Unknown paths get index.html, so client-side routes like /tasks work on reload.
     if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
@@ -246,6 +260,14 @@ app.whenReady().then(() => {
       }));
     saveState();
     checkAlerts();
+  });
+  ipcMain.handle('alarm:sounds', () => ({
+    sounds: ALARM_SOUNDS.map(({ id, title }) => ({ id, title })),
+    current: alarmSound(state.alarmSound).id,
+  }));
+  ipcMain.handle('alarm:set-sound', (_event, id) => {
+    state.alarmSound = alarmSound(id).id;
+    saveState();
   });
   ipcMain.on('alerts:notify', (_event, n) => notify({ title: String(n?.title || 'Daybook'), body: String(n?.body || '') }));
 

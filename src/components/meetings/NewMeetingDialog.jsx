@@ -7,6 +7,7 @@ import { durationLabel, MEETING_TEMPLATES, nextHalfHour } from '../../utils/meet
 import { addDaysKey } from '../../utils/date';
 import { cx } from '../../utils/cx';
 import { Button } from '../ui/Button';
+import { DateInput } from '../ui/DateInput';
 import { Field } from '../ui/Field';
 import { Modal } from '../ui/Modal';
 import { AttendeeInput } from './People';
@@ -129,8 +130,8 @@ export function NewMeetingDialog({ people, onClose, onCreated }) {
             ))}
           </div>
           <div className="new-meeting__when">
-            <input className="input" type="date" aria-label="Date" value={form.date} required onChange={(e) => set({ date: e.target.value })} />
-            <input className="input" type="time" aria-label="Time" value={form.time} onChange={(e) => set({ time: e.target.value })} />
+            <DateInput aria-label="Date" value={form.date} required onChange={(date) => set({ date })} />
+            <DateInput type="time" aria-label="Time" clearable value={form.time} onChange={(time) => set({ time })} />
           </div>
         </div>
 

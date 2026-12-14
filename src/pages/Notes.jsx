@@ -7,6 +7,7 @@ import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
 import { NoteEditor } from '../components/notes/NoteEditor';
 import { Button } from '../components/ui/Button';
+import { Select } from '../components/ui/Select';
 import { CategoryTag, EmptyState } from '../components/ui/misc';
 import { Segmented } from '../components/ui/Segmented';
 import { createNote } from '../services/noteService';
@@ -162,35 +163,26 @@ export default function Notes() {
             />
 
             <div className="notes-list__filters">
-              <select
-                className="input input--sm"
+              <Select
+                className="input--sm"
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
+                onChange={setCategory}
                 aria-label="Filter by category"
-              >
-                <option value="all">Any category</option>
-                {settings.categories.map((c) => (
-                  <option key={c.name} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-                <option value="none">No category</option>
-              </select>
+                options={[
+                  { value: 'all', label: 'Any category' },
+                  ...settings.categories.map((c) => ({ value: c.name, label: c.name })),
+                  { value: 'none', label: 'No category' },
+                ]}
+              />
 
-              <select
-                className="input input--sm"
+              <Select
+                className="input--sm"
                 value={tag}
-                onChange={(e) => setTag(e.target.value)}
+                onChange={setTag}
                 aria-label="Filter by tag"
                 disabled={!allTags.length}
-              >
-                <option value="">{allTags.length ? 'Any tag' : 'No tags yet'}</option>
-                {allTags.map((t) => (
-                  <option key={t} value={t}>
-                    #{t}
-                  </option>
-                ))}
-              </select>
+                options={[{ value: '', label: allTags.length ? 'Any tag' : 'No tags yet' }, ...allTags.map((t) => ({ value: t, label: `#${t}` }))]}
+              />
             </div>
 
             {visible.length === 0 ? (

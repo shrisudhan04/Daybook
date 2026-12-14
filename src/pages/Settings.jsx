@@ -9,13 +9,15 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { Segmented } from '../components/ui/Segmented';
 import { Button, IconButton } from '../components/ui/Button';
 import { Field } from '../components/ui/Field';
+import { Select } from '../components/ui/Select';
+import { AlarmSound } from '../components/reminders/AlarmSound';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { CategoryDot, Panel } from '../components/ui/misc';
 import { addCategory, removeCategory, renameCategory, updateSettings } from '../services/settingsService';
 import { downloadJson, exportBackup, importBackup } from '../services/backupService';
 import { notificationPermission } from '../services/notificationService';
 import {
-  alarmStatus, alertPermission, deliversInBackground, exactAlarmsAllowed, notifyNow, openAlarmScreenSettings, openExactAlarmSettings, platform,
+  alarmsRing, alarmStatus, alertPermission, deliversInBackground, exactAlarmsAllowed, notifyNow, openAlarmScreenSettings, openExactAlarmSettings, platform,
   requestAlertPermission,
 } from '../platform/alerts';
 import { purgeTask, restoreTask } from '../services/taskService';
@@ -44,6 +46,14 @@ import { formatMoment } from '../utils/date';
 import { noteTitle } from '../utils/notes';
 import { meetingTitle } from '../utils/meetings';
 import { plural } from '../utils/cx';
+
+const DEADLINE_WARNINGS = [
+  { value: 0, label: "Don't warn me" },
+  { value: 15, label: '15 minutes before' },
+  { value: 30, label: '30 minutes before' },
+  { value: 60, label: '1 hour before' },
+  { value: 120, label: '2 hours before' },
+];
 
 function NameField({ value }) {
   const toast = useToast();
@@ -385,23 +395,16 @@ export default function Settings() {
           )}
           <div className="form-grid">
             <Field label="Warn me before a deadline" hint="For tasks with a due time.">
-              <select className="input" value={settings.deadlineWarningMin} onChange={(e) => set({ deadlineWarningMin: Number(e.target.value) })}>
-                <option value={0}>Don't warn me</option>
-                <option value={15}>15 minutes before</option>
-                <option value={30}>30 minutes before</option>
-                <option value={60}>1 hour before</option>
-                <option value={120}>2 hours before</option>
-              </select>
+              <Select value={settings.deadlineWarningMin} onChange={(deadlineWarningMin) => set({ deadlineWarningMin })} options={DEADLINE_WARNINGS} />
             </Field>
             <Field label="Default reminder for new tasks" hint="Applied to new tasks that have a due date.">
-              <select className="input" value={settings.defaultReminder} onChange={(e) => set({ defaultReminder: e.target.value })}>
-                {REMINDER_PRESETS.filter((o) => o.value !== 'custom').map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
+              <Select
+                value={settings.defaultReminder}
+                onChange={(defaultReminder) => set({ defaultReminder })}
+                options={REMINDER_PRESETS.filter((o) => o.value !== 'custom')}
+              />
             </Field>
+            {alarmsRing && <AlarmSound />}
           </div>
           <p className="hint">
             <BellRing size={12} aria-hidden />{' '}

@@ -2,6 +2,9 @@ package app.daybook.planner.alarm;
 
 import android.app.NotificationManager;
 import android.content.Intent;
+import android.database.Cursor;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -25,6 +28,8 @@ import org.json.JSONObject;
  */
 @CapacitorPlugin(name = "DaybookAlarm")
 public class AlarmPlugin extends Plugin {
+
+    private Ringtone sample;
 
     @Override
     public void load() {
@@ -83,6 +88,66 @@ public class AlarmPlugin extends Plugin {
         }
         result.put("fullScreen", fullScreen);
         call.resolve(result);
+    }
+
+    /** The phone's alarm sounds: {sounds: [{id, title}], current}. */
+    @PluginMethod
+    public void alarmSounds(PluginCall call) {
+        JSArray sounds = new JSArray();
+        sounds.put(new JSObject().put("id", "").put("title", "My phone's alarm sound"));
+        Uri chosen = AlarmNotifier.chosenSound(getContext());
+        RingtoneManager ringtones = new RingtoneManager(getContext());
+        ringtones.setType(RingtoneManager.TYPE_ALARM);
+        String current = "";
+        Cursor cursor = ringtones.getCursor();
+        while (cursor != null && cursor.moveToNext()) {
+            String id = ringtones.getRingtoneUri(cursor.getPosition()).toString();
+            sounds.put(new JSObject().put("id", id).put("title", cursor.getString(RingtoneManager.TITLE_COLUMN_INDEX)));
+            if (chosen != null && id.equals(chosen.toString())) current = id;
+        }
+        JSObject result = new JSObject();
+        result.put("sounds", sounds);
+        result.put("current", current);
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void setAlarmSound(PluginCall call) {
+        AlarmStore.setSound(getContext(), call.getString("id", ""));
+        AlarmNotifier.ensureChannel(getContext());
+        call.resolve();
+    }
+
+    /** Plays a sound at alarm volume until stopSample. */
+    @PluginMethod
+    public void playSample(PluginCall call) {
+        quiet();
+        String id = call.getString("id", "");
+        Uri uri = id.isEmpty() ? AlarmNotifier.alarmSound(getContext()) : Uri.parse(id);
+        sample = uri == null ? null : RingtoneManager.getRingtone(getContext(), uri);
+        if (sample == null) {
+            call.reject("the phone couldn't open it");
+            return;
+        }
+        sample.setAudioAttributes(AlarmNotifier.AS_ALARM);
+        sample.play();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stopSample(PluginCall call) {
+        quiet();
+        call.resolve();
+    }
+
+    private void quiet() {
+        if (sample != null) sample.stop();
+        sample = null;
+    }
+
+    @Override
+    protected void handleOnPause() {
+        quiet();
     }
 
     /** Opens Android's "Full-screen notifications" setting for Daybook (Android 14 and later). */

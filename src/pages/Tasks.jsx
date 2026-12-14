@@ -9,6 +9,8 @@ import { QuickAddTask } from '../components/tasks/QuickAddTask';
 import { TaskGroups } from '../components/tasks/TaskRow';
 import { Segmented } from '../components/ui/Segmented';
 import { Button } from '../components/ui/Button';
+import { DateInput } from '../components/ui/DateInput';
+import { Select } from '../components/ui/Select';
 import { EmptyState } from '../components/ui/misc';
 import { moveTasksToDay } from '../services/taskService';
 import {
@@ -34,6 +36,28 @@ const EMPTY = {
   completed: { icon: Inbox, title: 'Nothing completed yet', text: 'Completed tasks are kept here as your history.' },
   all: { icon: Inbox, title: 'No tasks yet', text: 'Add your first task above.' },
 };
+
+const STATUS_FILTER = [
+  { value: 'all', label: 'Any status' },
+  { value: 'open', label: 'Open' },
+  { value: 'done', label: 'Completed' },
+  { value: 'overdue', label: 'Overdue' },
+];
+const DATE_FILTER = [
+  { value: 'any', label: 'Any date' },
+  { value: 'today', label: 'Today' },
+  { value: 'tomorrow', label: 'Tomorrow' },
+  { value: 'next7', label: 'Next 7 days' },
+  { value: 'past', label: 'Before today' },
+  { value: 'nodate', label: 'No date' },
+  { value: 'range', label: 'Date range' },
+];
+const SORT_OPTIONS = [
+  { value: 'due', label: 'Due date' },
+  { value: 'priority', label: 'Priority' },
+  { value: 'created', label: 'Newest first' },
+  { value: 'title', label: 'Title' },
+];
 
 export default function Tasks() {
   const { tasks, settings, loading, openTaskEditor } = usePlanner();
@@ -134,68 +158,59 @@ export default function Tasks() {
         <div className="filter-bar__controls">
           <label className="select-label">
             <span>Status</span>
-            <select className="input input--sm" value={filters.status} onChange={(e) => setFilter({ status: e.target.value })}>
-              <option value="all">Any status</option>
-              <option value="open">Open</option>
-              <option value="done">Completed</option>
-              <option value="overdue">Overdue</option>
-            </select>
+            <Select
+              className="input--sm"
+              value={filters.status}
+              onChange={(status) => setFilter({ status })}
+              options={STATUS_FILTER}
+            />
           </label>
           <label className="select-label">
             <span>Priority</span>
-            <select className="input input--sm" value={filters.priority} onChange={(e) => setFilter({ priority: e.target.value })}>
-              <option value="all">Any priority</option>
-              {PRIORITIES.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+            <Select
+              className="input--sm"
+              value={filters.priority}
+              onChange={(priority) => setFilter({ priority })}
+              options={[{ value: 'all', label: 'Any priority' }, ...PRIORITIES]}
+            />
           </label>
           <label className="select-label">
             <span>Category</span>
-            <select className="input input--sm" value={filters.category} onChange={(e) => setFilter({ category: e.target.value })}>
-              <option value="all">Any category</option>
-              {settings.categories.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {c.name}
-                </option>
-              ))}
-              <option value="none">No category</option>
-            </select>
+            <Select
+              className="input--sm"
+              value={filters.category}
+              onChange={(category) => setFilter({ category })}
+              options={[
+                { value: 'all', label: 'Any category' },
+                ...settings.categories.map((c) => ({ value: c.name, label: c.name })),
+                { value: 'none', label: 'No category' },
+              ]}
+            />
           </label>
           <label className="select-label">
             <span>Date</span>
-            <select className="input input--sm" value={filters.date} onChange={(e) => setFilter({ date: e.target.value })}>
-              <option value="any">Any date</option>
-              <option value="today">Today</option>
-              <option value="tomorrow">Tomorrow</option>
-              <option value="next7">Next 7 days</option>
-              <option value="past">Before today</option>
-              <option value="nodate">No date</option>
-              <option value="range">Date range</option>
-            </select>
+            <Select
+              className="input--sm"
+              value={filters.date}
+              onChange={(date) => setFilter({ date })}
+              options={DATE_FILTER}
+            />
           </label>
           {filters.date === 'range' && (
             <>
               <label className="select-label">
                 <span>From</span>
-                <input type="date" className="input input--sm" value={filters.from} onChange={(e) => setFilter({ from: e.target.value })} />
+                <DateInput className="input--sm" clearable value={filters.from} onChange={(from) => setFilter({ from })} />
               </label>
               <label className="select-label">
                 <span>To</span>
-                <input type="date" className="input input--sm" value={filters.to} min={filters.from || undefined} onChange={(e) => setFilter({ to: e.target.value })} />
+                <DateInput className="input--sm" clearable value={filters.to} min={filters.from || undefined} onChange={(to) => setFilter({ to })} />
               </label>
             </>
           )}
           <label className="select-label">
             <span>Sort</span>
-            <select className="input input--sm" value={sortBy} onChange={(e) => setSortBy(e.target.value)} disabled={view === 'completed'}>
-              <option value="due">Due date</option>
-              <option value="priority">Priority</option>
-              <option value="created">Newest first</option>
-              <option value="title">Title</option>
-            </select>
+            <Select className="input--sm" value={sortBy} onChange={setSortBy} disabled={view === 'completed'} options={SORT_OPTIONS} />
           </label>
           {filtered && (
             <Button size="sm" variant="ghost" icon={X} onClick={() => setFilters(DEFAULT_FILTERS)}>

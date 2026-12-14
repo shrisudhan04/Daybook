@@ -192,6 +192,29 @@ export async function alarmStatus() {
   return alarmPlugin.status();
 }
 
+/* ---- The sound alarms ring with. Every device has its own sounds, so the choice stays on the device. ---- */
+
+/** { sounds: [{ id, title }], current }. On a phone, '' is the phone's own alarm sound. */
+export const alarmSounds = () => (alarmPlugin ? alarmPlugin.alarmSounds() : electron.alarmSounds());
+
+export const setAlarmSound = (id) => (alarmPlugin ? alarmPlugin.setAlarmSound({ id }) : electron.setAlarmSound(id));
+
+let sample = null;
+export async function stopAlarmSample() {
+  sample?.pause();
+  sample = null;
+  if (alarmPlugin) await alarmPlugin.stopSample();
+}
+
+/** Plays a sound until stopAlarmSample, to hear what it is. */
+export async function playAlarmSample(id) {
+  await stopAlarmSample();
+  if (alarmPlugin) return alarmPlugin.playSample({ id });
+  sample = new Audio(`app://daybook/alarm-sound/${encodeURIComponent(id)}`);
+  sample.loop = true; // some are only a few seconds long, and alarms repeat them too
+  return sample.play();
+}
+
 /** Android 14+: opens the setting that lets Daybook's alarm screen show over the lock screen. */
 export async function openAlarmScreenSettings() {
   await alarmPlugin?.openFullScreenSettings();

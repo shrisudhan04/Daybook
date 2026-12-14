@@ -28,16 +28,16 @@ describe('the Word document', () => {
   it('has only unanswered questions unless answered ones are included', async () => {
     const { id } = await meeting();
     const text = (await paragraphs(id)).map(textOf);
-    expect(text).toEqual(['Exemption', expect.stringContaining('2026'), 'Attendees: Priya', 'Open questions', 'When?', 'Waiting for Priya']);
+    expect(text).toEqual(['Exemption', 'Open questions', 'When?', 'Waiting for Priya']);
   });
 
   it('has every question with its formatted answer when they are', async () => {
     const { id } = await meeting();
     const list = await paragraphs(id, { includeAnswered: true });
-    expect(list.map(textOf).slice(3)).toEqual([
+    expect(list.map(textOf).slice(1)).toEqual([
       'Questions and answers', 'Who signs?\n\na) us', 'Answer: The board & us', 'When?', 'Not answered yet', 'Waiting for Priya',
     ]);
-    const runs = list[5].match(/<w:r>.*?<\/w:r>/gs);
+    const runs = list[3].match(/<w:r>.*?<\/w:r>/gs);
     expect(runs.find((r) => r.includes('board'))).toMatch(/<w:b\/>.*C23F44/);
     expect(runs.find((r) => r.includes('The '))).not.toContain('<w:b/>');
   });

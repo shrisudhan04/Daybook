@@ -6,11 +6,13 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.AssetFileDescriptor;
 import android.graphics.BitmapFactory;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import app.daybook.planner.R;
+import java.io.IOException;
 
 /**
  * Rings an alarm: a notification on a channel that plays the phone's alarm sound at alarm volume,
@@ -19,7 +21,8 @@ import app.daybook.planner.R;
 final class AlarmNotifier {
 
     // A channel's sound can't change once created, so a new sound means a new channel id.
-    static final String CHANNEL = "daybook_alarm_v1";
+    private static final String DEFAULT_CHANNEL = "daybook_alarm_v1";
+    private static final String CHOSEN_CHANNEL = "daybook_alarm_sound_";
     static final int ACCENT = 0xFF2F55D4;
     static final long RING_FOR_MS = 10 * 60 * 1000L;
     private static final long[] VIBRATION = { 0, 800, 600, 800, 600, 800 };
@@ -38,24 +41,43 @@ final class AlarmNotifier {
         return uri;
     }
 
-    static void ensureChannel(Context context) {
+    static final AudioAttributes AS_ALARM = new AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ALARM)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build();
+
+    /** The sound picked in Settings, or null for the phone's own, also when the picked one has gone from the phone. */
+    static Uri chosenSound(Context context) {
+        String id = AlarmStore.sound(context);
+        if (id.isEmpty()) return null;
+        Uri uri = Uri.parse(id);
+        try (AssetFileDescriptor file = context.getContentResolver().openAssetFileDescriptor(uri, "r")) {
+            return file == null ? null : uri;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Makes sure there is a channel with the right sound, removes those for other sounds, and returns its id. */
+    static String ensureChannel(Context context) {
         NotificationManager nm = context.getSystemService(NotificationManager.class);
-        if (nm.getNotificationChannel(CHANNEL) != null) return;
-        NotificationChannel channel = new NotificationChannel(CHANNEL, "Alarms", NotificationManager.IMPORTANCE_HIGH);
+        Uri chosen = chosenSound(context);
+        String id = chosen == null ? DEFAULT_CHANNEL : CHOSEN_CHANNEL + Integer.toHexString(chosen.toString().hashCode());
+        for (NotificationChannel other : nm.getNotificationChannels()) {
+            boolean alarm = other.getId().equals(DEFAULT_CHANNEL) || other.getId().startsWith(CHOSEN_CHANNEL);
+            if (alarm && !other.getId().equals(id)) nm.deleteNotificationChannel(other.getId());
+        }
+        if (nm.getNotificationChannel(id) != null) return id;
+        NotificationChannel channel = new NotificationChannel(id, "Alarms", NotificationManager.IMPORTANCE_HIGH);
         channel.setDescription("Reminders set to ring like an alarm clock");
-        channel.setSound(
-            alarmSound(context),
-            new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-        );
+        channel.setSound(chosen == null ? alarmSound(context) : chosen, AS_ALARM);
         channel.enableVibration(true);
         channel.setVibrationPattern(VIBRATION);
         channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         channel.enableLights(true);
         channel.setLightColor(ACCENT);
         nm.createNotificationChannel(channel);
+        return id;
     }
 
     /** The alarm's details travel with every intent about it, so Stop and Snooze work after it has left the store. */
@@ -88,14 +110,14 @@ final class AlarmNotifier {
     }
 
     static void ring(Context context, AlarmStore.Alarm alarm) {
-        ensureChannel(context);
+        String channel = ensureChannel(context);
         PendingIntent screen = PendingIntent.getActivity(
             context,
             alarm.id,
             screenIntent(context, alarm),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        Notification.Builder builder = new Notification.Builder(context, CHANNEL)
+        Notification.Builder builder = new Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_daybook)
             .setLargeIcon(BitmapFactory.decodeResource(context.getResources(), R.drawable.ic_notification_large))
             .setColor(ACCENT)

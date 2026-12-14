@@ -16,7 +16,9 @@ import { meetingTitle } from '../../utils/meetings';
 import { cx, newId } from '../../utils/cx';
 import { Modal } from '../ui/Modal';
 import { Button, IconButton } from '../ui/Button';
+import { DateInput } from '../ui/DateInput';
 import { Field } from '../ui/Field';
+import { Select } from '../ui/Select';
 import { platform } from '../../platform/alerts';
 import { Segmented } from '../ui/Segmented';
 import { TaskCheck } from '../ui/TaskCheck';
@@ -281,20 +283,19 @@ export function TaskEditorModal({ task, defaults = {}, onClose }) {
 
         <div className="form-grid">
           <Field label="Due date" error={errors.dueDate}>
-            <input
-              type="date"
-              className="input"
+            <DateInput
+              clearable
               value={draft.dueDate || ''}
-              onChange={(e) => set(e.target.value ? { dueDate: e.target.value } : { dueDate: null, dueTime: null })}
+              onChange={(dueDate) => set(dueDate ? { dueDate } : { dueDate: null, dueTime: null })}
             />
           </Field>
           <Field label="Time" error={errors.dueTime} hint={draft.dueDate ? 'Optional' : 'Pick a date first'}>
-            <input
+            <DateInput
               type="time"
-              className="input"
+              clearable
               value={draft.dueTime || ''}
               disabled={!draft.dueDate}
-              onChange={(e) => set({ dueTime: e.target.value || null })}
+              onChange={(dueTime) => set({ dueTime: dueTime || null })}
             />
           </Field>
         </div>
@@ -328,43 +329,34 @@ export function TaskEditorModal({ task, defaults = {}, onClose }) {
 
         <div className="form-grid">
           <Field label="Category">
-            <select className="input" value={draft.category || ''} onChange={(e) => set({ category: e.target.value || null })}>
-              <option value="">No category</option>
-              {settings.categories.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <Select
+              value={draft.category || ''}
+              onChange={(category) => set({ category: category || null })}
+              options={[{ value: '', label: 'No category' }, ...settings.categories.map((c) => ({ value: c.name, label: c.name }))]}
+            />
           </Field>
           <Field label="Repeat" error={errors.recurrence}>
-            <select className="input" value={draft.recurrence} onChange={(e) => set({ recurrence: e.target.value })}>
-              {RECURRENCE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+            <Select value={draft.recurrence} onChange={(recurrence) => set({ recurrence })} options={RECURRENCE_OPTIONS} />
           </Field>
         </div>
 
         <div className="form-grid">
           <Field label="Reminder" error={errors.reminder}>
-            <select className="input" value={reminderSelectValue(draft.reminder)} onChange={(e) => onReminderChange(e.target.value)}>
-              {REMINDER_PRESETS.map((o) => (
-                <option key={o.value} value={o.value} disabled={!draft.dueDate && o.value !== 'none' && o.value !== 'custom'}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+            <Select
+              value={reminderSelectValue(draft.reminder)}
+              onChange={onReminderChange}
+              options={REMINDER_PRESETS.map((o) => ({
+                ...o,
+                disabled: !draft.dueDate && o.value !== 'none' && o.value !== 'custom',
+              }))}
+            />
           </Field>
           {draft.reminder.mode === 'custom' && (
             <Field label="Remind me at">
-              <input
+              <DateInput
                 type="datetime-local"
-                className="input"
                 value={draft.reminder.customAt || ''}
-                onChange={(e) => set({ reminder: { ...draft.reminder, mode: 'custom', customAt: e.target.value } })}
+                onChange={(customAt) => set({ reminder: { ...draft.reminder, mode: 'custom', customAt } })}
               />
             </Field>
           )}
@@ -477,19 +469,13 @@ export function TaskEditorModal({ task, defaults = {}, onClose }) {
             )}
             <div className="linked-actions">
               {linkableNotes.length > 0 && (
-                <select
-                  className="input"
-                  value=""
+                <Select
+                  value={null}
+                  placeholder="Link an existing note"
                   aria-label="Link an existing note"
-                  onChange={(e) => e.target.value && linkNoteToTask(e.target.value, task.id).catch((er) => toast.error(er.message))}
-                >
-                  <option value="">Link an existing note</option>
-                  {linkableNotes.map((n) => (
-                    <option key={n.id} value={n.id}>
-                      {noteTitle(n)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(id) => linkNoteToTask(id, task.id).catch((er) => toast.error(er.message))}
+                  options={linkableNotes.map((n) => ({ value: n.id, label: noteTitle(n) }))}
+                />
               )}
               <Button icon={Link2} onClick={writeLinkedNote}>
                 Write a linked note

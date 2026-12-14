@@ -11,6 +11,7 @@ import { cx } from '../../utils/cx';
 import { RichTextEditor } from './RichTextEditor';
 import { TagInput } from './TagInput';
 import { IconButton } from '../ui/Button';
+import { Select } from '../ui/Select';
 
 const STATUS = {
   saved: { icon: Check, text: 'Saved' },
@@ -115,19 +116,13 @@ export function NoteEditor({ note, allTags, onClose }) {
       />
 
       <div className="note-editor__meta">
-        <select
-          className="input input--sm"
+        <Select
+          className="input--sm"
           value={note.category || ''}
-          onChange={(e) => saveNow({ category: e.target.value || null })}
+          onChange={(category) => saveNow({ category: category || null })}
           aria-label="Note category"
-        >
-          <option value="">No category</option>
-          {settings.categories.map((c) => (
-            <option key={c.name} value={c.name}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          options={[{ value: '', label: 'No category' }, ...settings.categories.map((c) => ({ value: c.name, label: c.name }))]}
+        />
         <TagInput tags={note.tags} suggestions={allTags} onChange={(tags) => saveNow({ tags })} />
       </div>
 
@@ -147,20 +142,14 @@ export function NoteEditor({ note, allTags, onClose }) {
           </span>
         ))}
         {linkable.length > 0 && (
-          <select
-            className="input input--sm link-select"
-            value=""
+          <Select
+            className="input--sm link-select"
+            value={null}
+            placeholder="Link a task"
             aria-label="Link a task to this note"
-            onChange={(e) => e.target.value && linkNoteToTask(note.id, e.target.value).catch((er) => toast.error(er.message))}
-          >
-            <option value="">Link a task</option>
-            {linkable.map((t) => (
-              <option key={t.id} value={t.id}>
-                {isOpen(t) ? '' : 'Done: '}
-                {t.title}
-              </option>
-            ))}
-          </select>
+            onChange={(id) => linkNoteToTask(note.id, id).catch((er) => toast.error(er.message))}
+            options={linkable.map((t) => ({ value: t.id, label: `${isOpen(t) ? '' : 'Done: '}${t.title}` }))}
+          />
         )}
       </div>
 

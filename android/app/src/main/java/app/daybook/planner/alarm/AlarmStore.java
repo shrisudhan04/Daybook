@@ -48,11 +48,21 @@ final class AlarmStore {
 
     private static final String PREFS = "daybook_alarms";
     private static final String KEY = "alarms";
+    private static final String SOUND = "sound";
 
     private AlarmStore() {}
 
     private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /** The address of the sound picked for alarms, or "" for the phone's own. */
+    static String sound(Context context) {
+        return prefs(context).getString(SOUND, "");
+    }
+
+    static void setSound(Context context, String uri) {
+        prefs(context).edit().putString(SOUND, uri).apply();
     }
 
     static synchronized List<Alarm> load(Context context) {

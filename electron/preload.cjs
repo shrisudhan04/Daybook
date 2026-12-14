@@ -6,6 +6,9 @@ contextBridge.exposeInMainWorld('daybookDesktop', {
   scheduleAlerts: (alerts) => ipcRenderer.send('alerts:schedule', alerts),
   /** Shows a notification now (the Settings test button). */
   notify: (notification) => ipcRenderer.send('alerts:notify', notification),
+  /** The Windows alarm sounds to choose from, and the one in use. */
+  alarmSounds: () => ipcRenderer.invoke('alarm:sounds'),
+  setAlarmSound: (id) => ipcRenderer.invoke('alarm:set-sound', id),
   /** Calls back with a task id when a notification is clicked. */
   onOpenTask(callback) {
     const handler = (_event, taskId) => callback(taskId);

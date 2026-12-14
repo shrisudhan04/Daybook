@@ -1,12 +1,12 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { Tag, X } from 'lucide-react';
 import { LIMITS } from '../../utils/validation';
+import { SuggestInput } from '../ui/Select';
 
 /** Tag chips. Enter or comma adds, Backspace on an empty field removes the last one. */
 export function TagInput({ tags, onChange, suggestions = [] }) {
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
-  const listId = useId();
 
   const add = (raw) => {
     const tag = raw.trim().replace(/^#/, '');
@@ -31,10 +31,11 @@ export function TagInput({ tags, onChange, suggestions = [] }) {
           </button>
         </span>
       ))}
-      <input
+      <SuggestInput
         className="tag-input__field"
         value={value}
-        list={listId}
+        suggestions={suggestions.filter((s) => !tags.includes(s))}
+        onPick={add}
         onChange={(e) => {
           const v = e.target.value;
           if (v.endsWith(',')) add(v.slice(0, -1));
@@ -55,13 +56,6 @@ export function TagInput({ tags, onChange, suggestions = [] }) {
         placeholder={tags.length ? 'Add tag' : 'Add tags'}
         aria-label="Add a tag"
       />
-      <datalist id={listId}>
-        {suggestions
-          .filter((s) => !tags.includes(s))
-          .map((s) => (
-            <option key={s} value={s} />
-          ))}
-      </datalist>
       {error && <p className="field__error tag-input__error">{error}</p>}
     </div>
   );

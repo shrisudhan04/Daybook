@@ -22,7 +22,9 @@ import { addDaysKey, formatMoment, formatTime, fullDate, relativeDay } from '../
 import { cx, plural } from '../../utils/cx';
 import { RichTextEditor } from '../notes/RichTextEditor';
 import { Button, IconButton } from '../ui/Button';
+import { DateInput } from '../ui/DateInput';
 import { Modal } from '../ui/Modal';
+import { Select, SuggestInput } from '../ui/Select';
 import { ActionItems, meetingTasks } from './ActionItems';
 import { Confetti, MeetingMode } from './MeetingMode';
 import { DURATIONS } from './NewMeetingDialog';
@@ -66,10 +68,11 @@ function AttendeeInput({ attendees, suggestions, onChange }) {
           </button>
         </span>
       ))}
-      <input
+      <SuggestInput
         className="tag-input__field"
         value={value}
-        list="attendee-suggestions"
+        suggestions={suggestions.filter((s) => !attendees.includes(s))}
+        onPick={add}
         onChange={(e) => (e.target.value.endsWith(',') ? add(e.target.value.slice(0, -1)) : setValue(e.target.value))}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
@@ -83,13 +86,6 @@ function AttendeeInput({ attendees, suggestions, onChange }) {
         placeholder={attendees.length ? 'Add someone' : 'Who is attending?'}
         aria-label="Add an attendee"
       />
-      <datalist id="attendee-suggestions">
-        {suggestions
-          .filter((s) => !attendees.includes(s))
-          .map((s) => (
-            <option key={s} value={s} />
-          ))}
-      </datalist>
     </div>
   );
 }
@@ -290,20 +286,20 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
       <div className="meeting-details">
         <label className="meeting-details__field">
           <span>Date</span>
-          <input
-            className="input input--sm"
-            type="date"
+          <DateInput
+            className="input--sm"
             value={m.meeting.date || ''}
-            onChange={(e) => e.target.value && saveDetails({ date: e.target.value })}
+            onChange={(date) => date && saveDetails({ date })}
           />
         </label>
         <label className="meeting-details__field">
           <span>Time</span>
-          <input
-            className="input input--sm"
+          <DateInput
+            className="input--sm"
             type="time"
+            clearable
             value={m.meeting.time || ''}
-            onChange={(e) => saveDetails({ time: e.target.value })}
+            onChange={(time) => saveDetails({ time })}
           />
         </label>
         <AttendeeInput
@@ -332,19 +328,12 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
         )}
         <label className="meeting-run__length">
           Planned length
-          <select
-            className="input input--sm"
+          <Select
+            className="input--sm"
             value={duration}
-            onChange={(e) => saveDetails({ duration: Number(e.target.value) })}
-          >
-            {[...new Set([...DURATIONS, duration])]
-              .sort((a, b) => a - b)
-              .map((min) => (
-                <option key={min} value={min}>
-                  {durationLabel(min)}
-                </option>
-              ))}
-          </select>
+            onChange={(min) => saveDetails({ duration: min })}
+            options={[...new Set([...DURATIONS, duration])].sort((a, b) => a - b).map((min) => ({ value: min, label: durationLabel(min) }))}
+          />
         </label>
       </div>
 
@@ -495,21 +484,19 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
           <div className="meeting-details">
             <label className="meeting-details__field">
               <span>Date</span>
-              <input
-                className="input"
-                type="date"
+              <DateInput
                 value={followUp.date}
                 data-autofocus
-                onChange={(e) => setFollowUp({ ...followUp, date: e.target.value })}
+                onChange={(date) => setFollowUp({ ...followUp, date })}
               />
             </label>
             <label className="meeting-details__field">
               <span>Time</span>
-              <input
-                className="input"
+              <DateInput
                 type="time"
+                clearable
                 value={followUp.time}
-                onChange={(e) => setFollowUp({ ...followUp, time: e.target.value })}
+                onChange={(time) => setFollowUp({ ...followUp, time })}
               />
             </label>
           </div>

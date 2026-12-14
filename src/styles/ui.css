@@ -163,22 +163,10 @@ textarea.input {
   line-height: 1.5;
 }
 
-select.input {
-  appearance: none;
-  padding-right: 32px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236f788b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
-}
-
 .input--sm {
   min-height: 32px;
   padding: 5px 10px;
   font-size: var(--text-sm);
-}
-
-select.input--sm {
-  padding-right: 28px;
 }
 
 .input--bare {
@@ -888,5 +876,254 @@ input[type='datetime-local'].input {
 @media (max-width: 420px) {
   .segmented:not(.segmented--scroll) {
     flex-wrap: wrap;
+  }
+}
+
+/* ---- Dropdowns, suggestions and date pickers, in place of the browser's and phone's own ---- */
+.select {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  font-weight: inherit;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236f788b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+.select.input--sm {
+  padding-right: 28px;
+}
+
+.select.is-open {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.select__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker {
+  position: relative;
+  display: inline-grid;
+  min-width: 0;
+}
+
+.picker > input.input {
+  width: 100%;
+  min-width: 0;
+  appearance: none;
+  padding-right: 36px;
+}
+
+.picker > input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.picker > input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+.picker__open {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  border-radius: var(--radius-sm);
+  color: var(--text-3);
+}
+
+.picker__open:hover:not(:disabled) {
+  color: var(--accent-text);
+}
+
+.picker__open:disabled {
+  opacity: 0.45;
+}
+
+.popup-layer {
+  position: relative;
+  z-index: 60;
+}
+
+.popup-backdrop {
+  position: fixed;
+  inset: 0;
+}
+
+.popup {
+  position: fixed;
+  max-width: calc(100vw - 16px);
+  max-height: var(--popup-room);
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-sm);
+  animation: popup-in 120ms var(--ease);
+}
+
+@keyframes popup-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.popup--list {
+  max-height: min(320px, var(--popup-room));
+  padding: 4px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.option__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.option svg {
+  flex: none;
+}
+
+.option.is-active {
+  background: var(--surface-2);
+}
+
+.option.is-selected {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.option.is-selected.is-active {
+  background: var(--accent-soft);
+}
+
+.option[aria-disabled='true'] {
+  color: var(--text-3);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.popup--picker {
+  padding: var(--space-3);
+}
+
+.picker-body {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.picker-month {
+  width: 252px;
+}
+
+.picker-month__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-base);
+}
+
+.picker-month__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.picker-month__name {
+  padding: 4px 0;
+  text-align: center;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.picker-day,
+.picker-cell {
+  flex: none;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.picker-day:hover:not(:disabled),
+.picker-cell:hover {
+  background: var(--surface-2);
+}
+
+.picker-day:disabled {
+  opacity: 0.35;
+}
+
+.picker-day.is-today {
+  font-weight: 700;
+  color: var(--accent-text);
+}
+
+.picker-day.is-cursor {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.picker-day.is-selected,
+.picker-cell.is-selected,
+.picker-day.is-selected:hover:not(:disabled),
+.picker-cell.is-selected:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.picker-time {
+  display: flex;
+  gap: 4px;
+}
+
+.picker-column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 56px;
+  height: 232px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.picker-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+@media (pointer: coarse) {
+  .option {
+    min-height: 44px;
+  }
+  .picker-day,
+  .picker-cell {
+    height: 40px;
+  }
+  .picker-month {
+    width: 280px;
   }
 }
