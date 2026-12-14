@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Copy, LayoutTemplate, MessageCircleQuestion, Pin, Plus, Search, SearchX, Users, X } from 'lucide-react';
+import { Copy, FileUp, LayoutTemplate, MessageCircleQuestion, Pin, Plus, Search, SearchX, Users, X } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -11,7 +11,8 @@ import { NewMeetingDialog } from '../components/meetings/NewMeetingDialog';
 import { NextMeeting } from '../components/meetings/NextMeeting';
 import { OpenQuestion } from '../components/meetings/OpenQuestion';
 import { Avatar } from '../components/meetings/People';
-import { Button } from '../components/ui/Button';
+import { WordImportDialog } from '../components/meetings/WordImportDialog';
+import { Button, IconButton } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/misc';
 import { Segmented } from '../components/ui/Segmented';
 import { createMeeting } from '../services/meetingService';
@@ -32,6 +33,7 @@ export default function Meetings() {
   const [query, setQuery] = useState('');
   const [view, setView] = useState('all');
   const [planning, setPlanning] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [waitingName, setWaitingName] = useState(null);
 
   const matching = useMemo(() => meetings.filter((m) => matchesMeeting(m, query)), [meetings, query]);
@@ -134,6 +136,7 @@ export default function Meetings() {
         }
         actions={
           <>
+            <IconButton tip icon={FileUp} size={18} label="Import Word as a new meeting" onClick={() => setImporting(true)} />
             <Button icon={LayoutTemplate} onClick={() => setPlanning(true)}>
               Use a template
             </Button>
@@ -299,6 +302,17 @@ export default function Meetings() {
             </section>
           )}
         </div>
+      )}
+
+      {importing && (
+        <WordImportDialog
+          onClose={() => setImporting(false)}
+          onImport={async (found) => {
+            const m = await createMeeting({ date: todayKey, ...found });
+            select(m.id);
+            toast.success(found.date ? 'Meeting added from the Word document.' : 'Meeting added from the Word document, with today as its date.');
+          }}
+        />
       )}
 
       {planning && (

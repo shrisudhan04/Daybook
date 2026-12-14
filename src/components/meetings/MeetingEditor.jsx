@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Download, Loader, MessageCircleQuestion, Pin, PinOff, Play, Plus, RotateCcw, Trash2,
+  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Download, FileUp, Loader, MessageCircleQuestion, Pin, PinOff, Play, Plus, RotateCcw, Trash2,
   Users, X,
 } from 'lucide-react';
 import { useClock } from '../../context/ClockContext';
@@ -12,7 +12,7 @@ import { safeFileName, saveFile } from '../../platform/files';
 import { questionsDocument, questionsToExport } from '../../services/meetingDocument';
 import { getNote, restoreNote, softDeleteNote, togglePin, updateNote } from '../../services/noteService';
 import {
-  addQuestion, carryOverOpenQuestions, moveQuestionTo, startMeeting, updateMeetingDetails, ATTENDEES_MAX,
+  addQuestion, carryOverOpenQuestions, importIntoMeeting, moveQuestionTo, startMeeting, undoMeetingImport, updateMeetingDetails, ATTENDEES_MAX,
 } from '../../services/meetingService';
 import {
   activeQuestions, canStart, durationLabel, isRunning, knownPeople, meetingAsText, meetingDuration, meetingTitle, minutesTaken,
@@ -30,6 +30,7 @@ import { Confetti, MeetingMode } from './MeetingMode';
 import { DURATIONS } from './NewMeetingDialog';
 import { QuestionCard } from './QuestionCard';
 import { QuestionTextEditor } from './QuestionText';
+import { WordImportDialog } from './WordImportDialog';
 
 const NO_TEXT = { text: '', format: null };
 
@@ -105,6 +106,8 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
   const [followUp, setFollowUp] = useState(null); // { date, time } while the dialog is open
   const [includeAnswered, setIncludeAnswered] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [minutesKey, setMinutesKey] = useState(0); // a new key shows minutes that were changed outside the editor
   const pending = useRef({});
   const addRef = useRef(null);
   // The minutes as last typed, so the page and the full-screen view always hand over the latest text.
@@ -192,6 +195,35 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
     }
   };
 
+  const showSaved = (note) => {
+    setTitle(note.title);
+    minutesRef.current = note.content;
+    setMinutesKey((k) => k + 1);
+  };
+
+  const importWord = async ({ title: newTitle, questions: found, content, contentText, ...details }) => {
+    flush();
+    const old = (await getNote(m.id)) || m;
+    const keep = Boolean(old.contentText?.trim());
+    const done = await importIntoMeeting(m.id, {
+      ...details,
+      questions: found,
+      ...(newTitle ? { title: newTitle } : {}),
+      ...(content ? { content: keep ? old.content + content : content, contentText: keep ? `${old.contentText}\n${contentText}` : contentText } : {}),
+    });
+    showSaved(done.after);
+    toast.push({
+      message: found.length ? `Word document imported with ${plural(found.length, 'question')}.` : 'Word document imported.',
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          flush();
+          run(undoMeetingImport(m.id, done).then(showSaved));
+        },
+      },
+    });
+  };
+
   const createFollowUp = async () => {
     flush();
     try {
@@ -240,6 +272,7 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
   };
   const minutes = (
     <RichTextEditor
+      key={minutesKey}
       content={minutesRef.current}
       onChange={(content, contentText) => {
         minutesRef.current = content;
@@ -259,6 +292,7 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
           {status === 'error' && error ? `: ${error}` : ''}
         </span>
         <span className="note-editor__bar-actions">
+          <IconButton tip icon={FileUp} label="Import Word" onClick={() => setImporting(true)} />
           <IconButton icon={Copy} label="Copy as text" onClick={copy} />
           <IconButton
             icon={m.pinned ? PinOff : Pin}
@@ -461,6 +495,8 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
           }}
         />
       )}
+
+      {importing && <WordImportDialog meeting={{ ...m, title }} onImport={importWord} onClose={() => setImporting(false)} />}
 
       {followUp && (
         <Modal

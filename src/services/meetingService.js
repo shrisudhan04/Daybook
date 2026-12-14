@@ -13,24 +13,75 @@ export const ATTENDEES_MAX = 50;
 export const WAITING_MAX = 80;
 
 /** Creates a meeting (a note with kind 'meeting'). A question is its text, or { text, format, waitingFor, waitingSince }. */
-export function createMeeting({ title = '', date = toDayKey(), time = null, duration = DEFAULT_DURATION, attendees = [], questions = [] } = {}) {
+export function createMeeting({ title = '', date = toDayKey(), time = null, duration = DEFAULT_DURATION, attendees = [], questions = [], content = '', contentText = '' } = {}) {
   // Questions are ordered by when they were added, so ones added together are a millisecond apart.
   const now = Date.now();
   const at = (i) => new Date(now + i).toISOString();
   return createNote({
     title,
+    content,
+    contentText,
     kind: 'meeting',
     meeting: {
       ...emptyMeeting(date, time, duration),
       attendees: cleanAttendees(attendees),
       questions: questions
         .map((q) => (typeof q === 'string' ? { text: q } : q))
-        .map(({ text, format, waitingFor = null, waitingSince = null }, i) => ({
-          ...newQuestion(newId(), text, at(i), format),
+        .map(({ text, format, answer, waitingFor = null, waitingSince = null }, i) => ({
+          ...questionWith({ text, format, answer }, at(i)),
           ...(waitingFor ? { waitingFor, waitingSince } : {}),
         }))
         .filter((q) => q.text),
     },
+  });
+}
+
+/** A new question, answered already when it comes with an answer. */
+function questionWith({ text, format, answer }, at) {
+  const question = newQuestion(newId(), text, at, format);
+  return answer?.trim() ? editQuestion(question, { answer }, at) : question;
+}
+
+/**
+ * Adds what was read from a document: questions and attendees, and the date, time, minutes and title if given.
+ * Returns what undoMeetingImport needs.
+ */
+export function importIntoMeeting(id, { questions = [], attendees = [], date, time, ...patch }) {
+  return db.transaction('rw', db.notes, db.activity, async () => {
+    const before = await db.notes.get(id);
+    if (!before || before.kind !== 'meeting') throw new Error('This meeting no longer exists.');
+    const now = Date.now();
+    const added = questions.map((q, i) => questionWith(q, new Date(now + i).toISOString()));
+    const after = await updateNote(id, {
+      ...patch,
+      meeting: {
+        ...before.meeting,
+        ...(date ? { date } : {}),
+        ...(time ? { time } : {}),
+        attendees: cleanAttendees([...(before.meeting.attendees || []), ...attendees]),
+        questions: [...(before.meeting.questions || []), ...added],
+      },
+    });
+    return { before, after, added: added.map((q) => q.id) };
+  });
+}
+
+/** Takes an import back. Anything edited since then is kept as it is. */
+export function undoMeetingImport(id, { before, after, added }) {
+  return db.transaction('rw', db.notes, db.activity, async () => {
+    const note = await db.notes.get(id);
+    if (!note) throw new Error('This meeting no longer exists.');
+    const now = new Date().toISOString();
+    const details = ['date', 'time', 'attendees'].filter((k) => JSON.stringify(note.meeting[k]) === JSON.stringify(after.meeting[k]));
+    return updateNote(id, {
+      ...(note.content === after.content ? { content: before.content, contentText: before.contentText } : {}),
+      ...(note.title === after.title ? { title: before.title } : {}),
+      meeting: {
+        ...note.meeting,
+        ...Object.fromEntries(details.map((k) => [k, before.meeting[k]])),
+        questions: note.meeting.questions.map((q) => (added.includes(q.id) ? { ...q, deletedAt: now, updatedAt: now } : q)),
+      },
+    });
   });
 }
 

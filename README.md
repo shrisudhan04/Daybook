@@ -219,6 +219,12 @@ are ordinary tasks linked to the meeting.
 Questions and answers can be bold or not, italic, underlined and coloured. The plain text stays in `text` and `answer`;
 the formatting is kept beside it in `format` and `answerFormat` (`src/utils/questionFormat.js`).
 
+**Import Word** reads a `.docx` (`src/utils/docx.js`) into the open meeting, or into a new one from the Meetings page.
+Lines such as "Date: 14-12-2026", "Time:" and "Attendees:" fill in the details. Questions it finds (a line ending in "?", a
+list below a heading such as "Questions", or a table with a question column), with an "Answer:" below or beside them, can
+be added to Questions to discuss, and the rest goes to the minutes. You see what
+was found before anything is saved, and an import into a meeting can be undone.
+
 **Download Word** saves the unanswered questions as a `.docx`, or all of them with their answers when **Include answered** is
 on (`src/services/meetingDocument.js`). On Android, files are saved through Daybook's own plugin (`android/.../files`),
 because browser downloads do nothing inside an Android app.

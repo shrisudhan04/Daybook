@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Columns3, FileUp, Heading, ListFilter, MoreHorizontal, Pencil, Plus, Replace, Search, SearchX, TableProperties, Trash2, X,
+  ArrowDown, ArrowUp, Columns3, FileUp, FilterX, Heading, ListFilter, MoreHorizontal, Pencil, Plus, Replace, Search, SearchX, TableProperties, Trash2, X,
 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useColumnResize } from '../../hooks/useColumnResize';
@@ -380,7 +380,7 @@ export function TableView({ entry, goTo, onDeleted }) {
         </Button>
       </div>
 
-      {(sorted || filters.length > 0) && (
+      {(sorted || filtered) && (
         <div className="view-chips" role="group" aria-label="Sorting and filters in use">
           {sorted && (
             <button type="button" className="status-chip is-active" onClick={() => setView({ ...view, sort: null })} aria-label={`Stop sorting by ${sorted.name}`}>
@@ -392,10 +392,15 @@ export function TableView({ entry, goTo, onDeleted }) {
               Filtered by {column.name} <X size={12} aria-hidden />
             </button>
           ))}
-          {filters.length > 0 && (
-            <span className="view-chips__count" role="status">
-              {rowCount(shown)} of {plural(allRowCount(table), 'row')}
-            </span>
+          {filtered && (
+            <>
+              <span className="view-chips__count" role="status">
+                {rowCount(shown)} of {plural(allRowCount(table), 'row')}
+              </span>
+              <Button size="sm" variant="ghost" icon={FilterX} onClick={showAll}>
+                Clear filters
+              </Button>
+            </>
           )}
         </div>
       )}
