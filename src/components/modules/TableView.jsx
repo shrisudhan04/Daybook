@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Columns3, FileUp, FilterX, Heading, ListFilter, MoreHorizontal, Pencil, Plus, Replace, Search, SearchX, TableProperties, Trash2, X,
+  ArrowDown, ArrowUp, Columns3, FileUp, FilterX, Heading, ListFilter, MoreHorizontal, Pencil, Plus, Replace, Search, SearchX, Table2, TableProperties, Trash2, X,
 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useColumnResize } from '../../hooks/useColumnResize';
@@ -12,7 +12,7 @@ import { allRowCount, rowCount, SORT_LABELS, splitMatches, usableFilters, viewRo
 import { cx, plural } from '../../utils/cx';
 import { Button, IconButton } from '../ui/Button';
 import { DateInput } from '../ui/DateInput';
-import { EmptyState } from '../ui/misc';
+import { EmptyState, SectionBadge } from '../ui/misc';
 import { Popup } from '../ui/Popup';
 import { Select } from '../ui/Select';
 import { ColumnMenu, SortFilterDialog } from './ColumnMenu';
@@ -317,7 +317,10 @@ export function TableView({ entry, goTo, onDeleted }) {
     <section className="module-table" aria-label={entry.title}>
       <header className="module-table__head">
         <div className="module-table__text">
-          <h2 className="module-table__title">{entry.title}</h2>
+          <h2 className="module-table__title">
+            <SectionBadge icon={Table2} />
+            {entry.title}
+          </h2>
           {entry.subtitle && <p className="module-table__subtitle">{entry.subtitle}</p>}
         </div>
         <div className="module-table__actions">

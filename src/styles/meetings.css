@@ -997,7 +997,7 @@
   }
   to {
     opacity: 0;
-    transform: rotate(var(--a)) translateY(-210px) rotate(300deg);
+    transform: rotate(var(--a)) translateY(var(--throw, -210px)) rotate(300deg);
   }
 }
 

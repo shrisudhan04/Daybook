@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BellRing, Download, Mic, Monitor, Moon, Pencil, Plus, RotateCcw, Sun, Trash2, Upload, Volume2, X, Check } from 'lucide-react';
+import {
+  BellRing, Check, Database, Download, Info, Keyboard, Mic, Monitor, Moon, Palette, Pencil, Plus, RotateCcw, Smartphone, Sun, Tags, Trash2, Upload, User, Volume2, X,
+} from 'lucide-react';
 import { db } from '../db/database';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
@@ -300,13 +302,13 @@ export default function Settings() {
       <PageHeader title="Settings" showSettingsLink={false} />
 
       <div className="settings">
-        <Panel id="profile" title="Profile">
+        <Panel id="profile" title="Profile" icon={User} tone={1}>
           <NameField key={settings.name} value={settings.name} />
         </Panel>
 
         <SyncPanel />
 
-        <Panel id="appearance" title="Appearance and calendar">
+        <Panel id="appearance" title="Appearance and calendar" icon={Palette} tone={3}>
           <div className="settings-row">
             <div className="field">
               <span className="field__label">Theme</span>
@@ -339,7 +341,7 @@ export default function Settings() {
           </div>
         </Panel>
 
-        <Panel id="notifications" title="Reminders and notifications">
+        <Panel id="notifications" title="Reminders and notifications" icon={BellRing} tone={4}>
           <div className="settings-row settings-row--split">
             <div>
               <p className="settings-row__title">{platform === 'web' ? 'Browser notifications' : 'Notifications'}</p>
@@ -422,7 +424,7 @@ export default function Settings() {
         </Panel>
 
         {hasHomeScreen && (
-          <Panel id="home-screen" title="Home screen">
+          <Panel id="home-screen" title="Home screen" icon={Smartphone} tone={1}>
             <div className="settings-row settings-row--split">
               <div>
                 <p className="settings-row__title">Today widget</p>
@@ -448,7 +450,7 @@ export default function Settings() {
           </Panel>
         )}
 
-        <Panel id="voice" title="Voice assistant">
+        <Panel id="voice" title="Voice assistant" icon={Mic} tone={2}>
           <div className="settings-row settings-row--split">
             <div>
               <p className="settings-row__title">Listen for “{WAKE_PHRASE}”</p>
@@ -482,7 +484,7 @@ export default function Settings() {
           </p>
         </Panel>
 
-        <Panel id="categories" title="Categories">
+        <Panel id="categories" title="Categories" icon={Tags} tone={3}>
           <ul className="category-list">
             {settings.categories.map((c) => (
               <CategoryRow key={c.name} category={c} usage={usage(c.name)} />
@@ -512,7 +514,7 @@ export default function Settings() {
           </form>
         </Panel>
 
-        <Panel id="data" title="Your data">
+        <Panel id="data" title="Your data" icon={Database} tone={4}>
           <p className="hint">
             Everything is stored in this browser&apos;s IndexedDB database on this device, so it survives refreshes and restarts.
             Export a backup to move it to another browser or keep a copy.
@@ -530,7 +532,7 @@ export default function Settings() {
 
         <Panel
           id="trash"
-          title="Trash"
+          title="Trash" icon={Trash2} tone={1}
           action={
             trash.length > 0 ? (
               <Button size="sm" variant="ghost-danger" icon={Trash2} onClick={() => setConfirmEmpty(true)}>
@@ -558,7 +560,7 @@ export default function Settings() {
           )}
         </Panel>
 
-        <Panel id="about" title="About Daybook">
+        <Panel id="about" title="About Daybook" icon={Info} tone={2}>
           <div className="settings-row settings-row--split">
             <div>
               <p className="settings-row__title">Version {update.current}</p>
@@ -580,7 +582,7 @@ export default function Settings() {
           </div>
         </Panel>
 
-        <Panel id="shortcuts" title="Keyboard shortcuts">
+        <Panel id="shortcuts" title="Keyboard shortcuts" icon={Keyboard} tone={3}>
           <dl className="shortcuts">
             <div><dt><kbd>T</kbd></dt><dd>Quick add a task</dd></div>
             <div><dt><kbd>N</kbd></dt><dd>Quick note</dd></div>

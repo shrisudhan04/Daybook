@@ -53,7 +53,15 @@
   --on-accent: #ffffff;
   --marker: #fff0a8; /* highlighter for "now" and today */
   --marker-text: #5c4a00;
+  --sun: #ffd84d;
   --focus: #2f55d4;
+
+  /* Section badges: four blues */
+  --section-1: #2f55d4;
+  --section-2: #0b6ea8;
+  --section-3: #5650c4;
+  --section-4: #4a6080;
+  --on-section: #ffffff;
 
   --danger: #c4372f;
   --danger-soft: #fbe9e7;
@@ -102,7 +110,14 @@
   --on-accent: #0d1220;
   --marker: #4a4114;
   --marker-text: #fbe68a;
+  --sun: #f5cf5a;
   --focus: #9aadfb;
+
+  --section-1: #7f97f8;
+  --section-2: #5fb4e0;
+  --section-3: #ada6f5;
+  --section-4: #93a7c6;
+  --on-section: #0d1220;
 
   --danger: #f2766d;
   --danger-soft: #3a1c1d;

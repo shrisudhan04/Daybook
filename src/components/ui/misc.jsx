@@ -1,7 +1,7 @@
 import { Component } from 'react';
 import { cx } from '../../utils/cx';
 
-export function EmptyState({ icon: Icon, title, children, action, compact = false }) {
+export function EmptyState({ icon: Icon, picture, title, children, action, compact = false }) {
   return (
     <div className={cx('empty', compact && 'empty--compact')}>
       {Icon && (
@@ -9,6 +9,7 @@ export function EmptyState({ icon: Icon, title, children, action, compact = fals
           <Icon size={compact ? 18 : 22} />
         </span>
       )}
+      {picture}
       <p className="empty__title">{title}</p>
       {children && <p className="empty__text">{children}</p>}
       {action}
@@ -16,13 +17,13 @@ export function EmptyState({ icon: Icon, title, children, action, compact = fals
   );
 }
 
-const slotColor = (slot) => (slot >= 1 && slot <= 8 ? `var(--cat-${slot})` : 'var(--text-3)');
+export const slotColor = (slot) => (slot >= 1 && slot <= 8 ? `var(--cat-${slot})` : 'var(--text-3)');
 
 export function CategoryTag({ name, categories, size = 'sm' }) {
   if (!name) return null;
   const slot = categories?.find((c) => c.name === name)?.slot ?? 0;
   return (
-    <span className={cx('cat-tag', `cat-tag--${size}`)}>
+    <span className={cx('cat-tag', `cat-tag--${size}`)} style={{ '--cat': slotColor(slot) }}>
       <span className="cat-dot" style={{ background: slotColor(slot) }} aria-hidden />
       {name}
     </span>
@@ -42,12 +43,22 @@ export function Chip({ tone, icon: Icon, children, title }) {
   );
 }
 
-export function Panel({ title, action, children, className, id }) {
+/** The icon of a section. `tone` (1 to 4) picks its blue, so neighbouring sections differ. */
+export function SectionBadge({ icon: Icon, tone = 1, small = false }) {
+  return (
+    <span className={cx('section-badge', `section-badge--${tone}`, small && 'section-badge--sm')} aria-hidden>
+      <Icon size={small ? 13 : 17} />
+    </span>
+  );
+}
+
+export function Panel({ title, icon, tone, action, children, className, id }) {
   return (
     <section className={cx('panel', className)} aria-labelledby={title ? `${id}-title` : undefined}>
       {title && (
         <header className="panel__header">
           <h2 className="panel__title" id={`${id}-title`}>
+            {icon && <SectionBadge icon={icon} tone={tone} />}
             {title}
           </h2>
           {action}

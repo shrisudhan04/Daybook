@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, CalendarPlus, Check, Copy, Flag, Minimize2, Plus, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarPlus, Check, Copy, Flag, Minimize2, NotebookPen, Plus, RotateCcw } from 'lucide-react';
+import { Confetti } from '../ui/Confetti';
+import { SectionBadge } from '../ui/misc';
 import { useToast } from '../../context/ToastContext';
 import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
 import { addQuestion, endMeeting, startMeeting, updateQuestion } from '../../services/meetingService';
@@ -85,16 +87,6 @@ function FocusQuestion({ meetingId, question: q }) {
     </>
   );
 }
-
-const CONFETTI = Array.from({ length: 16 }, (_, i) => i);
-
-export const Confetti = () => (
-  <span className="confetti" aria-hidden>
-    {CONFETTI.map((i) => (
-      <i key={i} style={{ '--i': i, '--c': `var(--cat-${(i % 8) + 1})` }} />
-    ))}
-  </span>
-);
 
 function WrapUp({ meeting: m, onCopy, onFollowUp, onResume, onClose }) {
   const { tasks } = usePlanner();
@@ -275,7 +267,10 @@ export function MeetingMode({ meeting: m, minutes, onCopy, onFollowUp, onClose }
               <ActionItems meeting={m} headingId={`mode-actions-${m.id}`} />
             </section>
             <section className="meeting-mode__panel" aria-label="Minutes">
-              <h2 className="meeting-section__title">Minutes</h2>
+              <h2 className="meeting-section__title">
+                <SectionBadge icon={NotebookPen} tone={2} />
+                Minutes
+              </h2>
               {minutes}
             </section>
           </aside>

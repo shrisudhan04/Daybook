@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { addDays, addMonths, addWeeks, endOfWeek, format, startOfWeek } from 'date-fns';
-import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { Bell, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -13,7 +13,7 @@ import { TaskRow } from '../components/tasks/TaskRow';
 import { Segmented } from '../components/ui/Segmented';
 import { Button, IconButton } from '../components/ui/Button';
 import { MonthYearButton } from '../components/ui/MonthYear';
-import { EmptyState } from '../components/ui/misc';
+import { EmptyState, SectionBadge } from '../components/ui/misc';
 import { rescheduleTask } from '../services/taskService';
 import { fromDayKey, fullDate, relativeDayInline, toDayKey } from '../utils/date';
 
@@ -148,7 +148,10 @@ export default function Calendar() {
           />
           <aside className="agenda" aria-label={`Agenda for ${fullDate(selected)}`}>
             <header className="agenda__header">
-              <h3>{fullDate(selected)}</h3>
+              <h3>
+                <SectionBadge icon={CalendarCheck} />
+                {fullDate(selected)}
+              </h3>
               <Button size="sm" icon={Plus} onClick={() => create(selected)}>
                 Add
               </Button>
@@ -166,7 +169,10 @@ export default function Calendar() {
             )}
             {agendaReminders.length > 0 && (
               <div className="agenda__reminders">
-                <h4 className="task-group__label">Reminders</h4>
+                <h4 className="task-group__label">
+                  <SectionBadge small icon={Bell} tone={2} />
+                  Reminders
+                </h4>
                 {agendaReminders.map((r) => (
                   <CalendarReminder key={r.task.id} item={r} onOpen={openTaskEditor} />
                 ))}

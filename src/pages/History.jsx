@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { format } from 'date-fns';
-import { CalendarSearch, ChevronLeft, ChevronRight, NotebookPen, Users } from 'lucide-react';
+import { Activity, CalendarDays, CalendarSearch, ChartColumn, CheckCheck, ChevronLeft, ChevronRight, History as HistoryIcon, NotebookPen, Tags, Users } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -11,7 +11,7 @@ import { TaskRow } from '../components/tasks/TaskRow';
 import { Segmented } from '../components/ui/Segmented';
 import { Button, IconButton } from '../components/ui/Button';
 import { DateInput } from '../components/ui/DateInput';
-import { EmptyState, Panel } from '../components/ui/misc';
+import { EmptyState, Panel, SectionBadge } from '../components/ui/misc';
 import { ACTIVITY_LABELS, activityForDay } from '../services/activityService';
 import { RANGES, completedByCategory, productivity, streak } from '../utils/stats';
 import { addDaysKey, fullDate, relativeDay, toDayKey } from '../utils/date';
@@ -100,14 +100,14 @@ export default function History() {
       </ul>
 
       <div className="history-grid">
-        <Panel id="chart" title="Completed vs pending" className="history-grid__chart">
+        <Panel id="chart" title="Completed vs pending" icon={ChartColumn} className="history-grid__chart">
           <StackedBarChart
             data={buckets}
             series={SERIES}
             caption={`Tasks planned for each ${range === 'day' ? 'day' : range}: how many were completed and how many are still open.`}
           />
         </Panel>
-        <Panel id="categories" title="Completed by category" className="history-grid__side">
+        <Panel id="categories" title="Completed by category" icon={Tags} tone={2} className="history-grid__side">
           <BarList items={categories} total={totals.finished} emptyText="Complete a few tasks and the breakdown appears here." />
         </Panel>
       </div>
@@ -115,6 +115,8 @@ export default function History() {
       <Panel
         id="lookback"
         title="Look back"
+        icon={HistoryIcon}
+        tone={3}
         className="lookback"
         action={
           <div className="lookback__nav">
@@ -150,7 +152,10 @@ export default function History() {
 
         <div className="lookback__cols">
           <section aria-label="Planned that day">
-            <h3 className="task-group__label">Planned for this day</h3>
+            <h3 className="task-group__label">
+              <SectionBadge small icon={CalendarDays} tone={1} />
+              Planned for this day
+            </h3>
             {plannedThatDay.length ? (
               <ul className="task-list">
                 {plannedThatDay.map((t) => (
@@ -162,7 +167,10 @@ export default function History() {
             )}
             {completedThatDay.length > 0 && (
               <>
-                <h3 className="task-group__label">Also completed this day</h3>
+                <h3 className="task-group__label">
+                  <SectionBadge small icon={CheckCheck} tone={2} />
+                  Also completed this day
+                </h3>
                 <ul className="task-list">
                   {completedThatDay.map((t) => (
                     <TaskRow key={t.id} task={t} dense />
@@ -173,7 +181,10 @@ export default function History() {
           </section>
 
           <section aria-label="Notes from that day">
-            <h3 className="task-group__label">Notes and meetings</h3>
+            <h3 className="task-group__label">
+              <SectionBadge small icon={NotebookPen} tone={3} />
+              Notes and meetings
+            </h3>
             {notesThatDay.length ? (
               <ul className="mini-notes">
                 {notesThatDay.map((n) => (
@@ -198,7 +209,10 @@ export default function History() {
           </section>
 
           <section aria-label="Activity log">
-            <h3 className="task-group__label">Activity</h3>
+            <h3 className="task-group__label">
+              <SectionBadge small icon={Activity} tone={4} />
+              Activity
+            </h3>
             {activity.length ? (
               <ol className="activity">
                 {activity.map((a) => (

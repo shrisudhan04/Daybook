@@ -10,7 +10,7 @@ import { defaultReminderFor, isOpen } from '../../utils/taskLogic';
 import { formatDue, formatTime, relativeDay } from '../../utils/date';
 import { cx } from '../../utils/cx';
 import { Button } from '../ui/Button';
-import { Chip } from '../ui/misc';
+import { Chip, SectionBadge } from '../ui/misc';
 import { TaskCheck } from '../ui/TaskCheck';
 
 /** The tasks linked to a meeting, in the order they were added. */
@@ -53,7 +53,7 @@ export function ActionItems({ meeting: m, headingId }) {
   return (
     <>
       <h2 id={headingId} className="meeting-section__title">
-        <ListTodo size={18} aria-hidden />
+        <SectionBadge icon={ListTodo} tone={3} />
         Action items
       </h2>
       {items.length > 0 && (

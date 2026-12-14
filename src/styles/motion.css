@@ -1,0 +1,229 @@
+/* Section badges: every section on a page has its own icon on its own shade of blue. */
+.section-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--section-1);
+  color: var(--on-section);
+}
+
+.section-badge--sm {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.section-badge--2 {
+  background: var(--section-2);
+}
+
+.section-badge--3 {
+  background: var(--section-3);
+}
+
+.section-badge--4 {
+  background: var(--section-4);
+}
+
+:is(.panel__title, .module-table__title, .agenda__header h3):has(.section-badge) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+:is(.meeting-section__title, .meeting-section__head h2) .section-badge svg {
+  color: inherit;
+}
+
+/* 1. Highlighter tick: the marker sweeps over the title while a task is being finished. */
+.task-row__title > span {
+  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 0 / 0% 100%;
+  border-radius: 3px;
+}
+
+.task-row.is-finishing .task-row__title > span {
+  background-size: 100% 100%;
+  color: var(--marker-text);
+  text-decoration: line-through;
+  transition: background-size 380ms var(--ease);
+}
+
+.task-check {
+  position: relative;
+}
+
+.task-check__dots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.task-check__dots i {
+  --a: calc(var(--i) * 60deg);
+  position: absolute;
+  left: calc(50% - 2.5px);
+  top: calc(50% - 2.5px);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--c);
+  opacity: 0;
+  animation: tick-dot 550ms var(--ease);
+}
+
+@keyframes tick-dot {
+  from {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(-6px);
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-24px);
+  }
+}
+
+/* 2. Tasks slide in one after another. */
+.task-list > .task-row {
+  animation: row-in 320ms var(--ease) backwards;
+}
+
+.task-list > .task-row:nth-child(2) {
+  animation-delay: 50ms;
+}
+
+.task-list > .task-row:nth-child(3) {
+  animation-delay: 100ms;
+}
+
+.task-list > .task-row:nth-child(4) {
+  animation-delay: 150ms;
+}
+
+.task-list > .task-row:nth-child(5) {
+  animation-delay: 200ms;
+}
+
+.task-list > .task-row:nth-child(n + 6) {
+  animation-delay: 250ms;
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* 3. Progress: finished parts fill from the left, and turn green when the day is done. */
+.progress {
+  position: relative;
+}
+
+.progress__seg.is-done {
+  animation: seg-fill 420ms var(--ease) backwards;
+  transform-origin: left;
+}
+
+.progress__seg,
+.progress__fill {
+  transition: background 300ms var(--ease), width 400ms var(--ease);
+}
+
+.progress.is-complete :is(.progress__seg.is-done, .progress__fill) {
+  background: var(--success);
+}
+
+@keyframes seg-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.confetti--small {
+  --throw: -130px;
+  top: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* 4. Menu: the chosen icon hops and the marker is drawn behind its name. */
+:is(.nav-link, .mobile-nav__link).is-active > svg {
+  animation: nav-hop 380ms var(--ease);
+}
+
+:is(.nav-link__label, .mobile-nav__link > span) {
+  padding: 0 4px;
+  margin: 0 -4px;
+  border-radius: 3px;
+  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 0 / 0% 100%;
+}
+
+.is-active > :is(.nav-link__label, .mobile-nav__link > span),
+.mobile-nav__link.is-active > span {
+  background-size: 100% 100%;
+  transition: background-size 320ms 80ms var(--ease);
+}
+
+@keyframes nav-hop {
+  40% {
+    transform: translateY(-5px);
+  }
+}
+
+/* 5. The time now beats softly. */
+.timeline__now::after {
+  animation: now-beat 2s ease-out infinite;
+}
+
+@keyframes now-beat {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 11px transparent;
+  }
+}
+
+/* 6. Sunrise once everything planned for today is done. */
+.sunrise {
+  position: relative;
+  width: 150px;
+  height: 62px;
+  margin-bottom: var(--space-1);
+  overflow: hidden;
+  border-bottom: 2px solid var(--accent);
+}
+
+.sunrise span {
+  position: absolute;
+  left: calc(50% - 26px);
+  top: 20px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--sun);
+  animation: sunrise 1100ms cubic-bezier(0.2, 0.6, 0.3, 1) backwards;
+}
+
+/* After the last tick it waits for the confetti. */
+.sunrise.is-waiting span {
+  animation-delay: 1300ms;
+}
+
+@keyframes sunrise {
+  from {
+    transform: translateY(46px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-check__dots {
+    display: none;
+  }
+  .timeline__now::after {
+    animation: none;
+  }
+}

@@ -1,7 +1,9 @@
+import { useEffect, useRef } from 'react';
 import { format } from 'date-fns';
 import { formatTime } from '../../utils/date';
 import { isOpen, isOverdue } from '../../utils/taskLogic';
 import { cx } from '../../utils/cx';
+import { slotColor } from '../ui/misc';
 
 const toMinutes = (time) => {
   const [h, m] = time.split(':').map(Number);
@@ -12,7 +14,17 @@ const LANE_GAP = 17; // percent of the track a pin's label needs before the next
 const MAX_LANES = 3;
 
 /** Today's timed tasks pinned along the hours of the day, with a marker for now. */
-export function DayTimeline({ tasks, now, todayKey, onOpen }) {
+export function DayTimeline({ tasks, now, todayKey, categories, onOpen }) {
+  const colorOf = (t) => slotColor(categories.find((c) => c.name === t.category)?.slot ?? 0);
+  const scroller = useRef(null);
+
+  // On a phone only part of the day fits, so it opens around the time now.
+  useEffect(() => {
+    const el = scroller.current;
+    const line = el.querySelector('.timeline__now');
+    el.scrollLeft = line.offsetLeft - el.clientWidth / 2;
+  }, []);
+
   const timed = tasks
     .filter((t) => t.dueDate === todayKey && t.dueTime)
     .sort((a, b) => a.dueTime.localeCompare(b.dueTime));
@@ -56,7 +68,7 @@ export function DayTimeline({ tasks, now, todayKey, onOpen }) {
 
   return (
     <section className="timeline" aria-label="Today's timeline">
-      <div className="timeline__scroll">
+      <div className="timeline__scroll" ref={scroller}>
         <div className="timeline__track" style={{ '--lanes': lanes }}>
           {ticks.map((m) => (
             <span key={m} className="timeline__tick" style={{ left: `${pct(m)}%` }} aria-hidden>
@@ -79,7 +91,7 @@ export function DayTimeline({ tasks, now, todayKey, onOpen }) {
                 isOverdue(task, now) && 'is-overdue',
                 flip && 'pin--flip',
               )}
-              style={{ left: `${left}%`, '--lane': lane }}
+              style={{ left: `${left}%`, '--lane': lane, '--cat': colorOf(task) }}
               onClick={() => onOpen(task)}
               title={`${formatTime(task.dueTime)}: ${task.title}`}
             >

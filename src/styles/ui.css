@@ -409,9 +409,12 @@ input[type='datetime-local'].input {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  padding: 1px 8px 1px 6px;
+  border-radius: 999px;
   font-size: var(--text-xs);
   font-weight: 500;
-  color: var(--text-2);
+  background: color-mix(in srgb, var(--cat) 14%, var(--surface));
+  color: color-mix(in srgb, var(--cat) 35%, var(--text));
   white-space: nowrap;
 }
 

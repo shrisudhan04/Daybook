@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { AlarmClock, Bell, BellRing, ChevronDown, ListChecks, Repeat, RotateCcw, Trash2, CornerDownRight } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { AlarmClock, Bell, BellRing, CalendarCheck, CalendarClock, CalendarDays, ChevronDown, History, Inbox, ListChecks, Repeat, RotateCcw, Trash2, CornerDownRight } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useClock } from '../../context/ClockContext';
 import { useToast } from '../../context/ToastContext';
@@ -8,9 +8,12 @@ import { formatDue, formatTime, relativeDayInline } from '../../utils/date';
 import { isOverdue, nextReminderAt } from '../../utils/taskLogic';
 import { recurrenceLabel } from '../../utils/recurrence';
 import { cx } from '../../utils/cx';
+import { afterAnimation, reducedMotion } from '../../utils/motion';
 import { TaskCheck } from '../ui/TaskCheck';
-import { CategoryTag, Chip } from '../ui/misc';
+import { CategoryTag, Chip, SectionBadge } from '../ui/misc';
 import { IconButton } from '../ui/Button';
+
+const TICK_MS = 650; // the highlighter sweep, before a finished task leaves its list
 
 const PRIORITY_LABEL = { high: 'High priority', medium: 'Medium priority', low: 'Low priority' };
 
@@ -23,8 +26,10 @@ export function useTaskActions() {
       const done = task.status !== 'done';
       const { spawned } = await setTaskDone(task.id, done);
       if (spawned) toast.success(`Completed. Next one is set for ${relativeDayInline(spawned.dueDate, todayKey)}.`);
+      return true;
     } catch (err) {
       toast.error(err.message);
+      return false;
     }
   };
 
@@ -59,23 +64,47 @@ export function TaskRow({ task, showDate = true, showCategory = true, dense = fa
   const toast = useToast();
   const [expanded, setExpanded] = useState(false);
 
+  const [ticked, setTicked] = useState(false); // the tick shows before the task is saved as done
+  const callOff = useRef(null);
+
   const done = task.status === 'done';
+  if (done && ticked) setTicked(false);
+  const finishing = ticked && !done;
+
+  const onTick = () => {
+    if (callOff.current) {
+      callOff.current();
+      callOff.current = null;
+      setTicked(false);
+    } else if (done || reducedMotion()) {
+      toggleDone(task);
+    } else if (!ticked) {
+      setTicked(true);
+      callOff.current = afterAnimation(TICK_MS, async () => {
+        callOff.current = null;
+        if (!(await toggleDone(task))) setTicked(false);
+      });
+    }
+  };
+
   const overdue = isOverdue(task, now);
   const subDone = task.subtasks.filter((s) => s.done).length;
   const reminderAt = nextReminderAt(task);
   const fromEarlier = !done && task.dueDate && task.dueDate < todayKey;
 
   return (
-    <li className={cx('task-row', done && 'is-done', overdue && 'is-overdue', dense && 'task-row--dense')}>
+    <li className={cx('task-row', done && 'is-done', finishing && 'is-finishing', overdue && 'is-overdue', dense && 'task-row--dense')}>
       <div className="task-row__line">
         <TaskCheck
-          checked={done}
+          checked={done || finishing}
           priority={task.priority}
-          onChange={() => toggleDone(task)}
-          label={done ? `Mark "${task.title}" as not done` : `Complete "${task.title}"`}
+          onChange={onTick}
+          label={done || finishing ? `Mark "${task.title}" as not done` : `Complete "${task.title}"`}
         />
         <button type="button" className="task-row__main" onClick={() => openTaskEditor(task)}>
-          <span className="task-row__title">{task.title}</span>
+          <span className="task-row__title">
+            <span>{task.title}</span>
+          </span>
           <span className="task-row__meta">
             {showDate && task.dueDate && (
               <span className={cx('meta', overdue && 'meta--danger')}>
@@ -147,13 +176,22 @@ export function TaskRow({ task, showDate = true, showCategory = true, dense = fa
   );
 }
 
+const groupIcon = (key, todayKey) => {
+  if (key === '0-carried') return History;
+  if (key === '1-today' || key === todayKey) return CalendarCheck;
+  if (key === '9999-99-99') return Inbox;
+  return key < todayKey ? CalendarClock : CalendarDays;
+};
+
 export function TaskGroups({ groups, showDate = true, emptyState }) {
+  const { todayKey } = useClock();
   if (!groups.length) return emptyState || null;
   return (
     <div className="task-groups">
-      {groups.map((g) => (
+      {groups.map((g, i) => (
         <section key={g.key} className="task-group" aria-label={g.label}>
           <h3 className="task-group__label">
+            <SectionBadge small icon={groupIcon(g.key, todayKey)} tone={(i % 4) + 1} />
             {g.label}
             <span className="task-group__count">{g.tasks.length}</span>
           </h3>

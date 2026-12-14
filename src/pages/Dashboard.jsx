@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bell, BellRing, CalendarClock, CheckCheck, Inbox, NotebookPen, Pin } from 'lucide-react';
+import { Bell, BellRing, CalendarClock, Flag, Inbox, NotebookPen, Pin, StickyNote } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -14,6 +14,8 @@ import { EmptyState, Panel } from '../components/ui/misc';
 import { Button } from '../components/ui/Button';
 import { addDaysKey, formatMoment, relativeDayInline, toDayKey } from '../utils/date';
 import { compareTasks, isOpen, nextReminderAt, summarize, todaysPlan } from '../utils/taskLogic';
+import { cx } from '../utils/cx';
+import { justFinishedAll } from '../utils/motion';
 import { noteExcerpt, noteTitle } from '../utils/notes';
 import { notificationPermission, requestNotificationPermission } from '../services/notificationService';
 import { updateSettings } from '../services/settingsService';
@@ -29,6 +31,15 @@ export default function Dashboard() {
 
   const plan = useMemo(() => todaysPlan(tasks, todayKey), [tasks, todayKey]);
   const summary = summarize(plan, now);
+  // Counts how often the last task of the day was finished while this page was open.
+  const day = { day: todayKey, pending: summary.pending, completed: summary.completed };
+  const [seen, setSeen] = useState(day);
+  const [celebrated, setCelebrated] = useState(0);
+  if (Object.keys(day).some((k) => day[k] !== seen[k])) {
+    setSeen(day);
+    if (justFinishedAll(seen, day)) setCelebrated(celebrated + 1);
+  }
+
   const openPlan = plan.filter(isOpen).sort((a, b) => compareTasks(a, b, 'priority'));
   const doneToday = plan.filter((t) => !isOpen(t)).sort((a, b) => b.completedAt.localeCompare(a.completedAt));
 
@@ -64,14 +75,15 @@ export default function Dashboard() {
 
   return (
     <div className="page page--dashboard">
-      <DayHero now={now} name={settings.name} plan={plan} summary={summary} />
-      <DayTimeline tasks={plan} now={now} todayKey={todayKey} onOpen={openTaskEditor} />
+      <DayHero now={now} name={settings.name} plan={plan} summary={summary} celebrated={celebrated} />
+      <DayTimeline tasks={plan} now={now} todayKey={todayKey} categories={settings.categories} onOpen={openTaskEditor} />
       <QuickAddTask />
 
       <div className="dash-grid">
         <Panel
           id="priorities"
           title="Today's priorities"
+          icon={Flag}
           className="dash-grid__main"
           action={
             openPlan.length > PRIORITY_LIMIT ? (
@@ -88,7 +100,18 @@ export default function Dashboard() {
               ))}
             </ul>
           ) : (
-            <EmptyState icon={plan.length ? CheckCheck : Inbox} title={plan.length ? 'All clear for today' : 'Nothing planned yet'} compact>
+            <EmptyState
+              icon={plan.length ? undefined : Inbox}
+              picture={
+                plan.length > 0 && (
+                  <span className={cx('sunrise', celebrated > 0 && 'is-waiting')} aria-hidden>
+                    <span />
+                  </span>
+                )
+              }
+              title={plan.length ? 'All clear for today' : 'Nothing planned yet'}
+              compact
+            >
               {plan.length
                 ? 'Every task planned for today is done.'
                 : 'Add a task above, or press T anywhere to open quick add.'}
@@ -110,7 +133,7 @@ export default function Dashboard() {
           )}
         </Panel>
 
-        <Panel id="reminders" title="Reminders" className="dash-grid__side">
+        <Panel id="reminders" title="Reminders" icon={Bell} tone={2} className="dash-grid__side">
           {activeReminders.length > 0 && (
             <ul className="reminder-list">
               {activeReminders.map((t) => (
@@ -168,6 +191,8 @@ export default function Dashboard() {
         <Panel
           id="deadlines"
           title="Upcoming deadlines"
+          icon={CalendarClock}
+          tone={3}
           className="dash-grid__main"
           action={
             <Link className="link" to="/tasks?view=upcoming">
@@ -188,7 +213,7 @@ export default function Dashboard() {
           )}
         </Panel>
 
-        <Panel id="quick-note" title="Quick note" className="dash-grid__side">
+        <Panel id="quick-note" title="Quick note" icon={StickyNote} tone={4} className="dash-grid__side">
           <QuickNote />
           {recentNotes.length > 0 && (
             <ul className="mini-notes">

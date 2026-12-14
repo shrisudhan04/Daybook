@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Copy, FileUp, LayoutTemplate, MessageCircleQuestion, Pin, Plus, Search, SearchX, Users, X } from 'lucide-react';
+import { CalendarClock, Copy, FileUp, History, LayoutTemplate, MessageCircleQuestion, Pin, Plus, Search, SearchX, Users, X } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -12,7 +12,7 @@ import { OpenQuestion } from '../components/meetings/OpenQuestion';
 import { Avatar } from '../components/meetings/People';
 import { WordImportDialog } from '../components/meetings/WordImportDialog';
 import { Button, IconButton } from '../components/ui/Button';
-import { EmptyState } from '../components/ui/misc';
+import { EmptyState, SectionBadge } from '../components/ui/misc';
 import { Segmented } from '../components/ui/Segmented';
 import { createMeeting } from '../services/meetingService';
 import {
@@ -111,10 +111,15 @@ export default function Meetings() {
     );
   };
 
-  const group = (label, list) =>
+  const group = (label, list, icon, tone) =>
     list.length > 0 && (
       <>
-        {label && <h3 className="task-group__label">{label}</h3>}
+        {label && (
+          <h3 className="task-group__label">
+            <SectionBadge small icon={icon} tone={tone} />
+            {label}
+          </h3>
+        )}
         <ul className="note-items">{list.map(renderItem)}</ul>
       </>
     );
@@ -265,8 +270,8 @@ export default function Meetings() {
                   ))
                 ) : view === 'all' ? (
                   <>
-                    {group('Upcoming', listFor.upcoming)}
-                    {group('Past', listFor.past)}
+                    {group('Upcoming', listFor.upcoming, CalendarClock, 1)}
+                    {group('Past', listFor.past, History, 2)}
                   </>
                 ) : (
                   group(null, listFor[view])

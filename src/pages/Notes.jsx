@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { NotebookPen, Pin, Plus, Search, SearchX, X } from 'lucide-react';
+import { Files, NotebookPen, Pin, Plus, Search, SearchX, X } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -8,7 +8,7 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { NoteEditor } from '../components/notes/NoteEditor';
 import { Button } from '../components/ui/Button';
 import { Select } from '../components/ui/Select';
-import { CategoryTag, EmptyState } from '../components/ui/misc';
+import { CategoryTag, EmptyState, SectionBadge } from '../components/ui/misc';
 import { Segmented } from '../components/ui/Segmented';
 import { createNote } from '../services/noteService';
 import { matchesNote, noteExcerpt, noteTitle } from '../utils/notes';
@@ -204,13 +204,21 @@ export default function Notes() {
               <div className="notes-list__scroll">
                 {pinned.length > 0 && (
                   <>
-                    <h3 className="task-group__label">Pinned</h3>
+                    <h3 className="task-group__label">
+                      <SectionBadge small icon={Pin} tone={1} />
+                      Pinned
+                    </h3>
                     <ul className="note-items">{pinned.map(renderItem)}</ul>
                   </>
                 )}
                 {rest.length > 0 && (
                   <>
-                    {pinned.length > 0 && <h3 className="task-group__label">Others</h3>}
+                    {pinned.length > 0 && (
+                      <h3 className="task-group__label">
+                        <SectionBadge small icon={Files} tone={2} />
+                        Others
+                      </h3>
+                    )}
                     <ul className="note-items">{rest.map(renderItem)}</ul>
                   </>
                 )}

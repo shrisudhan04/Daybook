@@ -4,6 +4,7 @@ import { AlarmClock } from 'lucide-react';
 import { greetingFor } from '../../utils/date';
 import { isOpen, isOverdue } from '../../utils/taskLogic';
 import { cx } from '../../utils/cx';
+import { Confetti } from '../ui/Confetti';
 
 function summaryLine(s) {
   if (!s.total) return 'Nothing planned for today yet. Add the first task below.';
@@ -12,11 +13,12 @@ function summaryLine(s) {
   return `${s.pending} still to do${overdue}.`;
 }
 
-function ProgressSegments({ plan, summary, now }) {
+function ProgressSegments({ plan, summary, now, celebrated }) {
   const ordered = [...plan].sort((a, b) => Number(isOpen(a)) - Number(isOpen(b)));
   const segmented = ordered.length > 0 && ordered.length <= 24;
   return (
-    <div className="progress">
+    <div className={cx('progress', summary.total > 0 && !summary.pending && 'is-complete')}>
+      {celebrated > 0 && <Confetti key={celebrated} small />}
       <div
         className={cx('progress__bar', !segmented && 'progress__bar--solid')}
         role="progressbar"
@@ -47,7 +49,7 @@ function ProgressSegments({ plan, summary, now }) {
   );
 }
 
-export function DayHero({ now, name, plan, summary }) {
+export function DayHero({ now, name, plan, summary, celebrated = 0 }) {
   const navigate = useNavigate();
   const stats = [
     { key: 'total', label: 'Planned today', value: summary.total, to: '/tasks?view=today' },
@@ -71,7 +73,7 @@ export function DayHero({ now, name, plan, summary }) {
           {name ? `, ${name}` : ''}.
         </h1>
         <p className="hero__summary">{summaryLine(summary)}</p>
-        <ProgressSegments plan={plan} summary={summary} now={now} />
+        <ProgressSegments plan={plan} summary={summary} now={now} celebrated={celebrated} />
         <ul className="stat-strip">
           {stats.map((s) => (
             <li key={s.key}>

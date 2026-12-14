@@ -29,7 +29,7 @@ export function SyncPanel() {
 
   if (!sync.configured) {
     return (
-      <Panel id="sync" title="Sync between devices">
+      <Panel id="sync" title="Sync between devices" icon={RefreshCw} tone={2}>
         <p className="hint">
           <CloudOff size={12} aria-hidden /> This build has no cloud set up, so your data stays on this device. See the README
           to connect a Supabase project.
@@ -67,7 +67,7 @@ export function SyncPanel() {
 
   if (sync.user) {
     return (
-      <Panel id="sync" title="Sync between devices">
+      <Panel id="sync" title="Sync between devices" icon={RefreshCw} tone={2}>
         <div className="settings-row settings-row--split">
           <div>
             <p className="settings-row__title">
@@ -95,7 +95,7 @@ export function SyncPanel() {
   }
 
   return (
-    <Panel id="sync" title="Sync between devices">
+    <Panel id="sync" title="Sync between devices" icon={RefreshCw} tone={2}>
       {!sentTo ? (
         <form className="settings-row" onSubmit={send}>
           <Field

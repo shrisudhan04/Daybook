@@ -252,7 +252,7 @@ button.stat:hover .stat__label {
   bottom: 22px;
   width: 2px;
   margin-left: -1px;
-  background: var(--danger);
+  background: var(--accent);
   border-radius: 1px;
   z-index: 2;
 }
@@ -265,7 +265,7 @@ button.stat:hover .stat__label {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--danger);
+  background: var(--accent);
 }
 
 .timeline__now-label {
@@ -293,8 +293,8 @@ button.stat:hover .stat__label {
   padding: 0 9px 0 8px;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   border-left: 3px solid var(--prio-medium);
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--border);
+  background: color-mix(in srgb, var(--cat, var(--surface-2)) 14%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cat, var(--border)) 30%, var(--border));
   font-size: var(--text-xs);
   z-index: 3;
   transition: background var(--dur) var(--ease);
@@ -492,6 +492,9 @@ button.stat:hover .stat__label {
     flex-direction: column;
     align-items: stretch;
     gap: var(--space-2);
+  }
+  .progress__bar {
+    flex: none; /* in a column, flex: 1 would squash its height to nothing */
   }
   .stat-strip > li {
     flex-basis: 50%;

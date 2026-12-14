@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Download, FileSpreadsheet, FileUp, Loader, MessageCircleQuestion, Pin, PinOff, Play, Plus, RotateCcw, Trash2,
+  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Download, FileSpreadsheet, FileUp, Loader, MessageCircleQuestion, NotebookPen, Pin, PinOff, Play, Plus, RotateCcw, Trash2,
   Users, X,
 } from 'lucide-react';
 import { useClock } from '../../context/ClockContext';
@@ -26,7 +26,9 @@ import { DateInput } from '../ui/DateInput';
 import { Modal } from '../ui/Modal';
 import { Select, SuggestInput } from '../ui/Select';
 import { ActionItems, meetingTasks } from './ActionItems';
-import { Confetti, MeetingMode } from './MeetingMode';
+import { Confetti } from '../ui/Confetti';
+import { SectionBadge } from '../ui/misc';
+import { MeetingMode } from './MeetingMode';
 import { DURATIONS } from './NewMeetingDialog';
 import { QuestionCard } from './QuestionCard';
 import { QuestionTextEditor } from './QuestionText';
@@ -399,7 +401,7 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
       <section className="meeting-section" aria-labelledby={`questions-${m.id}`}>
         <header className="meeting-section__head">
           <h2 id={`questions-${m.id}`}>
-            <MessageCircleQuestion size={18} aria-hidden />
+            <SectionBadge icon={MessageCircleQuestion} />
             Questions to discuss
           </h2>
           {counts.total > 0 && (
@@ -509,7 +511,10 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
 
       <section className="meeting-section" aria-label="Minutes">
         <header className="meeting-section__head">
-          <h2>Minutes</h2>
+          <h2>
+            <SectionBadge icon={NotebookPen} tone={2} />
+            Minutes
+          </h2>
         </header>
         {!running && minutes}
       </section>
