@@ -3,18 +3,24 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
+// The day's list: two things done and one still open. Drawn on a 64 by 64 tile.
+const TILE = '#E6ECFC';
 const BLUE = '#2F55D4';
-const check = (stroke = '#fff') =>
-  `<path d="M20 33.5l8 8 16-18" fill="none" stroke="${stroke}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+const INK = '#16308F';
+const OPEN = '#8BA4F7';
+const list =
+  `<g stroke-linecap="round" stroke-width="6" fill="none"><path d="M30 19h20M30 32h14" stroke="${INK}"/><path d="M30 45h18" stroke="${OPEN}"/></g>` +
+  `<circle cx="18" cy="19" r="5.5" fill="${BLUE}"/><circle cx="18" cy="32" r="5.5" fill="${BLUE}"/><circle cx="18" cy="45" r="4" fill="none" stroke="${OPEN}" stroke-width="3"/>`;
+const scaled = (k) => `<g transform="translate(${32 - 32 * k} ${32 - 32 * k}) scale(${k})">${list}</g>`;
 const svg = (body, bg = 'none') =>
   Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${bg}"/>${body}</svg>`);
 
-const rounded = svg(`<rect x="6" y="6" width="52" height="52" rx="14" fill="${BLUE}"/>${check()}`);
+const rounded = svg(`<rect x="6" y="6" width="52" height="52" rx="14" fill="${TILE}"/>${scaled(0.8125)}`);
 // Full-bleed square for iOS and the store, which round the corners themselves.
-const square = svg(`<g transform="translate(-6.4 -6.4) scale(1.2)">${check()}</g>`, BLUE);
+const square = svg(scaled(0.95), TILE);
 // Android adaptive icons: the foreground must fit the middle two thirds.
-const foreground = svg(`<g transform="translate(10.67 10.67) scale(0.6667)">${check()}</g>`);
-const background = svg('', BLUE);
+const foreground = svg(scaled(0.8));
+const background = svg('', TILE);
 
 const png = (input, size, file) => sharp(input, { density: 1200 }).resize(size, size).png().toFile(file);
 
@@ -42,5 +48,6 @@ await mkdir('android/app/src/main/res/drawable-nodpi', { recursive: true });
 await png(rounded, 256, 'android/app/src/main/res/drawable-nodpi/ic_notification_large.png');
 await png(rounded, 192, 'public/icon-192.png');
 await png(rounded, 512, 'public/icon-512.png');
+await writeFile('public/favicon.svg', rounded);
 await writeFile('public/apple-touch-icon.png', await sharp(square, { density: 1200 }).resize(180, 180).png().toBuffer());
 console.log('Icons written to assets/, build/ and public/.');

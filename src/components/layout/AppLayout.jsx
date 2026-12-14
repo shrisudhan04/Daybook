@@ -70,8 +70,14 @@ export function AppLayout() {
         <div className="sidebar__brand">
           <span className="brand-mark" aria-hidden>
             <svg viewBox="0 0 64 64" width="26" height="26">
-              <rect x="4" y="4" width="56" height="56" rx="15" fill="currentColor" />
-              <path d="M19 33.5l8.5 8.5L45 23.5" fill="none" stroke="var(--surface)" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
+              <rect width="64" height="64" rx="16" fill="var(--accent-soft)" />
+              <path d="M30 19h20M30 32h14" fill="none" stroke="var(--accent-text)" strokeWidth="6.5" strokeLinecap="round" />
+              <circle cx="18" cy="19" r="5.5" fill="currentColor" />
+              <circle cx="18" cy="32" r="5.5" fill="currentColor" />
+              <g fill="none" stroke="currentColor" opacity="0.55">
+                <path d="M30 45h18" strokeWidth="6.5" strokeLinecap="round" />
+                <circle cx="18" cy="45" r="4" strokeWidth="3" />
+              </g>
             </svg>
           </span>
           <span className="brand-name">Daybook</span>
