@@ -99,3 +99,17 @@ describe('documents', () => {
     laptop.close();
   });
 });
+
+describe('file kinds', () => {
+  it('names each kind of file', () => {
+    const kind = (title, fileType = '') => fileKind({ title, fileType });
+    expect(kind('Plan.xlsx')).toBe('sheet');
+    expect(kind('Brief.docx')).toBe('word');
+    expect(kind('Deck.pptx')).toBe('slides');
+    expect(kind('Old.zip')).toBe('zip');
+    expect(kind('Clip.mp4', 'video/mp4')).toBe('video');
+    expect(kind('Shot.png', 'image/png')).toBe('image');
+    expect(kind('notes.txt', 'text/plain')).toBe('text');
+    expect(kind('thing.bin')).toBe('file');
+  });
+});

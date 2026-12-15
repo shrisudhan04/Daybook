@@ -1518,6 +1518,27 @@
   border-radius: var(--radius);
 }
 
+/* Each kind of file has its own colour tile, so it can be found at a glance. */
+.docs-row__icon--solid {
+  --tile: #888780;
+  color: #fff;
+  background: var(--tile);
+  border-radius: 10px;
+}
+
+.docs-row__icon--folder { --tile: #ba7517; }
+.docs-row__icon--pdf { --tile: #d93c3b; }
+.docs-row__icon--sheet { --tile: #3b7d18; }
+.docs-row__icon--word { --tile: #185fa5; }
+.docs-row__icon--slides { --tile: #d85a30; }
+.docs-row__icon--image { --tile: #7066d6; }
+.docs-row__icon--video { --tile: #cc4677; }
+.docs-row__icon--audio { --tile: #2f8fb0; }
+.docs-row__icon--zip { --tile: #5f5e5a; }
+.docs-row__icon--note { --tile: #1d9e75; }
+.docs-row__icon--meeting { --tile: #534ab7; }
+.docs-row__icon--table { --tile: #0f6e56; }
+
 .docs-row__text {
   display: flex;
   flex: 1;

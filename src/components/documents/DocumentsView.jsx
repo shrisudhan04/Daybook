@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ChevronRight, Download, File, FileImage, FileSpreadsheet, FileText, FileUp, Folder, FolderPlus, Link2, NotebookPen, Pencil, Search, Table2, Trash2, Users, X,
+  ChevronRight, Download, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, FileUp, Folder, FolderPlus, Link2, NotebookPen, Pencil, Search, Table2, Trash2, Users, X,
 } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useToast } from '../../context/ToastContext';
@@ -12,7 +12,7 @@ import { Field } from '../ui/Field';
 import { Modal } from '../ui/Modal';
 import { FormDialog } from '../modules/FormDialog';
 import {
-  addFiles, createFolder, deleteDocumentPart, fileKind, fileOf, fileSize, FOLDER_NAME_LIMIT, linkItems, renameFolder, restoreDocumentPart, unlinkItem,
+  addFiles, createFolder, deleteDocumentPart, FILE_KIND_NAMES, fileKind, fileOf, fileSize, FOLDER_NAME_LIMIT, linkItems, renameFolder, restoreDocumentPart, unlinkItem,
 } from '../../services/documentService';
 import { saveFile, safeFileName } from '../../platform/files';
 import { platform } from '../../platform/alerts';
@@ -20,7 +20,9 @@ import { noteTitle } from '../../utils/notes';
 import { meetingTitle } from '../../utils/meetings';
 import { cx, plural } from '../../utils/cx';
 
-const FILE_ICONS = { image: FileImage, pdf: FileText, sheet: FileSpreadsheet, text: FileText, file: File };
+const FILE_ICONS = {
+  image: FileImage, video: FileVideo, audio: FileAudio, pdf: FileType, sheet: FileSpreadsheet, slides: Presentation, word: FileText, zip: FileArchive, text: File, file: File,
+};
 const ITEM_ICONS = { note: NotebookPen, meeting: Users, table: Table2 };
 const byName = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true });
 
@@ -290,7 +292,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           {subfolders.map((f) => (
             <li key={f.id}>
               <button type="button" className="docs-row" onClick={() => onOpen(f.id)}>
-                <span className="docs-row__icon docs-row__icon--folder">
+                <span className="docs-row__icon docs-row__icon--solid docs-row__icon--folder">
                   <Folder size={20} aria-hidden />
                 </span>
                 <span className="docs-row__text">
@@ -302,16 +304,17 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
             </li>
           ))}
           {files.map((d) => {
-            const Icon = FILE_ICONS[fileKind(d)];
+            const kind = fileKind(d);
+            const Icon = FILE_ICONS[kind];
             return (
               <li key={d.id} className="docs-item">
                 <button type="button" className="docs-row" onClick={() => openFile(d)}>
-                  <span className="docs-row__icon">
+                  <span className={`docs-row__icon docs-row__icon--solid docs-row__icon--${kind}`}>
                     <Icon size={20} aria-hidden />
                   </span>
                   <span className="docs-row__text">
                     <span className="docs-row__name">{d.title}</span>
-                    <span className="docs-row__meta">File · {fileSize(d.size)}</span>
+                    <span className="docs-row__meta">{FILE_KIND_NAMES[kind]} · {fileSize(d.size)}</span>
                   </span>
                 </button>
                 <IconButton tip size={16} icon={Download} label={`Save a copy of ${d.title}`} onClick={() => openFile(d)} />
@@ -335,7 +338,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
             return (
               <li key={i.id} className="docs-item">
                 <button type="button" className="docs-row" onClick={() => navigate(i.go)}>
-                  <span className="docs-row__icon">
+                  <span className={`docs-row__icon docs-row__icon--solid docs-row__icon--${i.type}`}>
                     <Icon size={20} aria-hidden />
                   </span>
                   <span className="docs-row__text">

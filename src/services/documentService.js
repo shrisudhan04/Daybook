@@ -117,11 +117,21 @@ export function fileKind(document) {
   const type = document.fileType || '';
   const name = (document.title || '').toLowerCase();
   if (type.startsWith('image/')) return 'image';
+  if (type.startsWith('video/')) return 'video';
+  if (type.startsWith('audio/')) return 'audio';
   if (type === 'application/pdf' || name.endsWith('.pdf')) return 'pdf';
-  if (/\.(xlsx?|csv)$/.test(name) || type.includes('sheet') || type.includes('excel')) return 'sheet';
-  if (/\.(docx?|txt|rtf|odt)$/.test(name) || type.includes('word') || type.startsWith('text/')) return 'text';
+  if (/\.(xlsx?|xlsm|csv|ods)$/.test(name) || type.includes('sheet') || type.includes('excel')) return 'sheet';
+  if (/\.(pptx?|odp|key)$/.test(name) || type.includes('presentation') || type.includes('powerpoint')) return 'slides';
+  if (/\.(docx?|rtf|odt)$/.test(name) || type.includes('word')) return 'word';
+  if (/\.(zip|rar|7z|tar|gz)$/.test(name) || /zip|compressed|x-tar|x-7z|x-rar/.test(type)) return 'zip';
+  if (/\.(txt|md|json|xml|log)$/.test(name) || type.startsWith('text/')) return 'text';
   return 'file';
 }
+
+/** The word for a kind of file, as people say it. */
+export const FILE_KIND_NAMES = {
+  image: 'Picture', video: 'Video', audio: 'Audio', pdf: 'PDF', sheet: 'Excel', slides: 'Slides', word: 'Word', zip: 'Zip', text: 'Text', file: 'File',
+};
 
 /** "1.2 MB" */
 export function fileSize(bytes = 0) {
