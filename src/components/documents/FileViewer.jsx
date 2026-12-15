@@ -7,6 +7,7 @@ import { parseCsv } from '../../utils/passwords';
 import { cx } from '../../utils/cx';
 import { clearFound, findRanges, hasWords, scrollToRange, showFound } from '../../utils/findText';
 import { useToast } from '../../context/ToastContext';
+import { WordTools } from './WordTools';
 
 const TEXT_LIMIT = 2 * 1024 * 1024;
 const MAX_ROWS = 2000;
@@ -244,37 +245,50 @@ const DOCX_OPTIONS = {
 };
 
 /**
- * A Word file. With `editing`, the words of its paragraphs can be changed (Enter starts a new paragraph); `editor`
- * gets `save()`, which gives the file with the changes, keeping all its formatting.
+ * A Word file. With `editing`, it can be changed like in Word: words, formatting, paragraphs and pictures (see
+ * wordEditing.js); `editor` gets the controller, whose `save()` gives the changed file with all else kept as it was.
  */
 function Word({ blob, zoom, onFail, editing = false, editor, onChange }) {
   const box = useRef(null);
   const [drawn, setDrawn] = useState(false);
-  const file = useRef(null); // { zip, xml, links: Map(paragraph number -> { p, text }) }, once editing starts
+  const meta = useRef(null); // the runs of each paragraph, and each run's words, numbered while drawing
+  const [api, setApi] = useState(null);
   useEffect(() => {
     let live = true;
     (async () => {
       const { parseAsync, renderDocument } = await import('docx-preview');
       const parsed = await parseAsync(blob, DOCX_OPTIONS);
-      // Each paragraph of the body gets its number, so what is typed can be put back in the right place.
-      let n = 0;
-      const number = (el) => {
+      // Each paragraph and run of the body gets its number, so what is changed can be put back in the right place.
+      const m = { runsOf: [], runText: [] };
+      let pn = 0;
+      let rn = 0;
+      const number = (el, para) => {
         if (!el || typeof el !== 'object') return;
+        let here = para;
         if (el.type === 'paragraph') {
-          el.className = [el.className, `dp-${n}`].filter(Boolean).join(' ');
-          n += 1;
+          el.className = [el.className, `dp-${pn}`].filter(Boolean).join(' ');
+          m.runsOf[pn] = [];
+          here = pn;
+          pn += 1;
+        } else if (el.type === 'run' && para != null) {
+          el.className = [el.className, `dr-${rn}`].filter(Boolean).join(' ');
+          m.runsOf[para].push(rn);
+          m.runText[rn] = (el.children || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
+          rn += 1;
         }
-        (el.children || []).forEach(number);
+        (el.children || []).forEach((c) => number(c, here));
       };
-      number(parsed.documentPart?.body);
+      number(parsed.documentPart?.body, null);
+      meta.current = m;
       const nodes = await renderDocument(parsed, DOCX_OPTIONS);
       if (!live || !box.current) return;
       box.current.replaceChildren(...nodes);
-      box.current.querySelectorAll('[class*="dp-"]').forEach((el) => {
-        const m = /(?:^|\s)dp-(\d+)(?:\s|$)/.exec(el.className);
-        if (m) el.dataset.para = m[1];
+      box.current.querySelectorAll('[class*="dp-"], [class*="dr-"]').forEach((el) => {
+        const para = /(?:^|\s)dp-(\d+)(?:\s|$)/.exec(el.className);
+        const run = /(?:^|\s)dr-(\d+)(?:\s|$)/.exec(el.className);
+        if (para) el.dataset.para = para[1];
+        if (run) el.dataset.run = run[1];
       });
-      file.current = null;
       setDrawn(true);
     })().catch(() => live && onFail());
     return () => {
@@ -300,135 +314,42 @@ function Word({ blob, zoom, onFail, editing = false, editor, onChange }) {
     return () => window.removeEventListener('resize', fit);
   }, [drawn, zoom]);
 
-  // Editing: each paragraph that matches the file's own can be typed in. Ones that don't (rare: footnote marks,
-  // fields) stay as they are rather than risk the file.
   useEffect(() => {
     const node = box.current;
     if (!editing || !drawn || !node) return undefined;
     let live = true;
-    const pieces = (n) => [...node.querySelectorAll(`[data-para="${n}"]`)].filter((el) => !el.closest('header, footer'));
-    (async () => {
-      if (!file.current) {
-        const [{ default: JSZip }, edit] = await Promise.all([import('jszip'), import('../../utils/docxEdit')]);
-        const zip = await JSZip.loadAsync(blob);
-        const xml = new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'), 'application/xml');
-        const paras = edit.bodyParagraphs(xml);
-        const texts = paras.map(edit.paragraphText);
-        const links = new Map();
-        const count = new Set([...node.querySelectorAll('[data-para]')].map((el) => el.dataset.para)).size;
-        let j = 0;
-        for (let n = 0; n < count; n += 1) {
-          const shown = pieces(n).map(edit.shownText).join('');
-          for (let k = j; k < Math.min(paras.length, j + 25); k += 1) {
-            if (texts[k] === shown) {
-              links.set(n, { p: paras[k], text: shown });
-              j = k + 1;
-              break;
-            }
-          }
+    let started = null;
+    import('./wordEditing')
+      .then(({ startEditing }) => startEditing({ node, blob, meta: meta.current }))
+      .then((controller) => {
+        started = controller;
+        if (!live) {
+          controller.stop();
+          return;
         }
-        file.current = { zip, xml, links, edit };
-      }
-      if (!live) return;
-      for (const n of file.current.links.keys()) {
-        for (const el of pieces(n)) {
-          el.setAttribute('contenteditable', 'plaintext-only');
-          el.classList.add('is-editable');
-          el.querySelectorAll('img, svg, [class*="dp-"], div').forEach((x) => x.setAttribute('contenteditable', 'false'));
-        }
-      }
-    })().catch(() => {});
-
+        document.execCommand('styleWithCSS', false, true);
+        document.execCommand('defaultParagraphSeparator', false, 'p');
+        setApi(controller);
+        if (editor) editor.current = controller;
+      })
+      .catch(() => {});
     const onInput = () => onChange?.();
-    // Enter starts a new paragraph after this one; Backspace at the start of one made here joins it back.
-    const onKeyDown = (e) => {
-      const el = e.target.closest?.('[contenteditable="plaintext-only"]');
-      if (!el) return;
-      const sel = window.getSelection();
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        if (!sel.rangeCount) return;
-        const range = sel.getRangeAt(0);
-        range.deleteContents();
-        const tail = document.createRange();
-        tail.setStart(range.startContainer, range.startOffset);
-        tail.setEnd(el, el.childNodes.length);
-        const moved = tail.extractContents();
-        const next = el.cloneNode(false);
-        delete next.dataset.para;
-        next.dataset.after = el.dataset.after ?? el.dataset.para;
-        next.setAttribute('contenteditable', 'plaintext-only');
-        next.appendChild(moved);
-        if (!next.textContent) next.appendChild(document.createElement('br'));
-        el.after(next);
-        next.focus();
-        const caret = document.createRange();
-        caret.setStart(next, 0);
-        sel.removeAllRanges();
-        sel.addRange(caret);
-        onChange?.();
-        return;
-      }
-      if (e.key === 'Backspace' && el.dataset.after != null && sel.isCollapsed) {
-        const start = document.createRange();
-        start.setStart(el, 0);
-        start.setEnd(sel.anchorNode, sel.anchorOffset);
-        if (start.toString() !== '') return;
-        const before = el.previousElementSibling;
-        if (!before?.isContentEditable) return;
-        e.preventDefault();
-        const at = before.childNodes.length;
-        before.querySelectorAll(':scope > br:last-child').forEach((br) => br.remove());
-        before.append(...el.childNodes);
-        el.remove();
-        before.focus();
-        const caret = document.createRange();
-        caret.setStart(before, Math.min(at, before.childNodes.length));
-        sel.removeAllRanges();
-        sel.addRange(caret);
-        onChange?.();
-      }
-    };
     node.addEventListener('input', onInput);
-    node.addEventListener('keydown', onKeyDown);
     return () => {
       live = false;
       node.removeEventListener('input', onInput);
-      node.removeEventListener('keydown', onKeyDown);
-      node.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
-      node.querySelectorAll('.is-editable').forEach((el) => el.classList.remove('is-editable'));
+      started?.stop();
+      setApi(null);
+      if (editor) editor.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, drawn]);
-
-  useEffect(() => {
-    if (!editor) return undefined;
-    editor.current = {
-      async save() {
-        const node = box.current;
-        const f = file.current;
-        if (!node || !f) return null;
-        const { edit } = f;
-        for (const [n, { p, text }] of f.links) {
-          const els = [...node.querySelectorAll(`[data-para="${n}"]`)].filter((el) => !el.closest('header, footer'));
-          const now = edit.oneLine(els.map(edit.shownText).join(''));
-          const change = edit.textChange(text, now);
-          if (change) edit.applyChange(p, change);
-          // New paragraphs typed after it, in order.
-          let after = p;
-          for (const el of node.querySelectorAll(`[data-after="${n}"]`)) {
-            after = edit.addParagraph(after, p, edit.oneLine(edit.shownText(el)));
-          }
-        }
-        f.zip.file('word/document.xml', edit.writeXml(f.xml), { createFolders: false });
-        return f.zip.generateAsync({ type: 'blob', mimeType: DOCX_TYPE, compression: 'DEFLATE' });
-      },
-    };
-    return () => {
-      editor.current = null;
-    };
-  }, [editor]);
-  return <div ref={box} className={cx('viewer-word', editing && 'is-editing')} />;
+  return (
+    <div className={cx('viewer-word', editing && 'is-editing')}>
+      <div ref={box} />
+      {editing && api && <WordTools root={box} api={api} onChange={() => onChange?.()} />}
+    </div>
+  );
 }
 
 function Text({ blob }) {
@@ -976,7 +897,7 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
       {editing && (
         <div className={cx('file-viewer__edit', warn && 'is-warning')} role="status">
           <Pencil size={15} aria-hidden />
-          <span>{warn ? 'Save your changes, or cancel them, first.' : dirty ? 'Changed. Save when you are done (Ctrl+S).' : 'Tap a paragraph to change its words.'}</span>
+          <span>{warn ? 'Save your changes, or cancel them, first.' : dirty ? 'Changed. Save when you are done (Ctrl+S).' : 'Type, select words to format them, or add a picture.'}</span>
           <button type="button" className="file-viewer__edit-btn" onClick={() => stopEditing(true)} disabled={saving}>
             Cancel
           </button>

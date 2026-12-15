@@ -157,7 +157,7 @@
 }
 
 .pill:hover {
-  border-color: var(--accent);
+  border-color: var(--border-strong);
   color: var(--text);
 }
 

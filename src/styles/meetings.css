@@ -320,7 +320,7 @@
 
 .link-chip-btn:hover:not(:disabled) {
   color: var(--accent-text);
-  border-color: var(--accent);
+  border-color: var(--border-strong);
 }
 
 .link-chip-btn.is-done {
@@ -488,7 +488,7 @@
 }
 
 .person-pick:hover {
-  border-color: var(--accent);
+  border-color: var(--border-strong);
   color: var(--accent-text);
 }
 
@@ -667,7 +667,7 @@
 }
 
 .template:hover {
-  border-color: var(--accent);
+  border-color: var(--border-strong);
   color: var(--text);
 }
 
@@ -849,7 +849,7 @@
 }
 
 .step:hover {
-  border-color: var(--accent);
+  border-color: var(--border-strong);
 }
 
 .step.is-answered {
@@ -1138,7 +1138,7 @@
 
 .filter-chip:hover,
 .filter-chip.is-active {
-  border-color: var(--accent);
+  border-color: var(--border-strong);
   color: var(--accent-text);
 }
 

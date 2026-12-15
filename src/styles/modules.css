@@ -1009,7 +1009,7 @@
 }
 
 .mtable__filter:hover {
-  border-color: var(--accent);
+  border-color: var(--border-strong);
   color: var(--accent-text);
 }
 
@@ -2255,18 +2255,351 @@
 .file-viewer__edit-btn:disabled {
   opacity: 0.5;
 }
-.viewer-word.is-editing .is-editable {
+/* Editing a Word file: the pages take typing like Word, with no coloured frame. */
+.viewer-word {
+  position: relative;
+}
+.viewer-word .is-editing article,
+.viewer-word .is-editing td,
+.viewer-word .is-editing th {
   outline: none;
-  border-radius: 2px;
   cursor: text;
-  transition: background-color 0.15s ease;
+  caret-color: var(--accent);
 }
-.viewer-word.is-editing .is-editable:hover {
-  background-color: rgb(47 85 212 / 0.06);
+.viewer-word .is-editing [contenteditable='false'] {
+  cursor: default;
 }
-.viewer-word.is-editing .is-editable:focus {
-  background-color: rgb(47 85 212 / 0.1);
-  box-shadow: 0 0 0 2px rgb(47 85 212 / 0.35);
+.viewer-word .is-editing [data-drawing],
+.viewer-word .is-editing [data-new-img] {
+  cursor: pointer;
+}
+.viewer-word [data-list='bullet'],
+.viewer-word [data-list='number'] {
+  position: relative;
+  padding-left: 0.4in !important;
+}
+.viewer-word [data-list='bullet']::before {
+  content: '•';
+  position: absolute;
+  left: 0.15in;
+}
+.viewer-word [data-list='number'] {
+  counter-increment: ve-num;
+}
+.viewer-word [data-list='number']::before {
+  content: counter(ve-num) '.';
+  position: absolute;
+  left: 0.08in;
+}
+.viewer-word :not([data-list='number']) + [data-list='number'] {
+  counter-reset: ve-num 1;
+}
+.viewer-word :not([data-list='number']) + [data-list='number']::before {
+  content: '1.';
+}
+
+.word-tools {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 0;
+  z-index: 6;
+}
+/* Undo, redo and Add picture, kept in sight at the top. */
+.word-strip {
+  position: sticky;
+  top: 8px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgb(16 24 40 / 0.12);
+  transform: translateY(8px);
+}
+.word-strip button,
+.word-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.word-strip button:hover,
+.word-bar button:hover {
+  background: var(--surface-2);
+}
+.word-bar button.is-on {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.word-strip__gap {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--border);
+}
+.word-strip__hint {
+  padding: 0 8px 0 6px;
+  color: var(--text-muted, #6b7385);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* The bar over selected words, laid out like Word's. */
+.word-bar {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgb(16 24 40 / 0.18);
+  animation: word-bar-in 0.12s ease-out;
+  max-width: calc(100vw - 16px);
+}
+.word-bar.is-below {
+  transform: translate(-50%, 0);
+}
+@keyframes word-bar-in {
+  from {
+    opacity: 0;
+  }
+}
+.word-bar__row {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.word-pick {
+  position: relative;
+}
+.word-bar .word-pick__btn {
+  justify-content: space-between;
+  min-width: 96px;
+  max-width: 150px;
+  border: 1px solid var(--border);
+}
+.word-bar .word-pick__btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.word-bar .word-pick__btn--font {
+  min-width: 124px;
+}
+.word-size {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  margin: 0 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.word-size input {
+  width: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: center;
+  outline: none;
+}
+.word-bar .word-size button {
+  min-width: 20px;
+  height: 30px;
+  padding: 0 2px;
+}
+.word-colour {
+  flex-direction: column;
+  gap: 1px !important;
+}
+.word-colour i {
+  display: block;
+  width: 16px;
+  height: 3px;
+  border-radius: 1px;
+}
+.word-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 2;
+  min-width: 170px;
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgb(16 24 40 / 0.18);
+}
+.word-list--narrow {
+  min-width: 70px;
+}
+.word-list--right {
+  left: auto;
+  right: 0;
+}
+.word-list button {
+  width: 100%;
+  justify-content: flex-start;
+}
+.word-list__note {
+  padding: 8px;
+  font-size: 12px;
+  color: var(--text-muted, #6b7385);
+}
+.word-swatches {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(8, 22px);
+  gap: 4px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgb(16 24 40 / 0.18);
+}
+.word-bar .word-swatches button {
+  min-width: 22px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+.word-bar .word-swatches button:hover {
+  transform: scale(1.12);
+}
+.word-bar .word-swatches .word-swatches__none {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 28px;
+  box-shadow: none;
+  font-size: 12px;
+}
+
+/* A chosen picture: corners to size it, sides to crop it, and its own small bar. */
+.word-pic {
+  position: absolute;
+  box-shadow: 0 0 0 1px var(--accent);
+  pointer-events: none;
+}
+.word-pic.is-cropping {
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.08), 0 0 0 1px var(--text);
+}
+.word-pic__corner,
+.word-pic__side {
+  position: absolute;
+  pointer-events: auto;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  touch-action: none;
+}
+.word-pic__corner {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.word-pic__corner--nw { left: -6px; top: -6px; cursor: nwse-resize; }
+.word-pic__corner--ne { right: -6px; top: -6px; cursor: nesw-resize; }
+.word-pic__corner--sw { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.word-pic__corner--se { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.word-pic__side {
+  background: var(--text);
+  border: 0;
+  border-radius: 2px;
+}
+.word-pic__side--n,
+.word-pic__side--s { left: 50%; width: 28px; height: 6px; margin-left: -14px; cursor: ns-resize; }
+.word-pic__side--n { top: -3px; }
+.word-pic__side--s { bottom: -3px; }
+.word-pic__side--w,
+.word-pic__side--e { top: 50%; width: 6px; height: 28px; margin-top: -14px; cursor: ew-resize; }
+.word-pic__side--w { left: -3px; }
+.word-pic__side--e { right: -3px; }
+.word-pic__bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  pointer-events: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 22px rgb(16 24 40 / 0.16);
+  white-space: nowrap;
+}
+.word-pic__bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.word-pic__bar button:hover {
+  background: var(--surface-2);
+}
+.word-pic__bar button.is-on {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* On a phone, the format bar scrolls sideways under the selection. */
+@media (max-width: 720px) {
+  .word-bar {
+    position: fixed;
+    left: 8px !important;
+    right: 8px;
+    top: auto !important;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    transform: none;
+    overflow-x: auto;
+  }
+  .word-bar.is-below {
+    transform: none;
+  }
+  .word-bar__row {
+    flex-wrap: nowrap;
+  }
+  .word-strip__hint {
+    display: none;
+  }
 }
 
 /* The pencil on a phone, where the top bar holds only Find and Close. */

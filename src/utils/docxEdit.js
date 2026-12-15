@@ -178,3 +178,344 @@ export function writeXml(xml) {
   const text = new XMLSerializer().serializeToString(xml);
   return text.startsWith('<?xml') ? text : `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n${text}`;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Formatting and pictures. Word is strict about the order of the settings inside a run or a paragraph, so each one
+// is put where Word expects it.
+
+export const NS = {
+  w: W,
+  r: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+  wp: 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing',
+  a: 'http://schemas.openxmlformats.org/drawingml/2006/main',
+  pic: 'http://schemas.openxmlformats.org/drawingml/2006/picture',
+  rel: 'http://schemas.openxmlformats.org/package/2006/relationships',
+  ct: 'http://schemas.openxmlformats.org/package/2006/content-types',
+};
+
+const RPR_ORDER = ['rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike', 'outline', 'shadow', 'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden', 'color', 'spacing', 'w', 'kern', 'position', 'sz', 'szCs', 'highlight', 'u', 'effect', 'bdr', 'shd', 'fitText', 'vertAlign', 'rtl', 'cs', 'em', 'lang', 'eastAsianLayout', 'specVanish', 'oMath'];
+const PPR_ORDER = ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl', 'numPr', 'suppressLineNumbers', 'pBdr', 'shd', 'tabs', 'suppressAutoHyphens', 'kinsoku', 'wordWrap', 'overflowPunct', 'topLinePunct', 'autoSpaceDE', 'autoSpaceDN', 'bidi', 'adjustRightInd', 'snapToGrid', 'spacing', 'ind', 'contextualSpacing', 'mirrorIndents', 'suppressOverlap', 'jc', 'textDirection', 'textAlignment', 'textboxTightWrap', 'outlineLvl', 'divId', 'cnfStyle', 'rPr', 'sectPr', 'pPrChange'];
+
+/** Word's highlighter colours, by name. */
+export const HIGHLIGHTS = {
+  yellow: 'FFFF00',
+  green: '00FF00',
+  cyan: '00FFFF',
+  magenta: 'FF00FF',
+  blue: '0000FF',
+  red: 'FF0000',
+  darkBlue: '000080',
+  darkCyan: '008080',
+  darkGreen: '008000',
+  darkMagenta: '800080',
+  darkRed: '800000',
+  darkYellow: '808000',
+  darkGray: '808080',
+  lightGray: 'C0C0C0',
+  black: '000000',
+  white: 'FFFFFF',
+};
+
+const child = (el, name) => [...el.childNodes].find((c) => isW(c, name));
+
+// The settings element of a run or paragraph (rPr / pPr), made when missing.
+function props(el, name) {
+  let pr = child(el, name);
+  if (!pr) {
+    pr = el.ownerDocument.createElementNS(W, `w:${name}`);
+    el.insertBefore(pr, el.firstChild);
+  }
+  return pr;
+}
+
+// Sets (or, with no attributes, takes away) one setting, in its place in the order.
+function setting(pr, order, name, attrs) {
+  [...pr.childNodes].filter((c) => isW(c, name)).forEach((c) => pr.removeChild(c));
+  if (attrs === null || attrs === undefined) return null;
+  const el = pr.ownerDocument.createElementNS(W, `w:${name}`);
+  for (const [k, v] of Object.entries(attrs)) el.setAttributeNS(W, `w:${k}`, String(v));
+  const at = order.indexOf(name);
+  const before = [...pr.childNodes].find((c) => c.nodeType === 1 && c.namespaceURI === W && order.indexOf(c.localName) > at);
+  pr.insertBefore(el, before || null);
+  return el;
+}
+
+/**
+ * Changes a run's formatting. `change` holds only what changed: b, i, u, s (true, false, or undefined to take the
+ * run's own setting away), color and bg (hex like "C00000", or undefined), font (a name), size (points), va.
+ */
+export function formatRun(run, change) {
+  const pr = props(run, 'rPr');
+  const set = (name, attrs) => setting(pr, RPR_ORDER, name, attrs);
+  const toggle = (names, on) => names.forEach((n) => set(n, on === undefined ? null : on ? {} : { val: 0 }));
+  if ('b' in change) toggle(['b', 'bCs'], change.b);
+  if ('i' in change) toggle(['i', 'iCs'], change.i);
+  if ('s' in change) toggle(['strike'], change.s);
+  if ('u' in change) set('u', change.u === undefined ? null : { val: change.u ? 'single' : 'none' });
+  if ('color' in change) set('color', change.color ? { val: change.color } : null);
+  if ('bg' in change) {
+    const name = change.bg && Object.keys(HIGHLIGHTS).find((k) => HIGHLIGHTS[k] === change.bg.toUpperCase());
+    set('highlight', name ? { val: name } : null);
+    set('shd', change.bg && !name ? { val: 'clear', color: 'auto', fill: change.bg } : null);
+  }
+  if ('font' in change) set('rFonts', change.font ? { ascii: change.font, hAnsi: change.font, cs: change.font, eastAsia: change.font } : null);
+  if ('size' in change) {
+    const half = change.size ? Math.max(2, Math.round(change.size * 2)) : null;
+    set('sz', half ? { val: half } : null);
+    set('szCs', half ? { val: half } : null);
+  }
+  if ('va' in change) set('vertAlign', change.va ? { val: change.va === 'sub' ? 'subscript' : 'superscript' } : null);
+  if (!pr.childNodes.length) run.removeChild(pr);
+}
+
+/** Changes a paragraph's alignment ("left", "center", "right", "both"), style id, or list (numId, 0 for none). */
+export function formatParagraph(p, change) {
+  const pr = props(p, 'pPr');
+  const set = (name, attrs) => setting(pr, PPR_ORDER, name, attrs);
+  if ('align' in change) set('jc', change.align ? { val: change.align } : null);
+  if ('style' in change) set('pStyle', change.style ? { val: change.style } : null);
+  if ('list' in change) {
+    [...pr.childNodes].filter((c) => isW(c, 'numPr')).forEach((c) => pr.removeChild(c));
+    if (change.list) {
+      const num = set('numPr', {});
+      const lvl = pr.ownerDocument.createElementNS(W, 'w:ilvl');
+      lvl.setAttributeNS(W, 'w:val', String(change.level || 0));
+      const id = pr.ownerDocument.createElementNS(W, 'w:numId');
+      id.setAttributeNS(W, 'w:val', String(change.list));
+      num.append(lvl, id);
+    }
+  }
+  if (!pr.childNodes.length) p.removeChild(pr);
+}
+
+/** The runs a paragraph shows, in order (not those of a text box inside it). */
+export function paragraphRuns(p) {
+  const out = [];
+  const walk = (node) => {
+    for (const c of node.childNodes) {
+      if (c.nodeType !== 1 || isW(c, 'p') || c.localName === 'Fallback') continue;
+      if (isW(c, 'r')) out.push(c);
+      else walk(c);
+    }
+  };
+  walk(p);
+  return out;
+}
+
+/** The words of one run. */
+export function runText(run) {
+  return [...run.childNodes]
+    .filter((c) => isW(c, 't'))
+    .map((c) => c.textContent)
+    .join('');
+}
+
+const PLAIN_PARTS = new Set(['pPr', 'r', 'hyperlink', 'bookmarkStart', 'bookmarkEnd', 'proofErr', 'permStart', 'permEnd']);
+const PLAIN_RUN_PARTS = new Set(['rPr', 't', 'tab', 'br', 'cr', 'drawing', 'sym', 'noBreakHyphen', 'softHyphen', 'lastRenderedPageBreak']);
+
+/** Whether a paragraph holds only words, tabs, links and pictures, so it can be written again from scratch. */
+export function isPlain(p) {
+  for (const c of p.childNodes) {
+    if (c.nodeType !== 1) continue;
+    if (c.namespaceURI !== W || !PLAIN_PARTS.has(c.localName)) return false;
+    if (isW(c, 'hyperlink') && [...c.childNodes].some((r) => r.nodeType === 1 && !isW(r, 'r'))) return false;
+  }
+  return paragraphRuns(p).every((r) => [...r.childNodes].every((c) => c.nodeType !== 1 || (c.namespaceURI === W && PLAIN_RUN_PARTS.has(c.localName))));
+}
+
+/** A run with the formatting of `like` (or none) and no content yet. */
+export function emptyRunLike(doc, like) {
+  const r = doc.createElementNS(W, 'w:r');
+  const pr = like && child(like, 'rPr');
+  if (pr) r.appendChild(pr.cloneNode(true));
+  return r;
+}
+
+/** Adds words to a run, as Word keeps them: text, tabs and line breaks. */
+export function addText(run, text) {
+  const doc = run.ownerDocument;
+  const parts = String(text).split(/(\n| )/);
+  for (const part of parts) {
+    if (!part) continue;
+    if (part === '\n') run.appendChild(doc.createElementNS(W, 'w:br'));
+    else if (part === TAB) run.appendChild(doc.createElementNS(W, 'w:tab'));
+    else {
+      const t = doc.createElementNS(W, 'w:t');
+      setText(t, part);
+      run.appendChild(t);
+    }
+  }
+}
+
+/** Puts new runs in place of a paragraph's, keeping its settings and bookmarks. */
+export function replaceRuns(p, nodes) {
+  const keepStart = [];
+  const keepEnd = [];
+  for (const c of [...p.childNodes]) {
+    if (isW(c, 'pPr')) continue;
+    if (isW(c, 'bookmarkStart')) keepStart.push(c);
+    else if (isW(c, 'bookmarkEnd')) keepEnd.push(c);
+    p.removeChild(c);
+  }
+  p.append(...keepStart, ...nodes, ...keepEnd);
+}
+
+/** A new, empty paragraph after `after`, with the settings of `like`. */
+export function newParagraph(after, like) {
+  const doc = after.ownerDocument;
+  const p = doc.createElementNS(W, 'w:p');
+  const pr = like && child(like, 'pPr');
+  if (pr) {
+    const copy = pr.cloneNode(true);
+    [...copy.childNodes].filter((c) => isW(c, 'sectPr')).forEach((c) => copy.removeChild(c));
+    p.appendChild(copy);
+  }
+  after.parentNode.insertBefore(p, after.nextSibling);
+  return p;
+}
+
+/** Takes a paragraph out, or only empties it where Word needs one to stay (the last in a table cell, a section end). */
+export function removeParagraph(p) {
+  const pr = child(p, 'pPr');
+  const lastInCell = isW(p.parentNode, 'tc') && [...p.parentNode.childNodes].filter((c) => isW(c, 'p')).length < 2;
+  if (lastInCell || (pr && child(pr, 'sectPr'))) {
+    replaceRuns(p, []);
+    return;
+  }
+  p.parentNode.removeChild(p);
+}
+
+const EMU = 9525; // per CSS pixel
+
+/** Sets a picture's size (CSS pixels) and crop (fractions taken off each side) in its run. */
+export function sizePicture(run, { w, h, crop }) {
+  const cx = String(Math.max(1, Math.round(w * EMU)));
+  const cy = String(Math.max(1, Math.round(h * EMU)));
+  for (const ext of run.getElementsByTagNameNS(NS.wp, 'extent')) {
+    ext.setAttribute('cx', cx);
+    ext.setAttribute('cy', cy);
+  }
+  for (const xfrm of run.getElementsByTagNameNS(NS.a, 'xfrm')) {
+    const ext = [...xfrm.childNodes].find((c) => c.localName === 'ext');
+    if (ext) {
+      ext.setAttribute('cx', cx);
+      ext.setAttribute('cy', cy);
+    }
+  }
+  for (const fill of run.getElementsByTagNameNS(NS.pic, 'blipFill')) {
+    [...fill.childNodes].filter((c) => c.localName === 'srcRect').forEach((c) => fill.removeChild(c));
+    const [l, t, r, b] = crop || [0, 0, 0, 0];
+    if (l || t || r || b) {
+      const rect = run.ownerDocument.createElementNS(NS.a, 'a:srcRect');
+      const pct = (x) => String(Math.round(x * 100000));
+      if (l) rect.setAttribute('l', pct(l));
+      if (t) rect.setAttribute('t', pct(t));
+      if (r) rect.setAttribute('r', pct(r));
+      if (b) rect.setAttribute('b', pct(b));
+      const blip = [...fill.childNodes].find((c) => c.localName === 'blip');
+      fill.insertBefore(rect, blip ? blip.nextSibling : fill.firstChild);
+    }
+  }
+}
+
+/** A picture's size (CSS pixels) and crop, as the file has them. */
+export function pictureOf(run) {
+  const ext = run.getElementsByTagNameNS(NS.wp, 'extent')[0];
+  const rect = run.getElementsByTagNameNS(NS.a, 'srcRect')[0];
+  const f = (n) => (rect && rect.getAttribute(n) ? Number(rect.getAttribute(n)) / 100000 : 0);
+  return {
+    w: ext ? Number(ext.getAttribute('cx')) / EMU : 0,
+    h: ext ? Number(ext.getAttribute('cy')) / EMU : 0,
+    crop: [f('l'), f('t'), f('r'), f('b')],
+    inline: !!run.getElementsByTagNameNS(NS.wp, 'inline')[0],
+  };
+}
+
+/** A run holding a new picture, already added to the file as `rId`. */
+export function pictureRun(doc, { rId, id, name, w, h, crop }) {
+  const xml = `<w:r xmlns:w="${W}"><w:drawing><wp:inline xmlns:wp="${NS.wp}" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="1" cy="1"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${id}" name="Picture ${id}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="${NS.a}" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="${NS.a}"><a:graphicData uri="${NS.pic}"><pic:pic xmlns:pic="${NS.pic}"><pic:nvPicPr><pic:cNvPr id="${id}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="${NS.r}" r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1" cy="1"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  const run = doc.importNode(new DOMParser().parseFromString(xml, 'application/xml').documentElement, true);
+  sizePicture(run, { w, h, crop });
+  return run;
+}
+
+/** The next free picture number in a document. */
+export function nextPictureId(xml) {
+  let max = 0;
+  for (const el of xml.getElementsByTagNameNS(NS.wp, 'docPr')) max = Math.max(max, Number(el.getAttribute('id')) || 0);
+  return max + 1;
+}
+
+/** Adds a relationship to a .rels file; returns its id. */
+export function addRelationship(rels, type, target) {
+  const root = rels.documentElement;
+  const ids = new Set([...root.getElementsByTagNameNS(NS.rel, 'Relationship')].map((r) => r.getAttribute('Id')));
+  let n = ids.size + 1;
+  while (ids.has(`rId${n}`)) n += 1;
+  const rel = rels.createElementNS(NS.rel, 'Relationship');
+  rel.setAttribute('Id', `rId${n}`);
+  rel.setAttribute('Type', type);
+  rel.setAttribute('Target', target);
+  root.appendChild(rel);
+  return `rId${n}`;
+}
+
+/** Makes sure [Content_Types].xml knows a file ending, or a part. */
+export function addContentType(types, { ext, part, type }) {
+  const root = types.documentElement;
+  if (ext) {
+    const has = [...root.getElementsByTagNameNS(NS.ct, 'Default')].some((d) => (d.getAttribute('Extension') || '').toLowerCase() === ext);
+    if (has) return;
+    const d = types.createElementNS(NS.ct, 'Default');
+    d.setAttribute('Extension', ext);
+    d.setAttribute('ContentType', type);
+    root.insertBefore(d, root.firstChild);
+  } else if (part) {
+    const has = [...root.getElementsByTagNameNS(NS.ct, 'Override')].some((d) => d.getAttribute('PartName') === part);
+    if (has) return;
+    const o = types.createElementNS(NS.ct, 'Override');
+    o.setAttribute('PartName', part);
+    o.setAttribute('ContentType', type);
+    root.appendChild(o);
+  }
+}
+
+/** Adds a bullet list and a numbered list to numbering.xml (made when missing); returns their numIds. */
+export function addLists(numbering) {
+  const root = numbering.documentElement;
+  const abstracts = [...root.getElementsByTagNameNS(W, 'abstractNum')];
+  const nums = [...root.getElementsByTagNameNS(W, 'num')];
+  let aid = Math.max(-1, ...abstracts.map((a) => Number(a.getAttributeNS(W, 'abstractNumId')) || 0)) + 1;
+  let nid = Math.max(0, ...nums.map((n) => Number(n.getAttributeNS(W, 'numId')) || 0)) + 1;
+  const make = (kind) => {
+    const levels = Array.from({ length: 9 }, (_, i) => {
+      const text = kind === 'bullet' ? ['•', 'o', '▪'][i % 3] : `%${i + 1}.`;
+      const fmt = kind === 'bullet' ? 'bullet' : ['decimal', 'lowerLetter', 'lowerRoman'][i % 3];
+      return `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="${text}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (i + 1)}" w:hanging="360"/></w:pPr></w:lvl>`;
+    }).join('');
+    const abs = numbering.importNode(
+      new DOMParser().parseFromString(`<w:abstractNum xmlns:w="${W}" w:abstractNumId="${aid}"><w:multiLevelType w:val="hybridMultilevel"/>${levels}</w:abstractNum>`, 'application/xml').documentElement,
+      true,
+    );
+    const num = numbering.importNode(new DOMParser().parseFromString(`<w:num xmlns:w="${W}" w:numId="${nid}"><w:abstractNumId w:val="${aid}"/></w:num>`, 'application/xml').documentElement, true);
+    const firstNum = root.getElementsByTagNameNS(W, 'num')[0];
+    root.insertBefore(abs, firstNum || null);
+    root.appendChild(num);
+    aid += 1;
+    nid += 1;
+    return nid - 1;
+  };
+  return { bullet: make('bullet'), number: make('number') };
+}
+
+/** The paragraph styles a document has, by id and name, as Word lists them. */
+export function paragraphStyles(styles) {
+  if (!styles) return [];
+  return [...styles.getElementsByTagNameNS(W, 'style')]
+    .filter((s) => s.getAttributeNS(W, 'type') === 'paragraph')
+    .filter((s) => !child(s, 'semiHidden') || child(s, 'unhideWhenUsed'))
+    .map((s) => ({ id: s.getAttributeNS(W, 'styleId'), name: child(s, 'name')?.getAttributeNS(W, 'val') || s.getAttributeNS(W, 'styleId') }))
+    .filter((s) => s.id);
+}
+
+export const EMPTY_NUMBERING = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:numbering xmlns:w="${W}"></w:numbering>`;

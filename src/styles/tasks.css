@@ -720,7 +720,6 @@
 
 .share-choice:hover,
 .share-choice:focus-visible {
-  border-color: var(--accent);
   background: var(--accent-soft);
 }
 

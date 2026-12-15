@@ -64,10 +64,9 @@ a {
   }
 }
 
+/* No coloured ring around what has focus: rows, buttons and cards keep their own quiet hover shade. */
 :focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-xs);
+  outline: none;
 }
 
 ::selection {

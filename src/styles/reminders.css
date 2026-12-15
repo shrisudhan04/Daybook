@@ -111,7 +111,7 @@
 }
 
 .day-picker__day:hover {
-  border-color: var(--accent);
+  border-color: var(--border-strong);
 }
 
 .day-picker__day.is-on {
