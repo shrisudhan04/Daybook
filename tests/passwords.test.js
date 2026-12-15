@@ -5,6 +5,7 @@ import { syncOnce } from '../src/sync/engine';
 import { createTask } from '../src/services/taskService';
 import {
   addLogins,
+  adoptLogins,
   changeMasterPassword,
   deleteLogin,
   exportVault,
@@ -163,6 +164,52 @@ describe('logins', () => {
     transport.push = push; // the cloud is updated
     expect((await syncOnce(phone, transport)).passwordsHeld).toBe(false);
     expect([...rows.values()].filter((r) => r.kind === 'secret')).toHaveLength(2);
+  });
+});
+
+describe('two vaults set up separately', () => {
+  it('keeps the replaced vault, and its logins move across with its own master password', async () => {
+    const { transport } = createFakeCloud();
+    // The phone sets up first and syncs.
+    await setUpVault('phone master pass');
+    await saveLogin({ name: 'Phone login', password: 'p-1' });
+    await syncOnce(phone, transport);
+    const phoneRows = await phone.secrets.toArray();
+
+    // The PC set up its own vault before it ever synced; its vault is newer, so it wins in the cloud.
+    await freshDevice();
+    await setUpVault('pc master password');
+    await saveLogin({ name: 'PC login', password: 'c-1' });
+    await syncOnce(phone, transport);
+    expect((await openLogins()).unreadable).toBe(1); // the phone's login arrived
+
+    // Back on the phone: the PC's vault replaces its own, but the old one is kept.
+    await freshDevice();
+    for (const r of phoneRows) await phone.secrets.put({ ...r, _sync: true });
+    await syncOnce(phone, transport);
+    expect(await unlock('phone master pass')).toBe(false); // the vault is the PC's now
+    expect(await unlock('pc master password')).toBe(true);
+    let { logins, unreadable } = await openLogins();
+    expect(logins.map((l) => l.name)).toEqual(['PC login']);
+    expect(unreadable).toBe(1);
+
+    await expect(adoptLogins('not the phone one')).rejects.toThrow("doesn't open");
+    expect(await adoptLogins('phone master pass')).toBe(1);
+    ({ logins, unreadable } = await openLogins());
+    expect(logins.map((l) => l.name)).toEqual(['PC login', 'Phone login']);
+    expect(unreadable).toBe(0);
+
+    // And the PC gets the moved login, readable, from the cloud.
+    await syncOnce(phone, transport);
+    await freshDevice();
+    await syncOnce(phone, transport);
+    expect(await unlock('pc master password')).toBe(true);
+    expect((await openLogins()).logins.map((l) => l.name)).toEqual(['PC login', 'Phone login']);
+  });
+
+  it('says how to move them when this device never had the other vault', async () => {
+    await setUpVault(MASTER);
+    await expect(adoptLogins('anything at all')).rejects.toThrow('Export');
   });
 });
 

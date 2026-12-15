@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  Cloud,
+  CloudOff,
   Copy,
   Download,
   ExternalLink,
@@ -32,6 +34,7 @@ import { LoginDialog } from '../components/passwords/LoginDialog';
 import { AskDialog, PasswordInput, RecoveryKeyDialog, StrengthBar } from '../components/passwords/PasswordParts';
 import {
   addLogins,
+  adoptLogins,
   changeMasterPassword,
   deleteLogin,
   exportVault,
@@ -54,6 +57,7 @@ import {
   vaultRecord,
 } from '../services/passwordService';
 import { getSyncState, syncNow } from '../sync/syncService';
+import { useSyncState } from '../components/sync/SyncPanel';
 import {
   blockScreenshots,
   canUseFingerprint,
@@ -71,6 +75,30 @@ import { plural } from '../utils/cx';
 const useVault = () => useSyncExternalStore(subscribeVault, getVaultState);
 const TILE_COLOURS = ['#185fa5', '#3b7d18', '#d85a30', '#7066d6', '#cc4677', '#2f8fb0', '#ba7517', '#0f6e56'];
 const tileColour = (name = '') => TILE_COLOURS[[...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % TILE_COLOURS.length];
+
+/** Whether Passwords reach your other devices, in one line. */
+function SyncLine() {
+  const sync = useSyncState();
+  if (sync.passwordsHeld) {
+    return (
+      <p className="hint pw-notice">
+        <TriangleAlert size={14} aria-hidden /> Passwords stay on this device until the cloud is updated: run supabase/schema.sql again in Supabase.
+      </p>
+    );
+  }
+  if (!sync.configured || !sync.user) {
+    return (
+      <p className="hint pw-notice">
+        <CloudOff size={14} aria-hidden /> Only on this device. Sign in to sync in Settings to have them on your other devices too.
+      </p>
+    );
+  }
+  return (
+    <p className="hint pw-notice">
+      <Cloud size={14} aria-hidden /> Synced, still scrambled, with your other devices.
+    </p>
+  );
+}
 
 /** First visit: choose a master password. */
 function SetUp({ onRecoveryKey }) {
@@ -109,6 +137,10 @@ function SetUp({ onRecoveryKey }) {
       <p className="hint pw-gate__text">
         Choose a master password. It scrambles every login on this device, so the cloud and backups only ever hold
         scrambled text. If you forget it, nobody can get your passwords back without your recovery key.
+      </p>
+      <p className="hint pw-gate__text pw-gate__warn">
+        <TriangleAlert size={14} aria-hidden /> Already set up Passwords on another device? Don't set them up again here:
+        sign in to sync in Settings and they arrive, to unlock with the same master password.
       </p>
       <form className="pw-gate__form" onSubmit={submit}>
         <Field label="Master password">
@@ -437,15 +469,14 @@ export default function Passwords() {
         }
       />
       <div className="pw-page">
-        {getSyncState().passwordsHeld && (
-          <p className="hint pw-notice">
-            <TriangleAlert size={14} aria-hidden /> Passwords stay on this device until the cloud is updated: run supabase/schema.sql again in Supabase.
-          </p>
-        )}
+        <SyncLine />
         {unreadable > 0 && (
           <p className="hint pw-notice">
             <TriangleAlert size={14} aria-hidden /> {plural(unreadable, 'login')} came from Passwords set up separately on another
-            device, with another master password, and can't be opened here.
+            device, with another master password, and can't be opened here yet.{' '}
+            <button type="button" className="link pw-gate__forgot" onClick={() => setDialog('adopt')}>
+              Open with that master password
+            </button>
           </p>
         )}
         {!logins.length ? (
@@ -537,6 +568,19 @@ export default function Passwords() {
               setFingerprint(true);
               toast.success('Fingerprint unlock is on.');
             }
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'adopt' && (
+        <AskDialog
+          title="Move the other device's logins here"
+          saveLabel="Move logins"
+          intro="Type the master password (or recovery key) you set up Passwords with on the other device. Its logins are then scrambled with this vault's master password, and open on every device."
+          fields={[{ name: 'secret', label: "Other device's master password" }]}
+          onSave={async ({ secret }) => {
+            const moved = await adoptLogins(secret);
+            toast.success(moved ? `Moved ${plural(moved, 'login')}.` : 'Nothing left to move.');
           }}
           onClose={() => setDialog(null)}
         />

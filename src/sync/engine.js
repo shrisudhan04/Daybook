@@ -21,6 +21,21 @@ export async function getMeta(db, key, fallback = null) {
 }
 export const setMeta = (db, key, value) => db.meta.put({ key, value });
 
+/**
+ * Passwords set up separately on two devices make two vaults, and one replaces the other. The replaced one is kept
+ * (still scrambled) so its logins can be opened with its own master password and moved across
+ * (services/passwordService.js adoptLogins). A vault is known by its recovery salt, which a new master password
+ * doesn't change.
+ */
+async function keepReplacedVault(store, table, local, remote) {
+  if (table !== 'secrets' || remote.id !== 'vault' || remote.deleted) return;
+  const mine = local?.record?.byRecovery?.salt;
+  const theirs = remote.data?.record?.byRecovery?.salt;
+  if (!mine || !theirs || mine === theirs) return;
+  const id = `old-vault-${mine}`;
+  if (!(await store.get(id))) await store.put({ id, kind: 'old-vault', record: local.record });
+}
+
 /** Merges one cloud row into the local store. */
 export async function applyRemote(db, remote) {
   const table = TABLE_FOR_KIND[remote.kind];
@@ -32,6 +47,7 @@ export async function applyRemote(db, remote) {
   await db.transaction('rw', store, db.tombstones, db.notes, async () => {
     const local = await store.get(remote.id);
     const tomb = await db.tombstones.get(tKey);
+    await keepReplacedVault(store, table, local, remote);
 
     if (remote.deleted) {
       if (local && local._dirty && (local._mod || '') > mod) return; // edited here after the delete: it comes back

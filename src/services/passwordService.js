@@ -257,3 +257,38 @@ export async function importVaultExport(text, password) {
   }
   return addLogins(list);
 }
+
+/** True when other vaults (set up separately on another device) are kept here, whose logins could be moved across. */
+export async function hasOtherVaults() {
+  return (await db.secrets.filter((r) => r.kind === 'old-vault').count()) > 0;
+}
+
+/**
+ * Opens the logins this vault can't, with the master password (or recovery key) of the vault they were made in,
+ * and seals them again with this one. Returns how many were moved. Throws when that password opens no other vault.
+ */
+export async function adoptLogins(secret) {
+  needKey();
+  const others = await db.secrets.filter((r) => r.kind === 'old-vault').toArray();
+  const keys = [];
+  for (const o of others) {
+    const k = (await openWithPassword(o.record, secret)) || (await openWithRecoveryKey(o.record, secret));
+    if (k) keys.push(k);
+  }
+  if (!others.length) {
+    throw new Error("This device doesn't have the other vault. On the device where these logins open, choose ⋯ > Export, then Import that file here.");
+  }
+  if (!keys.length) throw new Error("That doesn't open the other device's passwords. Use the master password (or recovery key) you set up there.");
+  let moved = 0;
+  for (const r of await db.secrets.filter((row) => row.kind === 'login').toArray()) {
+    if ((await unseal(key, r.box)) !== null) continue;
+    for (const k of keys) {
+      const value = await unseal(k, r.box);
+      if (!value) continue;
+      await saveLogin({ ...value, id: r.id });
+      moved += 1;
+      break;
+    }
+  }
+  return moved;
+}
