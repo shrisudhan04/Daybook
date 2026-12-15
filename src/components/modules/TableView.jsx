@@ -134,7 +134,8 @@ function StatusCell({ column, value, onSave, onEditStatuses }) {
   );
 }
 
-function RowMenu({ label, items }) {
+/** A "⋯" button with a menu of actions: [{ icon, label, onClick, danger, disabled }]. */
+export function RowMenu({ label, items }) {
   const ref = useRef(null);
   const [open, setOpen] = useState(false);
   return (

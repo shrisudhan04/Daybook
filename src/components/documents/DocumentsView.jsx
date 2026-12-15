@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ChevronRight, Download, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, Replace, FileUp, Folder, FolderPlus, Link2, NotebookPen, Pencil, Search, Table2, Trash2, Users, X,
+  Check, ChevronRight, Download, ListChecks, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, Replace, FileUp, Folder, FolderPlus, Link2, NotebookPen, Pencil, Search, Table2, Trash2, Users, X,
 } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useToast } from '../../context/ToastContext';
@@ -12,6 +12,7 @@ import { Field } from '../ui/Field';
 import { Modal } from '../ui/Modal';
 import { FormDialog } from '../modules/FormDialog';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { RowMenu } from '../modules/TableView';
 import {
   addFiles, createFolder, deleteDocumentPart, FILE_KIND_NAMES, fileKind, fileOf, fileSize, FOLDER_NAME_LIMIT, linkItems, renameDocument, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
 } from '../../services/documentService';
@@ -115,6 +116,8 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
   const replaceInput = useRef(null);
   const [replacing, setReplacing] = useState(null); // the file a new one goes in place of
   const [renaming, setRenaming] = useState(null); // the file being renamed
+  const [selectingIn, setSelectingIn] = useState(null); // the folder whose files are being selected
+  const [picked, setPicked] = useState(() => new Set());
   const [dialog, setDialog] = useState(null); // 'folder' | 'rename' | 'pick'
   const [over, setOver] = useState(false);
   const [query, setQuery] = useState('');
@@ -165,6 +168,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
   const isEmpty = (f) => !live.some((c) => c.parentId === f.id) && !documents.some((d) => d.folderId === f.id) && !(f.items || []).some((id) => itemById.has(id));
   const open = (id) => {
     setQuery('');
+    setSelectingIn(null);
     onOpen(id);
   };
 
@@ -248,43 +252,108 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
   const fileRow = (d, where) => {
     const kind = fileKind(d);
     const Icon = FILE_ICONS[kind];
+    const name = shownName(d.title);
+    const isPicked = selecting && picked.has(d.id);
+    const actions = [
+      { icon: Pencil, label: 'Rename', tip: `Rename ${name}`, onClick: () => setRenaming(d) },
+      {
+        icon: Replace,
+        label: 'Replace with another file',
+        tip: `Replace ${name} with another file`,
+        onClick: () => {
+          setReplacing(d);
+          replaceInput.current.click();
+        },
+      },
+      { icon: Download, label: 'Save a copy', tip: `Save a copy of ${name}`, onClick: () => saveCopy(d) },
+      {
+        icon: Trash2,
+        label: 'Delete',
+        tip: `Delete ${name}`,
+        danger: true,
+        onClick: () =>
+          deleteDocumentPart(d.id)
+            .then(() => withUndo(`Moved "${name}" to trash.`, d.id))
+            .catch(fail),
+      },
+    ];
     return (
-      <li key={d.id} className="docs-item">
-        <button type="button" className="docs-row" onClick={() => openFile(d)}>
+      <li key={d.id} className={cx('docs-item', isPicked && 'is-picked')}>
+        <button
+          type="button"
+          className="docs-row"
+          aria-pressed={selecting ? isPicked : undefined}
+          aria-label={selecting ? `Select ${name}` : undefined}
+          onClick={() => (selecting ? pick(d.id) : openFile(d))}
+        >
+          {selecting && (
+            <span className="docs-check" aria-hidden>
+              {isPicked && <Check size={14} strokeWidth={3} />}
+            </span>
+          )}
           <span className={`docs-row__icon docs-row__icon--solid docs-row__icon--${kind}`}>
             <Icon size={20} aria-hidden />
           </span>
           <span className="docs-row__text">
-            <span className="docs-row__name">{shownName(d.title)}</span>
+            <span className="docs-row__name">{name}</span>
             <span className="docs-row__meta">{[FILE_KIND_NAMES[kind], fileSize(d.size), where].filter(Boolean).join(' · ')}</span>
           </span>
         </button>
-        <IconButton tip size={16} icon={Pencil} label={`Rename ${shownName(d.title)}`} onClick={() => setRenaming(d)} />
-        <IconButton
-          tip
-          size={16}
-          icon={Replace}
-          label={`Replace ${shownName(d.title)} with another file`}
-          onClick={() => {
-            setReplacing(d);
-            replaceInput.current.click();
-          }}
-        />
-        <IconButton tip size={16} icon={Download} label={`Save a copy of ${shownName(d.title)}`} onClick={() => saveCopy(d)} />
-        <IconButton
-          tip
-          size={16}
-          icon={Trash2}
-          tone="danger"
-          label={`Delete ${shownName(d.title)}`}
-          onClick={() =>
-            deleteDocumentPart(d.id)
-              .then(() => withUndo(`Moved "${shownName(d.title)}" to trash.`, d.id))
-              .catch(fail)
-          }
-        />
+        {!selecting && (
+          <>
+            {/* On a computer each action has its own button; on a phone they are in one menu. */}
+            <span className="docs-actions">
+              {actions.map((x) => (
+                <IconButton key={x.label} tip size={16} icon={x.icon} tone={x.danger ? 'danger' : undefined} label={x.tip} onClick={x.onClick} />
+              ))}
+            </span>
+            <span className="docs-menu">
+              <RowMenu label={`Actions for ${name}`} items={actions} />
+            </span>
+          </>
+        )}
       </li>
     );
+  };
+
+  // Selecting is for files only: folders and listed Daybook items stay as they are.
+  const selecting = !!here && selectingIn === here;
+  const pickedFiles = files.filter((d) => picked.has(d.id));
+  const allPicked = shownFiles.length > 0 && shownFiles.every((d) => picked.has(d.id));
+  const startSelecting = () => {
+    setPicked(new Set());
+    setSelectingIn(here);
+  };
+  const pick = (id) =>
+    setPicked((now) => {
+      const next = new Set(now);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const pickAll = () => setPicked(allPicked ? new Set() : new Set(shownFiles.map((d) => d.id)));
+  const deletePicked = async () => {
+    const ids = pickedFiles.map((d) => d.id);
+    if (!ids.length) return;
+    try {
+      for (const id of ids) await deleteDocumentPart(id);
+      setSelectingIn(null);
+      toast.push({
+        message: ids.length === 1 ? `Moved "${shownName(pickedFiles[0].title)}" to trash.` : `Moved ${plural(ids.length, 'file')} to trash.`,
+        action: {
+          label: 'Undo',
+          onClick: async () => {
+            try {
+              for (const id of ids) await restoreDocumentPart(id);
+            } catch (err) {
+              fail(err);
+            }
+          },
+        },
+      });
+    } catch (err) {
+      fail(err);
+    }
   };
 
   const empty = !subfolders.length && !files.length && !items.length;
@@ -314,6 +383,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
             {current && <IconButton tip size={18} icon={Pencil} label="Rename folder" onClick={() => setDialog('rename')} />}
             {current && <IconButton tip size={18} icon={Trash2} tone="danger" label="Delete folder" onClick={() => deleteFolder(current)} />}
             {current && <IconButton tip size={18} icon={Link2} label="Add from Daybook" onClick={() => setDialog('pick')} />}
+            {current && files.length > 0 && <IconButton tip size={18} icon={ListChecks} label="Select files" onClick={startSelecting} />}
             {current && <IconButton tip size={18} icon={FileUp} label="Add files" onClick={() => fileInput.current.click()} />}
             <IconButton tip size={18} icon={FolderPlus} label="New folder" onClick={() => setDialog('folder')} />
           </>
@@ -371,6 +441,21 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
         }}
       />
 
+      {selecting && (
+        <div className="docs-select-bar" role="toolbar" aria-label="Selected files">
+          <label className="docs-select-all">
+            <input type="checkbox" checked={allPicked} onChange={pickAll} />
+            All files
+          </label>
+          <span className="docs-select-count" aria-live="polite">
+            {pickedFiles.length ? `${plural(pickedFiles.length, 'file')} selected` : 'Tap files to select them'}
+          </span>
+          <Button variant="danger" icon={Trash2} disabled={!pickedFiles.length} onClick={deletePicked}>
+            Delete
+          </Button>
+          <Button onClick={() => setSelectingIn(null)}>Cancel</Button>
+        </div>
+      )}
       {nothingFound ? (
         <div className="module-empty">
           <EmptyState icon={Search} title="Nothing found" compact>

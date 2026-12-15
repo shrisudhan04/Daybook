@@ -1616,3 +1616,78 @@
   gap: var(--space-2);
   margin-top: var(--space-2);
 }
+
+/* A file's actions: buttons on a computer, one "⋯" menu on a phone. */
+.docs-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.docs-menu {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .docs-actions {
+    display: none;
+  }
+
+  .docs-menu {
+    display: inline-flex;
+  }
+}
+
+/* Selecting files to delete them together */
+.docs-select-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+
+.docs-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.docs-select-count {
+  flex: 1;
+  min-width: 120px;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.docs-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: #fff;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+}
+
+.docs-item.is-picked {
+  background: var(--accent-soft);
+}
+
+.docs-item.is-picked .docs-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.docs-item.is-picked .docs-row,
+.docs-item.is-picked .docs-row:hover {
+  background: transparent;
+}
