@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, Minus, Plus, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, Search, X } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { IconButton } from '../ui/Button';
 import { FILE_KIND_NAMES, fileKind, fileSize, shownName } from '../../services/documentService';
@@ -11,7 +11,9 @@ const TEXT_LIMIT = 2 * 1024 * 1024;
 const MAX_ROWS = 2000;
 const MAX_COLUMNS = 100;
 const MAX_PDF_PAGES = 300;
-const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 4;
+const clampZoom = (z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 100) / 100));
 
 /** How the viewer shows a document's file, or null when it can't, and the file opens in another app instead. */
 export function viewKind(doc) {
@@ -84,7 +86,9 @@ function Pdf({ blob, zoom, onFail }) {
     const tasks = [];
     const layers = [];
     const sheets = [...box.current.querySelectorAll('.viewer-pdf__page')];
-    const width = Math.min(box.current.clientWidth - 32, 900);
+    // The viewer's width, not the pages' own (which grow with the zoom).
+    const frame = box.current.closest('.file-viewer__stage') || box.current;
+    const width = Math.min(frame.clientWidth - 32, 900);
     const ratio = window.devicePixelRatio || 1;
     (async () => {
       const drawn = [];
@@ -310,15 +314,73 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
     if (index < 0 || list.length < 2) return;
     setDoc(list[(index + by + list.length) % list.length]);
   };
-  const zoomBy = (by) => {
-    const at = ZOOMS.indexOf(zoom);
-    setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (at < 0 ? 2 : at) + by))]);
-  };
+  const zoomBy = (by) => setZoom((z) => clampZoom(z * 1.25 ** by));
   const zooms = kind === 'image' || kind === 'pdf' || kind === 'word';
   const findable = ['pdf', 'word', 'sheet', 'csv', 'text'].includes(kind);
 
-  // Ctrl+F: the words, where they are, and which one is in sight.
+  // Zooming by pinching (phone, touchpad) or Ctrl + mouse wheel: the page grows at once, and is drawn again sharp
+  // at the new size once the fingers or the wheel stop.
   const stage = useRef(null);
+  const content = useRef(null);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  useEffect(() => {
+    const box = stage.current;
+    if (!box || !zooms) return undefined;
+    let scale = 1;
+    let pinch = null;
+    let timer = null;
+    const preview = (next, originX, originY) => {
+      scale = clampZoom(zoomRef.current * next) / zoomRef.current;
+      const el = content.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      el.style.transformOrigin = `${originX - r.left}px ${originY - r.top}px`;
+      el.style.transform = `scale(${scale})`;
+    };
+    const commit = () => {
+      if (content.current) content.current.style.transform = '';
+      if (scale !== 1) setZoom(clampZoom(zoomRef.current * scale));
+      scale = 1;
+    };
+    const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const onTouchStart = (e) => {
+      if (e.touches.length !== 2) return;
+      pinch = { start: gap(e.touches), x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 };
+    };
+    const onTouchMove = (e) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault();
+      preview(gap(e.touches) / pinch.start, pinch.x, pinch.y);
+    };
+    const onTouchEnd = (e) => {
+      if (!pinch || e.touches.length >= 2) return;
+      pinch = null;
+      commit();
+    };
+    const onWheel = (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      preview(scale * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+      clearTimeout(timer);
+      timer = setTimeout(commit, 250);
+    };
+    box.addEventListener('touchstart', onTouchStart, { passive: true });
+    box.addEventListener('touchmove', onTouchMove, { passive: false });
+    box.addEventListener('touchend', onTouchEnd);
+    box.addEventListener('touchcancel', onTouchEnd);
+    box.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      clearTimeout(timer);
+      box.removeEventListener('touchstart', onTouchStart);
+      box.removeEventListener('touchmove', onTouchMove);
+      box.removeEventListener('touchend', onTouchEnd);
+      box.removeEventListener('touchcancel', onTouchEnd);
+      box.removeEventListener('wheel', onWheel);
+    };
+  }, [zooms, doc.id]);
+
+  // Ctrl+F: the words, where they are, and which one is in sight.
   const findInput = useRef(null);
   const [finding, setFinding] = useState(false);
   const [query, setQuery] = useState('');
@@ -397,6 +459,7 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
       else if (e.key === 'ArrowLeft') step(-1);
       else if (zooms && (e.key === '+' || e.key === '=')) zoomBy(1);
       else if (zooms && e.key === '-') zoomBy(-1);
+      else if (zooms && e.key === '0') setZoom(1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -435,18 +498,14 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
           </span>
         </div>
         <div className="file-viewer__tools">
-          {zooms && (
-            <>
-              <IconButton tip size={18} icon={Minus} label="Zoom out" disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)} />
-              <button type="button" className="file-viewer__zoom" title="Fit to the window" onClick={() => setZoom(1)}>
-                {Math.round(zoom * 100)}%
-              </button>
-              <IconButton tip size={18} icon={Plus} label="Zoom in" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => zoomBy(1)} />
-            </>
+          {zooms && zoom !== 1 && (
+            <button type="button" className="file-viewer__zoom" title="Back to fit the window" onClick={() => setZoom(1)}>
+              {Math.round(zoom * 100)}%
+            </button>
           )}
           {findable && <IconButton tip size={18} icon={Search} label="Find (Ctrl+F)" active={finding} onClick={() => (finding ? closeFind() : openFind())} />}
-          <IconButton tip size={18} icon={ExternalLink} label="Open in another app" onClick={() => onOpenElsewhere(doc)} />
-          <IconButton tip size={18} icon={Download} label="Save a copy" onClick={() => onSave(doc)} />
+          <IconButton tip size={18} icon={ExternalLink} label="Open in another app" className="file-viewer__wide" onClick={() => onOpenElsewhere(doc)} />
+          <IconButton tip size={18} icon={Download} label="Save a copy" className="file-viewer__wide" onClick={() => onSave(doc)} />
           <IconButton tip size={18} icon={X} label="Close" onClick={onClose} />
         </div>
       </header>
@@ -485,7 +544,11 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
         </div>
       )}
       <div className="file-viewer__frame">
-        <div ref={stage} className="file-viewer__stage">{body}</div>
+        <div ref={stage} className="file-viewer__stage">
+          <div ref={content} className="file-viewer__content">
+            {body}
+          </div>
+        </div>
         {list.length > 1 && index >= 0 && (
           <>
             <IconButton className="file-viewer__step file-viewer__step--back" size={22} icon={ChevronLeft} label="Previous file" onClick={() => step(-1)} />

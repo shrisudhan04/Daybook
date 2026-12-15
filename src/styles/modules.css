@@ -2095,7 +2095,9 @@
   .file-viewer__head {
     padding-top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
   }
-  .file-viewer__tools .file-viewer__zoom {
+  /* On a phone: only find and close. Zoom by pinching; open or save a copy from the file's row. */
+  .file-viewer__tools .file-viewer__zoom,
+  .file-viewer__tools .file-viewer__wide {
     display: none;
   }
 }
@@ -2195,4 +2197,19 @@
   position: absolute;
   inset: 100% 0 0;
   user-select: none;
+}
+
+/* What zooms: pinching or Ctrl + wheel scales it at once, before it is drawn again at the new size. */
+.file-viewer__content {
+  min-height: 100%;
+  will-change: auto;
+}
+.file-viewer--image .file-viewer__content {
+  height: 100%;
+}
+.file-viewer--image .file-viewer__content:has(.is-zoomed) {
+  height: auto;
+}
+.file-viewer__stage {
+  touch-action: pan-x pan-y;
 }
