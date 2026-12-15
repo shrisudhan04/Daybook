@@ -1,0 +1,365 @@
+import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Download, ExternalLink, Minus, Plus, X } from 'lucide-react';
+import { Modal } from '../ui/Modal';
+import { IconButton } from '../ui/Button';
+import { FILE_KIND_NAMES, fileKind, fileSize, shownName } from '../../services/documentService';
+import { parseCsv } from '../../utils/passwords';
+import { cx } from '../../utils/cx';
+
+const TEXT_LIMIT = 2 * 1024 * 1024;
+const MAX_ROWS = 2000;
+const MAX_COLUMNS = 100;
+const MAX_PDF_PAGES = 300;
+const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+
+/** How the viewer shows a document's file, or null when it can't, and the file opens in another app instead. */
+export function viewKind(doc) {
+  const kind = fileKind(doc);
+  const name = (doc.title || '').toLowerCase();
+  if (['image', 'video', 'audio', 'pdf', 'text'].includes(kind)) return kind;
+  if (kind === 'word' && name.endsWith('.docx')) return 'word';
+  if (kind === 'sheet' && /\.(xlsx|xlsm)$/.test(name)) return 'sheet';
+  if (kind === 'sheet' && name.endsWith('.csv')) return 'csv';
+  return null;
+}
+
+function useBlobUrl(blob) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    if (!blob) return undefined;
+    const u = URL.createObjectURL(blob);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [blob]);
+  return url;
+}
+
+function Picture({ blob, zoom, onZoom, onFail }) {
+  const url = useBlobUrl(blob);
+  if (!url) return null;
+  return (
+    <div className={cx('viewer-picture', zoom > 1 && 'is-zoomed')} onDoubleClick={() => onZoom(zoom > 1 ? 1 : 2)}>
+      <img src={url} alt="" style={zoom > 1 ? { width: `${zoom * 100}%`, maxWidth: 'none', maxHeight: 'none' } : undefined} onError={onFail} />
+    </div>
+  );
+}
+
+function Pdf({ blob, zoom, onFail }) {
+  const box = useRef(null);
+  const [doc, setDoc] = useState(null);
+  const [pages, setPages] = useState(0);
+  useEffect(() => {
+    let live = true;
+    let task = null;
+    (async () => {
+      const pdfjs = await import('pdfjs-dist');
+      const { default: worker } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
+      pdfjs.GlobalWorkerOptions.workerSrc = worker;
+      const data = new Uint8Array(await blob.arrayBuffer());
+      if (!live) return;
+      task = pdfjs.getDocument({ data });
+      const loaded = await task.promise;
+      if (!live) return;
+      setDoc(loaded);
+      setPages(Math.min(loaded.numPages, MAX_PDF_PAGES));
+    })().catch(() => live && onFail());
+    return () => {
+      live = false;
+      // Stops the PDF's worker; done this way, it can't stop the viewer.
+      Promise.resolve()
+        .then(() => task?.destroy())
+        .catch(() => {});
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blob]);
+
+  // Pages are drawn one after another, each the width of the viewer times the zoom.
+  useEffect(() => {
+    if (!doc || !box.current) return undefined;
+    let live = true;
+    const tasks = [];
+    const canvases = [...box.current.querySelectorAll('canvas')];
+    const width = Math.min(box.current.clientWidth - 32, 900);
+    (async () => {
+      for (let n = 1; n <= pages && live; n += 1) {
+        const page = await doc.getPage(n);
+        const base = page.getViewport({ scale: 1 });
+        const scale = (Math.max(width, 200) / base.width) * zoom;
+        const ratio = window.devicePixelRatio || 1;
+        const viewport = page.getViewport({ scale: scale * ratio });
+        const canvas = canvases[n - 1];
+        if (!canvas || !live) return;
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        canvas.style.width = `${viewport.width / ratio}px`;
+        canvas.style.height = `${viewport.height / ratio}px`;
+        const task = page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport });
+        tasks.push(task);
+        await task.promise.catch(() => {});
+      }
+    })().catch(() => {});
+    return () => {
+      live = false;
+      tasks.forEach((t) => t.cancel());
+    };
+  }, [doc, pages, zoom]);
+
+  return (
+    <div ref={box} className="viewer-pdf">
+      {!doc && <p className="viewer-note">Opening…</p>}
+      {Array.from({ length: pages }, (_, i) => (
+        <canvas key={i} aria-label={`Page ${i + 1}`} />
+      ))}
+      {doc && doc.numPages > pages && <p className="viewer-note">Showing the first {pages} pages. Open it in another app to see them all.</p>}
+    </div>
+  );
+}
+
+function Word({ blob, zoom, onFail }) {
+  const box = useRef(null);
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const { renderAsync } = await import('docx-preview');
+      if (!live || !box.current) return;
+      box.current.replaceChildren();
+      await renderAsync(blob, box.current, box.current, {
+        className: 'viewer-docx',
+        inWrapper: true,
+        ignoreWidth: false,
+        breakPages: true,
+        renderHeaders: true,
+        renderFooters: true,
+        useBase64URL: true,
+      });
+      if (live) setDrawn(true);
+    })().catch(() => live && onFail());
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blob]);
+  // The pages are shrunk to fit the viewer's width (on a phone, say), then zoomed from there.
+  useEffect(() => {
+    const node = box.current;
+    if (!drawn || !node) return undefined;
+    const fit = () => {
+      const page = node.querySelector('section.viewer-docx');
+      const wrapper = node.querySelector('.viewer-docx-wrapper');
+      if (!page || !wrapper) return;
+      wrapper.style.zoom = '';
+      const scale = Math.min(1, (node.parentElement.clientWidth - 24) / (page.offsetWidth + 24));
+      wrapper.style.zoom = String(scale * zoom);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [drawn, zoom]);
+  return <div ref={box} className="viewer-word" />;
+}
+
+function Text({ blob }) {
+  const [text, setText] = useState(null);
+  useEffect(() => {
+    blob
+      .slice(0, TEXT_LIMIT)
+      .text()
+      .then(setText);
+  }, [blob]);
+  if (text === null) return <p className="viewer-note">Opening…</p>;
+  return (
+    <>
+      <pre className="viewer-text">{text}</pre>
+      {blob.size > TEXT_LIMIT && <p className="viewer-note">Showing the first 2 MB. Open it in another app to see it all.</p>}
+    </>
+  );
+}
+
+function Grid({ rows }) {
+  const shown = rows.slice(0, MAX_ROWS);
+  const columns = Math.min(MAX_COLUMNS, Math.max(0, ...shown.map((r) => (r ? r.length : 0))));
+  return (
+    <div className="viewer-grid">
+      <table>
+        <tbody>
+          {shown.map((row, r) => (
+            // eslint-disable-next-line react/no-array-index-key
+            <tr key={r}>
+              <th scope="row">{r + 1}</th>
+              {Array.from({ length: columns }, (_, c) => {
+                const cell = row?.[c];
+                const text = typeof cell === 'string' ? cell : cell?.text || '';
+                return (
+                  // eslint-disable-next-line react/no-array-index-key
+                  <td key={c} className={cx(cell?.bold && 'is-bold', cell?.kind === 'number' && 'is-number')}>
+                    {text}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > MAX_ROWS && <p className="viewer-note">Showing the first {MAX_ROWS} rows. Open it in another app to see them all.</p>}
+    </div>
+  );
+}
+
+function Sheet({ blob, csv, onFail }) {
+  const [sheets, setSheets] = useState(null);
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      if (csv) return [{ name: 'Sheet', rows: parseCsv(await blob.slice(0, TEXT_LIMIT * 5).text()) }];
+      const { readWorkbook } = await import('../../utils/xlsx');
+      return readWorkbook(new Uint8Array(await blob.arrayBuffer())).filter((s) => !s.hidden);
+    })().then(
+      (s) => live && setSheets(s),
+      () => live && onFail(),
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blob]);
+  if (!sheets) return <p className="viewer-note">Opening…</p>;
+  if (!sheets.length) return <p className="viewer-note">This file has no sheets to show.</p>;
+  const sheet = sheets[Math.min(at, sheets.length - 1)];
+  return (
+    <div className="viewer-sheet">
+      <Grid rows={Array.from(sheet.rows, (r) => r || [])} />
+      {sheets.length > 1 && (
+        <nav className="sheet-tabs viewer-sheet__tabs" aria-label="Sheets">
+          {sheets.map((s, i) => (
+            <button key={s.name} type="button" className={cx('sheet-tab', i === at && 'is-active')} aria-current={i === at ? 'page' : undefined} onClick={() => setAt(i)}>
+              {s.name}
+            </button>
+          ))}
+        </nav>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Documents' own viewer, as a pop-up: pictures, PDFs, Word (.docx), Excel (.xlsx, .csv), text, video and sound.
+ * `docs` are the files it can step through; `getFile(doc)` gives a file's contents (or null when it isn't here).
+ */
+export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave, onClose }) {
+  const list = docs.filter((d) => viewKind(d));
+  const [doc, setDoc] = useState(first);
+  const [blob, setBlob] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const kind = viewKind(doc);
+  const index = list.findIndex((d) => d.id === doc.id);
+
+  useEffect(() => {
+    let live = true;
+    setBlob(null);
+    setFailed(false);
+    setZoom(1);
+    getFile(doc).then(
+      (b) => {
+        if (!live) return;
+        if (b) setBlob(b);
+        else onClose();
+      },
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc.id]);
+
+  const step = (by) => {
+    if (index < 0 || list.length < 2) return;
+    setDoc(list[(index + by + list.length) % list.length]);
+  };
+  const zoomBy = (by) => {
+    const at = ZOOMS.indexOf(zoom);
+    setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (at < 0 ? 2 : at) + by))]);
+  };
+  const zooms = kind === 'image' || kind === 'pdf' || kind === 'word';
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.target.closest?.('input, textarea, select, video, audio')) return;
+      if (e.key === 'ArrowRight') step(1);
+      else if (e.key === 'ArrowLeft') step(-1);
+      else if (zooms && (e.key === '+' || e.key === '=')) zoomBy(1);
+      else if (zooms && e.key === '-') zoomBy(-1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const fail = () => setFailed(true);
+  let body = <p className="viewer-note">Opening…</p>;
+  if (failed) {
+    body = (
+      <div className="viewer-note viewer-note--fail">
+        <p>This file can't be shown here.</p>
+        <button type="button" className="link" onClick={() => onOpenElsewhere(doc)}>
+          Open it in another app
+        </button>
+      </div>
+    );
+  } else if (blob) {
+    if (kind === 'image') body = <Picture blob={blob} zoom={zoom} onZoom={setZoom} onFail={fail} />;
+    else if (kind === 'pdf') body = <Pdf key={doc.id} blob={blob} zoom={zoom} onFail={fail} />;
+    else if (kind === 'word') body = <Word key={doc.id} blob={blob} zoom={zoom} onFail={fail} />;
+    else if (kind === 'sheet' || kind === 'csv') body = <Sheet key={doc.id} blob={blob} csv={kind === 'csv'} onFail={fail} />;
+    else if (kind === 'text') body = <Text blob={blob} />;
+    else if (kind === 'video') body = <MediaPlayer blob={blob} video onFail={fail} />;
+    else if (kind === 'audio') body = <MediaPlayer blob={blob} onFail={fail} />;
+  }
+
+  return (
+    <Modal title={doc.title} hideHeader size="viewer" className={cx('file-viewer', `file-viewer--${kind}`)} onRequestClose={onClose}>
+      <header className="file-viewer__head">
+        <div className="file-viewer__name">
+          <strong title={doc.title}>{shownName(doc.title)}</strong>
+          <span>
+            {FILE_KIND_NAMES[fileKind(doc)]}
+            {doc.size ? ` · ${fileSize(doc.size)}` : ''}
+            {list.length > 1 && index >= 0 ? ` · ${index + 1} of ${list.length}` : ''}
+          </span>
+        </div>
+        <div className="file-viewer__tools">
+          {zooms && (
+            <>
+              <IconButton tip size={18} icon={Minus} label="Zoom out" disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)} />
+              <button type="button" className="file-viewer__zoom" title="Fit to the window" onClick={() => setZoom(1)}>
+                {Math.round(zoom * 100)}%
+              </button>
+              <IconButton tip size={18} icon={Plus} label="Zoom in" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => zoomBy(1)} />
+            </>
+          )}
+          <IconButton tip size={18} icon={ExternalLink} label="Open in another app" onClick={() => onOpenElsewhere(doc)} />
+          <IconButton tip size={18} icon={Download} label="Save a copy" onClick={() => onSave(doc)} />
+          <IconButton tip size={18} icon={X} label="Close" onClick={onClose} />
+        </div>
+      </header>
+      <div className="file-viewer__frame">
+        <div className="file-viewer__stage">{body}</div>
+        {list.length > 1 && index >= 0 && (
+          <>
+            <IconButton className="file-viewer__step file-viewer__step--back" size={22} icon={ChevronLeft} label="Previous file" onClick={() => step(-1)} />
+            <IconButton className="file-viewer__step file-viewer__step--next" size={22} icon={ChevronRight} label="Next file" onClick={() => step(1)} />
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function MediaPlayer({ blob, video = false, onFail }) {
+  const url = useBlobUrl(blob);
+  if (!url) return null;
+  // eslint-disable-next-line jsx-a11y/media-has-caption
+  return video ? <video className="viewer-media" src={url} controls autoPlay onError={onFail} /> : <audio className="viewer-media viewer-media--audio" src={url} controls autoPlay onError={onFail} />;
+}

@@ -13,6 +13,7 @@ import { Modal } from '../ui/Modal';
 import { FormDialog } from '../modules/FormDialog';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { RowMenu } from '../modules/TableView';
+import { FileViewer, viewKind } from './FileViewer';
 import { cloudFiles, getSyncState } from '../../sync/syncService';
 import {
   addFiles, createFolder, deleteDocumentPart, FILE_KIND_NAMES, fileKind, fileOf, fileSize, FOLDER_NAME_LIMIT, linkItems, renameDocument, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
@@ -216,7 +217,11 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
     }
   };
 
-  // A tap opens the file in the app for it; when nothing here opens that kind of file, it is saved instead.
+  // A tap shows the file in Onedesk's own viewer; other kinds open in the app for them.
+  const [viewing, setViewing] = useState(null); // { doc, docs }
+  const showFile = (doc, docs) => (viewKind(doc) ? setViewing({ doc, docs: docs?.some((d) => d.id === doc.id) ? docs : [doc] }) : openFile(doc));
+
+  // Opens the file in the app for it; when nothing here opens that kind of file, it is saved instead.
   const openFile = async (doc) => {
     try {
       const blob = await getFile(doc);
@@ -306,7 +311,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           className="docs-row"
           aria-pressed={selecting ? isPicked : undefined}
           aria-label={selecting ? `Select ${name}` : undefined}
-          onClick={() => (selecting ? pick(d.id) : openFile(d))}
+          onClick={() => (selecting ? pick(d.id) : showFile(d, shownFiles))}
         >
           {selecting && (
             <span className="docs-check" aria-hidden>
@@ -570,6 +575,16 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           limit={190}
           onClose={() => setRenaming(null)}
           onSave={(name) => renameDocument(renaming.id, name)}
+        />
+      )}
+      {viewing && (
+        <FileViewer
+          doc={viewing.doc}
+          docs={viewing.docs}
+          getFile={getFile}
+          onOpenElsewhere={openFile}
+          onSave={saveCopy}
+          onClose={() => setViewing(null)}
         />
       )}
       {dialog === 'rename' && current && (
