@@ -1,6 +1,6 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BASIC_ROWS, makeWorkbook } from './excelFixture';
 import { readWorkbook } from '../src/utils/xlsx';
 import { patchWorkbook } from '../src/utils/xlsxPatch';
@@ -41,6 +41,8 @@ beforeAll(async () => {
   tables = await import('../src/utils/tables');
   svc = await import('../src/services/excelLinkService');
 });
+
+afterAll(() => svc.stopExcelLinks());
 
 describe('the Windows app keeping a table and its Excel file matched', () => {
   it('links, then carries changes both ways, and waits while the file is busy', async () => {

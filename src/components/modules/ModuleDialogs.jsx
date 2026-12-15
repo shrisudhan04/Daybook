@@ -6,10 +6,10 @@ import { Field } from '../ui/Field';
 import { ExcelPicker, tableCount, tablesFrom } from './ExcelPicker';
 import { FormDialog } from './FormDialog';
 import { Segmented } from '../ui/Segmented';
-import { Select } from '../ui/Select';
 import { Button } from '../ui/Button';
 import { FileSpreadsheet } from 'lucide-react';
-import { canLinkExcel, chooseExcelFile, createLinkedTable } from '../../services/excelLinkService';
+import { canLinkExcel, chooseExcelFile, createLinkedTables } from '../../services/excelLinkService';
+import { cx } from '../../utils/cx';
 import { linkName } from '../../services/documentService';
 
 const TABLE_KINDS = [
@@ -115,7 +115,7 @@ export function NewTableDialog({ moduleId, onClose, onAdded }) {
   const [kind, setKind] = useState('table');
   const [link, setLink] = useState('');
   const [file, setFile] = useState(null);
-  const [sheet, setSheet] = useState('');
+  const [sheets, setSheets] = useState([]);
   const [problem, setProblem] = useState('');
   const online = kind === 'link';
   const linked = kind === 'file';
@@ -126,10 +126,12 @@ export function NewTableDialog({ moduleId, onClose, onAdded }) {
     try {
       const picked = await chooseExcelFile();
       if (!picked) return;
-      const first = picked.sheets.find((s) => !s.hidden) || picked.sheets[0];
+      const shown = picked.sheets.filter((s) => !s.hidden);
+      const chosen = (shown.length ? shown : picked.sheets).map((s) => s.name);
       setFile(picked);
-      setSheet(first.name);
-      setForm((f) => ({ ...f, title: f.title.trim() ? f.title : first.found.title || picked.name.replace(/\.[^.]+$/, '') }));
+      setSheets(chosen);
+      const only = chosen.length === 1 && picked.sheets.find((s) => s.name === chosen[0]);
+      setForm((f) => ({ ...f, title: f.title.trim() ? f.title : (only && only.found.title) || picked.name.replace(/\.[^.]+$/, '') }));
     } catch (err) {
       setProblem(err.message);
     }
@@ -138,11 +140,11 @@ export function NewTableDialog({ moduleId, onClose, onAdded }) {
   return (
     <FormDialog
       title="New table"
-      saveLabel={online ? 'Add link' : linked ? 'Link file' : 'Create table'}
-      ready={online ? !!link.trim() : linked ? !!file && !!sheet : !!form.title.trim()}
+      saveLabel={online ? 'Add link' : linked ? (sheets.length > 1 ? `Link ${sheets.length} sheets` : 'Link file') : 'Create table'}
+      ready={online ? !!link.trim() : linked ? !!file && sheets.length > 0 : !!form.title.trim()}
       onClose={onClose}
       onSave={async () => {
-        if (linked) return onAdded(await createLinkedTable(moduleId, file, sheet, form));
+        if (linked) return onAdded((await createLinkedTables(moduleId, file, sheets, form))[0]);
         const entry = online ? { ...form, title: form.title.trim() || linkName(link.trim()), link } : form;
         return onAdded((await addTables(moduleId, [entry]))[0]);
       }}
@@ -160,8 +162,25 @@ export function NewTableDialog({ moduleId, onClose, onAdded }) {
             </div>
           </Field>
           {file && file.sheets.length > 1 && (
-            <Field label="Sheet">
-              <Select value={sheet} options={file.sheets.map((s) => ({ value: s.name, label: s.name }))} onChange={setSheet} />
+            <Field label="Sheets to link">
+              <ul className="excel-sheets">
+                {file.sheets.map((s) => {
+                  const on = sheets.includes(s.name);
+                  const flip = () =>
+                    setSheets((list) => (on ? list.filter((n) => n !== s.name) : file.sheets.map((x) => x.name).filter((n) => n === s.name || list.includes(n))));
+                  return (
+                    <li key={s.name} className={cx('excel-sheets__row', !on && 'is-off')}>
+                      <span className="excel-sheets__name">
+                        {s.name}
+                        <span className="excel-sheets__facts"> · {plural(s.found.lines.filter((l) => !('section' in l)).length, 'row')}</span>
+                      </span>
+                      <button type="button" role="switch" className="switch" aria-checked={on} aria-label={`Link ${s.name}`} onClick={flip}>
+                        <span className="switch__thumb" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </Field>
           )}
         </>
@@ -171,7 +190,7 @@ export function NewTableDialog({ moduleId, onClose, onAdded }) {
         {online
           ? 'Leave the title empty to use the file’s name from the link.'
           : linked
-            ? 'Pick the file in your OneDrive folder. Changes go both ways: made in Excel, they show here; made here, on your phone too, Onedesk writes them into the file while it runs on this PC. A copy of the file is kept before each change.'
+            ? (sheets.length > 1 ? 'Each sheet becomes a table, with the sheets as tabs under it, as in Excel. ' : '') + 'Pick the file in your OneDrive folder. Changes go both ways: made in Excel, they show here; made here, on your phone too, Onedesk writes them into the file while it runs on this PC. A copy of the file is kept before each change.'
             : 'It starts with the columns Item, Status and Remarks. You can change them afterwards.'}
       </p>
     </FormDialog>

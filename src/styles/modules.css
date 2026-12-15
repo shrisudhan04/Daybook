@@ -1784,3 +1784,73 @@
   font-weight: 550;
   overflow-wrap: anywhere;
 }
+
+.excel-sheets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.excel-sheets__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.excel-sheets__row + .excel-sheets__row {
+  border-top: 1px solid var(--border);
+}
+
+.excel-sheets__row.is-off .excel-sheets__name {
+  color: var(--text-2);
+}
+
+.excel-sheets__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.excel-sheets__facts {
+  color: var(--text-2);
+}
+
+/* The sheets of a linked file, under its table, as in Excel. */
+.sheet-tabs {
+  display: flex;
+  gap: 2px;
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.sheet-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-2);
+  border-radius: 0 0 var(--radius) var(--radius);
+  font-size: var(--text-sm);
+}
+
+.sheet-tab:hover {
+  color: var(--text);
+}
+
+.sheet-tab.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 550;
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.module-card__file {
+  vertical-align: -2px;
+  color: var(--accent);
+}

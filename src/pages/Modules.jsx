@@ -137,6 +137,17 @@ export default function Modules() {
   const kept = own.filter((t) => !t.link);
   const current = kept.find((t) => t.id === params.get('table'));
   const p = moduleProgress(own);
+  // The sheets of one linked Excel file show as one card and one tab, with the sheets as tabs under the table.
+  const sheetsOf = (t) => {
+    const group = t.excel?.group;
+    if (!group) return [t];
+    return kept.filter((x) => x.excel?.group === group).sort((a, b) => (a.excel.order ?? 0) - (b.excel.order ?? 0));
+  };
+  const isFile = (t) => sheetsOf(t).length > 1;
+  const firstOfFile = (t) => sheetsOf(t)[0] === t;
+  const fileTitle = (t) => t.excel.label || t.excel.name.replace(/\.[^.]+$/, '');
+  const tabs = kept.filter((t) => !isFile(t) || firstOfFile(t));
+  const currentSheets = current && isFile(current) ? sheetsOf(current) : null;
 
   const removeModule = async () => {
     try {
@@ -183,6 +194,27 @@ export default function Modules() {
     );
   };
 
+  // A linked Excel file with several sheets: one card, opening its first sheet.
+  const fileCard = (t) => {
+    const sheets = sheetsOf(t).map((x) => progress(x.table));
+    const total = sheets.reduce((n, x) => n + x.total, 0);
+    const done = sheets.reduce((n, x) => n + (x.column ? x.done : 0), 0);
+    const counted = sheets.some((x) => x.column);
+    return (
+      <li key={t.id}>
+        <button type="button" className="module-card" onClick={() => open(selected.id, t.id)}>
+          <span className="module-card__title">
+            <FileSpreadsheet size={16} aria-hidden className="module-card__file" /> {fileTitle(t)}
+          </span>
+          <span className="module-card__facts">
+            {plural(sheets.length, 'sheet')}, {plural(total, 'row')} · linked to {t.excel.name}
+            {counted && total > 0 && ` · ${done} of ${total} completed`}
+          </span>
+        </button>
+      </li>
+    );
+  };
+
   return (
     <div className="page page--modules page--module">
       <button type="button" className="module-back" onClick={() => open(current && selected.id)}>
@@ -214,23 +246,38 @@ export default function Modules() {
         />
       )}
 
-      {current && kept.length > 1 && (
+      {current && tabs.length > 1 && (
         <nav className="module-tabs" aria-label="Tables">
-          {kept.map((t) => (
-            <button key={t.id} type="button" className={cx('module-tab', t === current && 'is-active')} aria-current={t === current ? 'true' : undefined} onClick={() => open(selected.id, t.id)}>
-              {t.title}
-            </button>
-          ))}
+          {tabs.map((t) => {
+            const active = sheetsOf(t).includes(current);
+            return (
+              <button key={t.id} type="button" className={cx('module-tab', active && 'is-active')} aria-current={active ? 'true' : undefined} onClick={() => !active && open(selected.id, t.id)}>
+                {isFile(t) ? fileTitle(t) : t.title}
+              </button>
+            );
+          })}
         </nav>
       )}
 
       {current?.excel && <ExcelLinkBar entry={current} />}
       {current ? (
-        <TableView key={current.id} entry={current} goTo={{ id: params.get('row'), key: location.key }} onDeleted={() => setParams({ id: selected.id }, { replace: true })} />
+        <>
+          <TableView key={current.id} entry={current} goTo={{ id: params.get('row'), key: location.key }} onDeleted={() => setParams({ id: selected.id }, { replace: true })} />
+          {currentSheets && (
+            <nav className="sheet-tabs" aria-label={`Sheets of ${current.excel.name}`}>
+              {currentSheets.map((t) => (
+                <button key={t.id} type="button" className={cx('sheet-tab', t === current && 'is-active')} aria-current={t === current ? 'true' : undefined} onClick={() => open(selected.id, t.id)}>
+                  {t.title}
+                </button>
+              ))}
+            </nav>
+          )}
+        </>
       ) : own.length ? (
         <ul className="module-cards">
           {own.map((t) => {
             if (t.link) return linkCard(t);
+            if (isFile(t)) return firstOfFile(t) ? fileCard(t) : null;
             const s = progress(t.table);
             return (
               <li key={t.id}>

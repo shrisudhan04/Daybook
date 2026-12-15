@@ -12,6 +12,7 @@ import { updateNote } from './noteService';
 import { addTables } from './moduleService';
 import { thisDevice } from './documentService';
 import { linkFromImport, syncBytes } from '../utils/excelLink';
+import { newId } from '../utils/cx';
 
 const desktop = typeof window !== 'undefined' ? window.daybookDesktop?.excel : undefined;
 const metaKey = (id) => `excel-link:${id}`;
@@ -42,25 +43,50 @@ export async function chooseExcelFile() {
   return { ...picked, bytes, sheets };
 }
 
-/** Makes the table from one sheet of a chosen file and links them. Returns the table. */
-export async function createLinkedTable(moduleId, file, sheetName, { title, subtitle } = {}) {
-  const sheet = file.sheets.find((s) => s.name === sheetName);
-  if (!sheet) throw new Error('Choose a sheet.');
+/**
+ * Makes a table from each chosen sheet of a file and links them all to it. With one sheet, the table gets the title
+ * typed in; with several, each is named after its sheet and the title names the file (shown as one card and one tab,
+ * with the sheets as tabs under the table). Returns the tables, in the file's order.
+ */
+export async function createLinkedTables(moduleId, file, sheetNames, { title, subtitle } = {}) {
+  const sheets = file.sheets.filter((s) => sheetNames.includes(s.name));
+  if (!sheets.length) throw new Error('Choose at least one sheet.');
   const { tableFromSheet } = await import('../utils/sheetTable');
-  const table = tableFromSheet(sheet.found);
   const device = await thisDevice();
-  const [entry] = await addTables(moduleId, [
-    {
-      title: title?.trim() || sheet.found.title || sheetName,
-      subtitle: subtitle ?? sheet.found.subtitle,
+  const group = newId();
+  const many = sheets.length > 1;
+  const label = title?.trim() || file.name.replace(/\.[^.]+$/, '');
+  const tables = sheets.map((sheet) => ({ sheet, table: tableFromSheet(sheet.found) }));
+  const entries = await addTables(
+    moduleId,
+    tables.map(({ sheet, table }, order) => ({
+      title: many ? sheet.name : title?.trim() || sheet.found.title || sheet.name,
+      subtitle: many ? sheet.found.subtitle || '' : subtitle ?? sheet.found.subtitle,
       table,
-      excel: { name: file.name, sheet: sheetName, headerRow: sheet.found.headerRow, device, syncedAt: new Date().toISOString() },
-    },
-  ]);
-  await db.meta.put({ key: metaKey(entry.id), value: { path: file.path, link: linkFromImport(table, sheet.found), mtime: file.mtime, noteAt: entry.updatedAt } });
+      excel: {
+        name: file.name,
+        sheet: sheet.name,
+        headerRow: sheet.found.headerRow,
+        device,
+        group,
+        order,
+        label,
+        syncedAt: new Date().toISOString(),
+      },
+    })),
+  );
+  await db.meta.bulkPut(
+    entries.map((entry, i) => ({
+      key: metaKey(entry.id),
+      value: { path: file.path, link: linkFromImport(tables[i].table, tables[i].sheet.found), mtime: file.mtime, noteAt: entry.updatedAt },
+    })),
+  );
   check();
-  return entry;
+  return entries;
 }
+
+/** One sheet: createLinkedTables for a single sheet. */
+export const createLinkedTable = async (moduleId, file, sheetName, form) => (await createLinkedTables(moduleId, file, [sheetName], form))[0];
 
 /** Stops matching a table with its file. The table stays as it is, as an ordinary table. */
 export async function unlinkExcel(id) {
@@ -165,15 +191,23 @@ export async function check() {
   if (!desktop) return;
   const device = await thisDevice();
   const mine = tables.filter((t) => t.excel?.device === device);
-  await Promise.all(mine.map((t) => runOne(t).catch(() => {})));
+  // The sheets of one file go one after another, so each write starts from the file the one before wrote.
+  const files = new Map();
+  for (const t of mine) files.set(t.excel.group || t.id, [...(files.get(t.excel.group || t.id) || []), t]);
+  await Promise.all(
+    [...files.values()].map(async (group) => {
+      for (const t of group) await runOne(t).catch(() => {});
+    }),
+  );
 }
 
 let started = false;
+let stops = [];
 /** Starts watching the linked files of this PC. Windows app only; does nothing elsewhere. */
 export function startExcelLinks() {
   if (!desktop || started) return;
   started = true;
-  liveQuery(() => db.notes.filter((n) => n.kind === 'table' && !!n.excel && !n.deletedAt).toArray()).subscribe({
+  const watching = liveQuery(() => db.notes.filter((n) => n.kind === 'table' && !!n.excel && !n.deletedAt).toArray()).subscribe({
     next: async (list) => {
       tables = list;
       const paths = [];
@@ -186,9 +220,17 @@ export function startExcelLinks() {
       timer = setTimeout(check, 800);
     },
   });
-  desktop.onChanged(() => {
+  const unwatch = desktop.onChanged(() => {
     clearTimeout(timer);
     timer = setTimeout(check, 300);
   });
-  setInterval(check, CHECK_EVERY_MS);
+  const every = setInterval(check, CHECK_EVERY_MS);
+  stops = [() => watching.unsubscribe(), unwatch, () => clearInterval(every), () => clearTimeout(timer)];
+}
+
+/** Stops watching (for tests). */
+export function stopExcelLinks() {
+  stops.forEach((stop) => stop?.());
+  stops = [];
+  started = false;
 }
