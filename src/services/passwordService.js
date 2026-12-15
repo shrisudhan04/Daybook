@@ -1,0 +1,259 @@
+/**
+ * Passwords: logins kept scrambled in the synced `secrets` table. Two kinds of row:
+ *   { id: 'vault', kind: 'vault', record }  the vault key, wrapped by the master password and by the recovery key
+ *   { id, kind: 'login', box }              one login ({ name, url, username, password, notes, updatedAt }), sealed
+ * Unlocking opens the vault key in memory only; locking forgets it and every opened login. Nothing readable is
+ * ever written to the database, the cloud or a backup.
+ */
+import { db } from '../db/database';
+import { recordTombstone } from '../sync/tracking';
+import { newId } from '../utils/cx';
+import { sameLogin } from '../utils/passwords';
+import {
+  createVault,
+  keyFromRaw,
+  openWithPassword,
+  openWithRecoveryKey,
+  PASSWORD_ROUNDS,
+  rawKey,
+  rewrapForPassword,
+  seal,
+  unseal,
+} from './vaultCrypto';
+
+export const MIN_MASTER_LENGTH = 10;
+const VAULT_ID = 'vault';
+const CHECK = 'onedesk-vault';
+
+// What is open right now, in memory only.
+let key = null;
+let state = { unlocked: false };
+const subscribers = new Set();
+function set(patch) {
+  state = { ...state, ...patch };
+  if (patch.unlocked) watchForLock();
+  else if (patch.unlocked === false) clearTimeout(idleTimer);
+  subscribers.forEach((fn) => fn());
+}
+
+// Locking by itself: after some minutes without a tap or key press, and after a minute away from the app.
+const LOCK_KEY = 'onedesk-vault-lock-minutes';
+export const LOCK_CHOICES = [1, 5, 15, 60];
+export function lockMinutes() {
+  const n = Number(globalThis.localStorage?.getItem(LOCK_KEY));
+  return LOCK_CHOICES.includes(n) ? n : 5;
+}
+export function setLockMinutes(n) {
+  globalThis.localStorage?.setItem(LOCK_KEY, String(n));
+  restartIdle();
+  subscribers.forEach((fn) => fn());
+}
+const AWAY_MS = 60 * 1000;
+let idleTimer = null;
+let hiddenAt = null;
+let watching = false;
+function restartIdle() {
+  clearTimeout(idleTimer);
+  if (key) idleTimer = setTimeout(lock, lockMinutes() * 60 * 1000);
+}
+function watchForLock() {
+  restartIdle();
+  if (watching || typeof window === 'undefined') return;
+  watching = true;
+  for (const name of ['pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(name, () => key && restartIdle(), { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > AWAY_MS) lock();
+    if (document.visibilityState === 'visible') hiddenAt = null;
+  });
+}
+export const getVaultState = () => state;
+export function subscribeVault(fn) {
+  subscribers.add(fn);
+  return () => subscribers.delete(fn);
+}
+
+let rounds = PASSWORD_ROUNDS;
+/** Tests only: fewer rounds, so they run fast. */
+export const setRoundsForTests = (n) => {
+  rounds = n;
+};
+
+export async function vaultRecord(store = db) {
+  return (await store.secrets.get(VAULT_ID))?.record || null;
+}
+
+function checkMaster(password) {
+  if ((password || '').length < MIN_MASTER_LENGTH) throw new Error(`Use at least ${MIN_MASTER_LENGTH} characters.`);
+}
+
+/** Sets up Passwords with a master password. Returns the recovery key, to show once. */
+export async function setUpVault(masterPassword) {
+  checkMaster(masterPassword);
+  if (await vaultRecord()) throw new Error('Passwords are already set up. Unlock them with your master password.');
+  const made = await createVault(masterPassword, { rounds });
+  // A sealed word lets a key from the fingerprint store prove it is this vault's.
+  const record = { ...made.record, check: await seal(made.key, CHECK) };
+  await db.secrets.put({ id: VAULT_ID, kind: 'vault', record });
+  key = made.key;
+  set({ unlocked: true });
+  return made.recoveryKey;
+}
+
+/** Opens Passwords. False when the password is wrong. */
+export async function unlock(masterPassword) {
+  const record = await vaultRecord();
+  if (!record) throw new Error('Passwords are not set up yet.');
+  const opened = await openWithPassword(record, masterPassword);
+  if (!opened) return false;
+  key = opened;
+  set({ unlocked: true });
+  return true;
+}
+
+/** Opens Passwords with the key the phone's fingerprint store gave back. */
+export async function unlockWithRawKey(b64) {
+  const record = await vaultRecord();
+  let candidate;
+  try {
+    candidate = await keyFromRaw(b64);
+  } catch {
+    return false;
+  }
+  // A fingerprint copy from before a master password was recovered on another vault doesn't count.
+  if (!record || !(await isVaultKey(record, candidate))) return false;
+  key = candidate;
+  set({ unlocked: true });
+  return true;
+}
+
+async function isVaultKey(record, candidate) {
+  if (record.check) return (await unseal(candidate, record.check)) === CHECK;
+  const first = await db.secrets.filter((r) => r.kind === 'login').first();
+  return !first || (await unseal(candidate, first.box)) !== null;
+}
+
+export function lock() {
+  key = null;
+  if (state.unlocked) set({ unlocked: false });
+}
+
+/** The raw vault key, for the phone's fingerprint store. Asks for the master password again. */
+export async function rawKeyFor(masterPassword) {
+  const opened = await openWithPassword(await vaultRecord(), masterPassword, true);
+  if (!opened) throw new Error("That isn't your master password.");
+  return rawKey(opened);
+}
+
+/** Chooses a new master password, with the current one. */
+export async function changeMasterPassword(current, next) {
+  checkMaster(next);
+  const record = await vaultRecord();
+  const opened = await openWithPassword(record, current, true);
+  if (!opened) throw new Error("That isn't your current master password.");
+  await db.secrets.put({ id: VAULT_ID, kind: 'vault', record: await rewrapForPassword(record, opened, next, { rounds }) });
+}
+
+/** Sets a new master password with the recovery key, and unlocks. */
+export async function recover(recoveryKey, next) {
+  checkMaster(next);
+  const record = await vaultRecord();
+  const opened = await openWithRecoveryKey(record, recoveryKey);
+  if (!opened) throw new Error("That recovery key doesn't open these passwords. Check it and try again.");
+  await db.secrets.put({ id: VAULT_ID, kind: 'vault', record: await rewrapForPassword(record, opened, next, { rounds }) });
+  key = await keyFromRaw(await rawKey(opened));
+  set({ unlocked: true });
+}
+
+function needKey() {
+  if (!key) throw new Error('Passwords are locked. Unlock them first.');
+  return key;
+}
+
+/**
+ * Every login, opened: [{ id, name, url, username, password, notes, updatedAt }], by name. `unreadable` counts
+ * rows this key can't open (made with another vault, on a device set up separately before syncing).
+ */
+export async function openLogins() {
+  const k = needKey();
+  const rows = await db.secrets.filter((r) => r.kind === 'login').toArray();
+  const logins = [];
+  let unreadable = 0;
+  for (const r of rows) {
+    const value = await unseal(k, r.box);
+    if (value) logins.push({ ...value, id: r.id });
+    else unreadable += 1;
+  }
+  logins.sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
+  return { logins, unreadable };
+}
+
+const clean = (l) => ({
+  name: (l.name || '').trim().slice(0, 200) || 'Login',
+  url: (l.url || '').trim().slice(0, 2000),
+  username: (l.username || '').trim().slice(0, 500),
+  password: (l.password || '').slice(0, 1000),
+  notes: (l.notes || '').slice(0, 10000),
+});
+
+/** Adds or changes a login. Returns its id. */
+export async function saveLogin(login) {
+  const k = needKey();
+  const id = login.id || newId();
+  await db.secrets.put({ id, kind: 'login', box: await seal(k, { ...clean(login), updatedAt: new Date().toISOString() }) });
+  return id;
+}
+
+/** Deletes a login for good, on every device. */
+export function deleteLogin(id) {
+  return db.transaction('rw', db.secrets, db.tombstones, async () => {
+    await db.secrets.delete(id);
+    await recordTombstone(db, 'secrets', id);
+  });
+}
+
+/** Adds logins, skipping the ones already saved. Returns how many were added. */
+export async function addLogins(list) {
+  const { logins } = await openLogins();
+  let added = 0;
+  for (const l of list) {
+    const login = clean(l);
+    if (logins.some((have) => sameLogin(have, login))) continue;
+    await saveLogin(login);
+    logins.push(login);
+    added += 1;
+  }
+  return added;
+}
+
+const EXPORT_APP = 'onedesk-passwords';
+
+/** A file of every login, still scrambled: it opens only with the master password at the time of export. */
+export async function exportVault() {
+  needKey();
+  const record = await vaultRecord();
+  const items = (await db.secrets.filter((r) => r.kind === 'login').toArray()).map((r) => r.box);
+  return JSON.stringify({ app: EXPORT_APP, version: 1, exportedAt: new Date().toISOString(), record, items });
+}
+
+export const isVaultExport = (text) => {
+  try {
+    return JSON.parse(text)?.app === EXPORT_APP;
+  } catch {
+    return false;
+  }
+};
+
+/** Adds the logins of an exported file, opened with that file's master password. Returns how many were added. */
+export async function importVaultExport(text, password) {
+  const file = JSON.parse(text);
+  if (file?.app !== EXPORT_APP) throw new Error("This isn't a Onedesk passwords file.");
+  const fileKey = await openWithPassword(file.record, password);
+  if (!fileKey) throw new Error("That password doesn't open this file. Use the master password it was saved with.");
+  const list = [];
+  for (const box of file.items || []) {
+    const value = await unseal(fileKey, box);
+    if (value) list.push(value);
+  }
+  return addLogins(list);
+}

@@ -16,6 +16,7 @@ const Reminders = lazy(() => import('./pages/Reminders'));
 const Calendar = lazy(() => import('./pages/Calendar'));
 const History = lazy(() => import('./pages/History'));
 const Settings = lazy(() => import('./pages/Settings'));
+const Passwords = lazy(() => import('./pages/Passwords'));
 const loading = <div className="page page--loading" aria-busy="true" />;
 const later = (element) => <Suspense fallback={loading}>{element}</Suspense>;
 
@@ -32,6 +33,7 @@ export default function App() {
                 <Route path="notes" element={later(<Notes />)} />
                 <Route path="meetings" element={later(<Meetings />)} />
                 <Route path="modules" element={later(<Modules />)} />
+                <Route path="passwords" element={later(<Passwords />)} />
                 <Route path="calendar" element={later(<Calendar />)} />
                 <Route path="reminders" element={later(<Reminders />)} />
                 <Route path="history" element={later(<History />)} />

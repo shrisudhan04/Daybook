@@ -7,7 +7,7 @@
 
 create table if not exists public.daybook_records (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  kind text not null check (kind in ('task', 'note', 'activity', 'settings')),
+  kind text not null check (kind in ('task', 'note', 'activity', 'settings', 'secret')),
   id text not null,
   data jsonb,
   modified_at timestamptz not null,          -- when the row last changed on a device (last writer wins)
@@ -116,3 +116,9 @@ drop policy if exists "own files: delete" on storage.objects;
 create policy "own files: delete" on storage.objects
   for delete to authenticated
   using (bucket_id = 'onedesk-files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Passwords (Onedesk 1.11.0 and later) sync as kind 'secret'. Only scrambled text reaches the cloud: the logins
+-- are sealed on the device with a key that only the master password (or the recovery key) opens.
+alter table public.daybook_records drop constraint if exists daybook_records_kind_check;
+alter table public.daybook_records add constraint daybook_records_kind_check
+  check (kind in ('task', 'note', 'activity', 'settings', 'secret'));

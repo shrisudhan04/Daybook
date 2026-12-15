@@ -76,6 +76,9 @@ export function createDatabase(name) {
   // Files added under Documents stay on this device: the table never syncs (see services/documentService.js).
   db.version(4).stores({ files: 'id' });
 
+  // Passwords: only scrambled logins and the scrambled vault key (see services/passwordService.js). Synced.
+  db.version(5).stores({ secrets: 'id, _dirty' });
+
   installSyncTracking(db);
   return db;
 }

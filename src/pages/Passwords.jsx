@@ -1,0 +1,562 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  Copy,
+  Download,
+  ExternalLink,
+  Fingerprint,
+  KeyRound,
+  LifeBuoy,
+  Lock,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Search,
+  Settings2,
+  ShieldCheck,
+  Trash2,
+  TriangleAlert,
+  Upload,
+  UserRound,
+} from 'lucide-react';
+import { db } from '../db/database';
+import { useToast } from '../context/ToastContext';
+import { PageHeader } from '../components/layout/PageHeader';
+import { Button, IconButton } from '../components/ui/Button';
+import { EmptyState } from '../components/ui/misc';
+import { Field } from '../components/ui/Field';
+import { Modal } from '../components/ui/Modal';
+import { Segmented } from '../components/ui/Segmented';
+import { RowMenu } from '../components/modules/TableView';
+import { LoginDialog } from '../components/passwords/LoginDialog';
+import { AskDialog, PasswordInput, RecoveryKeyDialog, StrengthBar } from '../components/passwords/PasswordParts';
+import {
+  addLogins,
+  changeMasterPassword,
+  deleteLogin,
+  exportVault,
+  getVaultState,
+  importVaultExport,
+  isVaultExport,
+  LOCK_CHOICES,
+  lock,
+  lockMinutes,
+  MIN_MASTER_LENGTH,
+  openLogins,
+  rawKeyFor,
+  recover,
+  saveLogin,
+  setLockMinutes,
+  setUpVault,
+  subscribeVault,
+  unlock,
+  unlockWithRawKey,
+  vaultRecord,
+} from '../services/passwordService';
+import { getSyncState, syncNow } from '../sync/syncService';
+import {
+  blockScreenshots,
+  canUseFingerprint,
+  copySecret,
+  copyText,
+  fingerprintIsOn,
+  keyFromFingerprint,
+  turnOffFingerprint,
+  turnOnFingerprint,
+} from '../platform/vault';
+import { saveFile } from '../platform/files';
+import { isWeak, loginsFromCsv, reusedIds, siteLink, siteName } from '../utils/passwords';
+import { plural } from '../utils/cx';
+
+const useVault = () => useSyncExternalStore(subscribeVault, getVaultState);
+const TILE_COLOURS = ['#185fa5', '#3b7d18', '#d85a30', '#7066d6', '#cc4677', '#2f8fb0', '#ba7517', '#0f6e56'];
+const tileColour = (name = '') => TILE_COLOURS[[...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % TILE_COLOURS.length];
+
+/** First visit: choose a master password. */
+function SetUp({ onRecoveryKey }) {
+  const toast = useToast();
+  const [master, setMaster] = useState('');
+  const [again, setAgain] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (master.length < MIN_MASTER_LENGTH) return setError(`Use at least ${MIN_MASTER_LENGTH} characters.`);
+    if (master !== again) return setError("The two passwords don't match.");
+    setBusy(true);
+    try {
+      // Another device may have set Passwords up already: get that first, so there's one vault, not two.
+      if (getSyncState().user) await syncNow();
+      if (await vaultRecord()) {
+        toast.push({ message: 'Passwords were set up on another device. Unlock them with that master password.' });
+        return undefined;
+      }
+      onRecoveryKey(await setUpVault(master));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+    return undefined;
+  };
+  return (
+    <div className="pw-gate">
+      <span className="pw-gate__icon">
+        <KeyRound size={26} aria-hidden />
+      </span>
+      <h2 className="pw-gate__title">Keep your passwords in Onedesk</h2>
+      <p className="hint pw-gate__text">
+        Choose a master password. It scrambles every login on this device, so the cloud and backups only ever hold
+        scrambled text. If you forget it, nobody can get your passwords back without your recovery key.
+      </p>
+      <form className="pw-gate__form" onSubmit={submit}>
+        <Field label="Master password">
+          <PasswordInput value={master} autoComplete="new-password" onChange={setMaster} data-autofocus />
+        </Field>
+        <StrengthBar password={master} />
+        <Field label="Type it again" error={error}>
+          <PasswordInput value={again} autoComplete="new-password" onChange={setAgain} />
+        </Field>
+        <Button variant="primary" type="submit" disabled={busy || !master || !again}>
+          {busy ? 'Setting up…' : 'Set up Passwords'}
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+/** Locked: the master password, or the fingerprint on a phone where it's on. */
+function Unlock({ fingerprint }) {
+  const toast = useToast();
+  const [master, setMaster] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+  const asked = useRef(false);
+
+  const withFingerprint = async () => {
+    try {
+      const raw = await keyFromFingerprint();
+      if (raw && !(await unlockWithRawKey(raw))) {
+        await turnOffFingerprint();
+        toast.push({ message: 'Fingerprint unlock was for an older master password, so it was turned off. Use your master password.' });
+      }
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+  // Asks for the fingerprint straight away, once.
+  useEffect(() => {
+    if (fingerprint && !asked.current) {
+      asked.current = true;
+      withFingerprint();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fingerprint]);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!master || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      if (!(await unlock(master))) setError("That isn't your master password.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="pw-gate">
+      <span className="pw-gate__icon">
+        <Lock size={26} aria-hidden />
+      </span>
+      <h2 className="pw-gate__title">Passwords are locked</h2>
+      <form className="pw-gate__form" onSubmit={submit}>
+        <Field label="Master password" error={error}>
+          <PasswordInput value={master} autoComplete="current-password" onChange={setMaster} data-autofocus />
+        </Field>
+        <Button variant="primary" type="submit" disabled={busy || !master}>
+          {busy ? 'Unlocking…' : 'Unlock'}
+        </Button>
+        {fingerprint && (
+          <Button variant="ghost" icon={Fingerprint} onClick={withFingerprint}>
+            Use fingerprint
+          </Button>
+        )}
+        <button type="button" className="link pw-gate__forgot" onClick={() => setRecovering(true)}>
+          Forgot your master password?
+        </button>
+      </form>
+      <p className="hint pw-gate__text">Locks itself after {plural(lockMinutes(), 'minute')} without use.</p>
+      {recovering && (
+        <AskDialog
+          title="Use your recovery key"
+          saveLabel="Set new password"
+          intro="Type the recovery key you kept when you set up Passwords, then choose a new master password."
+          fields={[
+            { name: 'recoveryKey', label: 'Recovery key', plain: true, placeholder: 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX' },
+            { name: 'next', label: 'New master password', newPassword: true },
+          ]}
+          onSave={async ({ recoveryKey, next }) => {
+            await recover(recoveryKey, next);
+            await turnOffFingerprint();
+            toast.success('New master password set.');
+          }}
+          onClose={() => setRecovering(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Auto-lock time, fingerprint and master password. */
+function SettingsDialog({ fingerprint, canFingerprint, onFingerprint, onChangeMaster, onClose }) {
+  const toast = useToast();
+  const [minutes, setMinutes] = useState(lockMinutes());
+  return (
+    <Modal title="Password settings" onRequestClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
+      <div className="module-form">
+        <Field label="Lock after">
+          <Segmented
+            label="Lock after"
+            value={minutes}
+            onChange={(n) => {
+              setMinutes(n);
+              setLockMinutes(n);
+            }}
+            options={LOCK_CHOICES.map((n) => ({ value: n, label: n === 60 ? '1 hour' : `${n} min` }))}
+          />
+        </Field>
+        <p className="hint pw-dialog-text">Passwords also lock when Onedesk has been in the background for a minute.</p>
+        {canFingerprint && (
+          <div className="pw-setting">
+            <span>
+              <Fingerprint size={16} aria-hidden /> Fingerprint unlock {fingerprint ? 'is on' : 'is off'}
+            </span>
+            <Button
+              size="sm"
+              onClick={() =>
+                fingerprint
+                  ? turnOffFingerprint()
+                      .then(() => onFingerprint(false))
+                      .then(() => toast.push({ message: 'Fingerprint unlock is off.' }))
+                  : onFingerprint(true)
+              }
+            >
+              {fingerprint ? 'Turn off' : 'Turn on'}
+            </Button>
+          </div>
+        )}
+        <div className="pw-setting">
+          <span>
+            <KeyRound size={16} aria-hidden /> Master password
+          </span>
+          <Button size="sm" onClick={onChangeMaster}>
+            Change
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export default function Passwords() {
+  const toast = useToast();
+  const vault = useVault();
+  const rows = useLiveQuery(() => db.secrets.toArray(), []);
+  const hasVault = rows?.some((r) => r.kind === 'vault');
+  const [opened, setOpened] = useState({ logins: [], unreadable: 0 });
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [editing, setEditing] = useState(null);
+  const [dialog, setDialog] = useState(null); // 'settings' | 'change' | 'fingerprint' | { importText }
+  const [fingerprint, setFingerprint] = useState(false);
+  const [canFingerprint, setCanFingerprint] = useState(false);
+  const fileInput = useRef(null);
+  // Shown once right after setting up; kept here because the page turns into the list underneath it.
+  const [recoveryKey, setRecoveryKey] = useState(null);
+  const recoveryDialog = recoveryKey && <RecoveryKeyDialog recoveryKey={recoveryKey} onDone={() => setRecoveryKey(null)} />;
+
+  // No screenshots of this page on the phone, and no preview of it among recent apps.
+  useEffect(() => {
+    blockScreenshots(true);
+    return () => blockScreenshots(false);
+  }, []);
+  useEffect(() => {
+    canUseFingerprint().then(setCanFingerprint);
+    fingerprintIsOn().then(setFingerprint);
+  }, [vault.unlocked]);
+
+  // Opened again whenever a login changes here or arrives from another device; forgotten when locked.
+  useEffect(() => {
+    if (!vault.unlocked) {
+      setOpened({ logins: [], unreadable: 0 });
+      return undefined;
+    }
+    let live = true;
+    openLogins()
+      .then((o) => live && setOpened(o))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [vault.unlocked, rows]);
+
+  const { logins, unreadable } = opened;
+  const reused = useMemo(() => reusedIds(logins), [logins]);
+  const weak = useMemo(() => new Set(logins.filter((l) => isWeak(l.password)).map((l) => l.id)), [logins]);
+  const q = query.trim().toLowerCase();
+  const shown = logins.filter(
+    (l) =>
+      (filter === 'all' || (filter === 'weak' ? weak.has(l.id) : reused.has(l.id))) &&
+      (!q || `${l.name} ${l.url} ${l.username}`.toLowerCase().includes(q)),
+  );
+
+  const fail = (err) => toast.error(err.message);
+  const copy = (text, secret) =>
+    (secret ? copySecret(text) : copyText(text))
+      .then(() => toast.push({ message: secret ? 'Copied the password. The clipboard clears in 30 seconds.' : 'Copied the username.' }))
+      .catch(() => toast.error("Couldn't copy to the clipboard."));
+  const remove = async (login) => {
+    try {
+      await deleteLogin(login.id);
+      setEditing(null);
+      toast.push({ message: `Deleted "${login.name}".`, action: { label: 'Undo', onClick: () => saveLogin(login).catch(fail) } });
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  const exportAll = async () => {
+    try {
+      const day = new Date().toISOString().slice(0, 10);
+      const saved = await saveFile(new Blob([await exportVault()], { type: 'application/json' }), `Onedesk passwords ${day}.json`);
+      if (saved) toast.success('Saved. The file is scrambled: it opens only with your current master password.');
+    } catch (err) {
+      fail(err);
+    }
+  };
+  const importFile = async (file) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      if (isVaultExport(text)) return setDialog({ importText: text });
+      const added = await addLogins(loginsFromCsv(text));
+      toast.success(
+        `${added ? `Added ${plural(added, 'login')}.` : 'Nothing new to add.'} Now delete the file you imported: anyone who opens it can read your passwords.`,
+        { duration: 10000 },
+      );
+    } catch (err) {
+      fail(err);
+    }
+    return undefined;
+  };
+
+  const menu = [
+    { icon: Upload, label: 'Import passwords', onClick: () => fileInput.current.click() },
+    { icon: Download, label: 'Export (scrambled)', onClick: exportAll },
+    { icon: Settings2, label: 'Password settings', onClick: () => setDialog('settings') },
+  ];
+
+  if (!rows) return <div className="page page--loading" aria-busy="true" />;
+  if (!hasVault) {
+    return (
+      <div className="page page--passwords">
+        <PageHeader title="Passwords" subtitle="Your logins, scrambled with a master password" />
+        <SetUp onRecoveryKey={setRecoveryKey} />
+        {recoveryDialog}
+      </div>
+    );
+  }
+  if (!vault.unlocked) {
+    return (
+      <div className="page page--passwords">
+        <PageHeader title="Passwords" subtitle="Locked" />
+        <Unlock fingerprint={canFingerprint && fingerprint} />
+      </div>
+    );
+  }
+
+  const row = (l) => {
+    const site = siteName(l.url);
+    const actions = [
+      ...(l.username ? [{ icon: UserRound, label: 'Copy username', tip: `Copy username for ${l.name}`, onClick: () => copy(l.username, false) }] : []),
+      ...(l.password ? [{ icon: Copy, label: 'Copy password', tip: `Copy password for ${l.name}`, onClick: () => copy(l.password, true) }] : []),
+      ...(l.url ? [{ icon: ExternalLink, label: 'Open website', tip: `Open ${site}`, onClick: () => window.open(siteLink(l.url), '_blank', 'noopener') }] : []),
+      { icon: Pencil, label: 'Edit', tip: `Edit ${l.name}`, onClick: () => setEditing(l) },
+      { icon: Trash2, label: 'Delete', tip: `Delete ${l.name}`, danger: true, onClick: () => remove(l) },
+    ];
+    return (
+      <li key={l.id} className="docs-item">
+        <button type="button" className="docs-row" onClick={() => setEditing(l)}>
+          <span className="docs-row__icon docs-row__icon--solid pw-tile" style={{ '--tile': tileColour(l.name) }} aria-hidden>
+            {(l.name || '?').trim().charAt(0).toUpperCase()}
+          </span>
+          <span className="docs-row__text">
+            <span className="docs-row__name">{l.name}</span>
+            <span className="docs-row__meta">
+              {[l.username, site !== l.name.toLowerCase() && site].filter(Boolean).join(' · ') || 'No username'}
+              {weak.has(l.id) && <span className="pw-pill">Weak</span>}
+              {reused.has(l.id) && <span className="pw-pill">Reused</span>}
+            </span>
+          </span>
+        </button>
+        <span className="docs-actions">
+          {actions.map((x) => (
+            <IconButton key={x.label} tip size={16} icon={x.icon} tone={x.danger ? 'danger' : undefined} label={x.tip} onClick={x.onClick} />
+          ))}
+        </span>
+        <span className="docs-menu">
+          <RowMenu label={`Actions for ${l.name}`} items={actions} />
+        </span>
+      </li>
+    );
+  };
+
+  const addButton = (
+    <Button variant="primary" icon={Plus} onClick={() => setEditing({})}>
+      Add login
+    </Button>
+  );
+  const warnings = weak.size + reused.size;
+
+  return (
+    <div className="page page--passwords">
+      <PageHeader
+        title="Passwords"
+        subtitle={logins.length ? plural(logins.length, 'login') : 'Unlocked'}
+        actions={
+          <>
+            <IconButton tip icon={Lock} label="Lock now" onClick={lock} />
+            <RowMenu label="More password actions" items={menu} />
+            {addButton}
+          </>
+        }
+      />
+      <div className="pw-page">
+        {getSyncState().passwordsHeld && (
+          <p className="hint pw-notice">
+            <TriangleAlert size={14} aria-hidden /> Passwords stay on this device until the cloud is updated: run supabase/schema.sql again in Supabase.
+          </p>
+        )}
+        {unreadable > 0 && (
+          <p className="hint pw-notice">
+            <TriangleAlert size={14} aria-hidden /> {plural(unreadable, 'login')} came from Passwords set up separately on another
+            device, with another master password, and can't be opened here.
+          </p>
+        )}
+        {!logins.length ? (
+          <EmptyState
+            icon={ShieldCheck}
+            title="Add your first login"
+            action={
+              <div className="docs-empty-actions">
+                {addButton}
+                <Button icon={Upload} onClick={() => fileInput.current.click()}>
+                  Import from a browser
+                </Button>
+              </div>
+            }
+          >
+            Save logins one by one, or import the passwords file your browser or password app exports.
+          </EmptyState>
+        ) : (
+          <>
+            <label className="notes-search docs-search">
+              <Search size={16} aria-hidden />
+              <input className="input input--bare" value={query} placeholder="Search passwords" aria-label="Search passwords" onChange={(e) => setQuery(e.target.value)} />
+            </label>
+            {warnings > 0 && (
+              <Segmented
+                label="Show"
+                size="sm"
+                className="pw-filter"
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: 'all', label: 'All', count: logins.length },
+                  ...(weak.size ? [{ value: 'weak', label: 'Weak', count: weak.size }] : []),
+                  ...(reused.size ? [{ value: 'reused', label: 'Reused', count: reused.size }] : []),
+                ]}
+              />
+            )}
+            {shown.length ? <ul className="docs-list">{shown.map(row)}</ul> : <p className="hint">No logins match.</p>}
+          </>
+        )}
+      </div>
+
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".csv,.json,text/csv,application/json"
+        hidden
+        onChange={(e) => {
+          importFile(e.target.files[0]);
+          e.target.value = '';
+        }}
+      />
+      {recoveryDialog}
+      {editing && <LoginDialog login={editing} onClose={() => setEditing(null)} onDelete={remove} />}
+      {dialog === 'settings' && (
+        <SettingsDialog
+          fingerprint={fingerprint}
+          canFingerprint={canFingerprint}
+          onFingerprint={(on) => (on ? setDialog('fingerprint') : setFingerprint(false))}
+          onChangeMaster={() => setDialog('change')}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'change' && (
+        <AskDialog
+          title="Change master password"
+          saveLabel="Change"
+          fields={[
+            { name: 'current', label: 'Current master password' },
+            { name: 'next', label: 'New master password', newPassword: true },
+          ]}
+          onSave={async ({ current, next }) => {
+            await changeMasterPassword(current, next);
+            await turnOffFingerprint();
+            setFingerprint(false);
+            toast.success(fingerprint ? 'Master password changed. Turn fingerprint unlock on again in Password settings.' : 'Master password changed.');
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'fingerprint' && (
+        <AskDialog
+          title="Turn on fingerprint unlock"
+          saveLabel="Continue"
+          intro="Type your master password once. Then the phone asks for your fingerprint, and keeps the key to your passwords behind it."
+          fields={[{ name: 'master', label: 'Master password' }]}
+          onSave={async ({ master }) => {
+            if (await turnOnFingerprint(await rawKeyFor(master))) {
+              setFingerprint(true);
+              toast.success('Fingerprint unlock is on.');
+            }
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.importText && (
+        <AskDialog
+          title="Import a Onedesk passwords file"
+          saveLabel="Import"
+          intro="This file is scrambled. Type the master password it was saved with."
+          fields={[{ name: 'password', label: "File's master password" }]}
+          onSave={async ({ password }) => {
+            const added = await importVaultExport(dialog.importText, password);
+            toast.success(added ? `Added ${plural(added, 'login')}.` : 'Nothing new to add.');
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      <p className="hint docs-note pw-foot">
+        <LifeBuoy size={12} aria-hidden /> Logins are scrambled with your master password before they are saved or synced.
+      </p>
+    </div>
+  );
+}

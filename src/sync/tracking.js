@@ -10,7 +10,7 @@
  * delete the row too.
  */
 
-export const SYNCED_TABLES = { tasks: 'task', notes: 'note', activity: 'activity', settings: 'settings' };
+export const SYNCED_TABLES = { tasks: 'task', notes: 'note', activity: 'activity', settings: 'settings', secrets: 'secret' };
 export const TABLE_FOR_KIND = Object.fromEntries(Object.entries(SYNCED_TABLES).map(([t, k]) => [k, t]));
 
 let last = 0;

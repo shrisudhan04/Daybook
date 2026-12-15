@@ -76,6 +76,11 @@ export function SyncPanel() {
             <p className="hint" aria-live="polite">
               {statusLine(sync)}
             </p>
+            {sync.passwordsHeld && (
+              <p className="hint">
+                Passwords aren't syncing yet: the cloud doesn't take them. Run supabase/schema.sql again in Supabase, then press Sync now.
+              </p>
+            )}
             {sync.fileError && (
               <p className="hint">
                 Documents files couldn't be sent to the cloud: {sync.fileError}. If the file store isn't set up yet, run supabase/schema.sql again in Supabase.

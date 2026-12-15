@@ -113,10 +113,21 @@ async function push(db, transport) {
     ...tombs.map((t) => ({ kind: t.kind, id: t.id, data: null, modified_at: t.at, deleted: true })),
   ];
   const rejected = [];
+  const held = []; // passwords the cloud doesn't take yet: they stay to be sent once it does
   for (let i = 0; i < rows.length; i += PAGE) {
-    rejected.push(...(await transport.push(rows.slice(i, i + PAGE))));
+    const part = rows.slice(i, i + PAGE);
+    try {
+      rejected.push(...(await transport.push(part)));
+    } catch (err) {
+      // A cloud set up before Passwords refuses their kind; everything else still syncs.
+      if (!/kind_check|check constraint/i.test(err.message) || !part.some((r) => r.kind === 'secret')) throw err;
+      held.push(...part.filter((r) => r.kind === 'secret'));
+      const rest = part.filter((r) => r.kind !== 'secret');
+      if (rest.length) rejected.push(...(await transport.push(rest)));
+    }
   }
-  const refused = new Set(rejected.map((r) => `${r.kind}:${r.id}`));
+  if (held.length) heldSecrets = true;
+  const refused = new Set([...rejected, ...held].map((r) => `${r.kind}:${r.id}`));
 
   // Mark sent rows clean, unless they changed again while the request was out.
   for (const { table, row } of batch) {
@@ -133,17 +144,20 @@ async function push(db, transport) {
   }
   // The cloud held something newer: merge it in like a pulled row.
   for (const r of rejected) await applyRemote(db, r);
-  return rows.length - rejected.length;
+  return rows.length - rejected.length - held.length;
 }
+
+let heldSecrets = false;
 
 /** Pulls, then pushes. Returns counts for the status line. */
 export async function syncOnce(db, transport) {
+  heldSecrets = false;
   const pulled = await pull(db, transport);
   const pushed = await push(db, transport);
   // A conflict resolved during the push may have left a merged row to send back.
-  const again = (await Promise.all(Object.keys(SYNCED_TABLES).map((t) => db.table(t).where('_dirty').equals(1).count()))).some(Boolean);
+  const again = (await Promise.all(Object.keys(SYNCED_TABLES).filter((t) => !(heldSecrets && t === 'secrets')).map((t) => db.table(t).where('_dirty').equals(1).count()))).some(Boolean);
   const pushedAgain = again ? await push(db, transport) : 0;
-  return { pulled, pushed: pushed + pushedAgain };
+  return { pulled, pushed: pushed + pushedAgain, passwordsHeld: heldSecrets };
 }
 
 /** Marks every local row to be sent again (after signing in to an account for the first time). */

@@ -21,6 +21,7 @@ let state = {
   lastSyncedAt: null,
   error: null,
   fileError: null, // why Documents files couldn't be sent to the cloud, if they couldn't
+  passwordsHeld: false, // the cloud doesn't take Passwords yet (supabase/schema.sql not run again)
 };
 const subscribers = new Set();
 function set(patch) {
@@ -59,7 +60,8 @@ export async function syncNow() {
   set({ status: 'syncing', error: null });
   running = (async () => {
     try {
-      await syncOnce(db, supabaseTransport);
+      const { passwordsHeld } = await syncOnce(db, supabaseTransport);
+      if (passwordsHeld !== state.passwordsHeld) set({ passwordsHeld });
       // Files go up after the rows, so other devices already know their names. A problem here doesn't stop sync.
       try {
         await uploadPendingFiles(supabaseFiles);

@@ -6,6 +6,7 @@ import app.daybook.planner.alarm.AlarmPlugin;
 import app.daybook.planner.files.FilesPlugin;
 import app.daybook.planner.home.HomePlugin;
 import app.daybook.planner.update.UpdatePlugin;
+import app.daybook.planner.vault.VaultPlugin;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -16,6 +17,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FilesPlugin.class);
         registerPlugin(HomePlugin.class);
         registerPlugin(UpdatePlugin.class);
+        registerPlugin(VaultPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

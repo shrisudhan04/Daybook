@@ -148,6 +148,8 @@ export function resolveConflict(table, local, remote, { makeId, now = new Date()
     }
   } else if (table === 'settings') {
     row = mergeSettings(local, remote);
+  } else if (table === 'secrets') {
+    row = localWins ? strip(local) : remoteRow; // scrambled: the newer one wins whole
   } else {
     row = remoteRow; // history entries never change
   }
