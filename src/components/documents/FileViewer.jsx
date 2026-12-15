@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, ExternalLink, Minus, Plus, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, Minus, Plus, Search, X } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { IconButton } from '../ui/Button';
 import { FILE_KIND_NAMES, fileKind, fileSize, shownName } from '../../services/documentService';
 import { parseCsv } from '../../utils/passwords';
 import { cx } from '../../utils/cx';
+import { clearFound, findRanges, hasWords, scrollToRange, showFound } from '../../utils/findText';
 
 const TEXT_LIMIT = 2 * 1024 * 1024;
 const MAX_ROWS = 2000;
@@ -47,6 +48,7 @@ function Picture({ blob, zoom, onZoom, onFail }) {
 function Pdf({ blob, zoom, onFail }) {
   const box = useRef(null);
   const [doc, setDoc] = useState(null);
+  const [lib, setLib] = useState(null);
   const [pages, setPages] = useState(0);
   useEffect(() => {
     let live = true;
@@ -60,6 +62,7 @@ function Pdf({ blob, zoom, onFail }) {
       task = pdfjs.getDocument({ data });
       const loaded = await task.promise;
       if (!live) return;
+      setLib(pdfjs);
       setDoc(loaded);
       setPages(Math.min(loaded.numPages, MAX_PDF_PAGES));
     })().catch(() => live && onFail());
@@ -73,26 +76,41 @@ function Pdf({ blob, zoom, onFail }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blob]);
 
-  // Pages are drawn one after another, each the width of the viewer times the zoom.
+  // Each page is the width of the viewer times the zoom. First every page gets its size and its words (an
+  // invisible layer over the picture, so Ctrl+F finds them and they can be selected), then the pictures are drawn.
   useEffect(() => {
-    if (!doc || !box.current) return undefined;
+    if (!doc || !lib || !box.current) return undefined;
     let live = true;
     const tasks = [];
-    const canvases = [...box.current.querySelectorAll('canvas')];
+    const layers = [];
+    const sheets = [...box.current.querySelectorAll('.viewer-pdf__page')];
     const width = Math.min(box.current.clientWidth - 32, 900);
+    const ratio = window.devicePixelRatio || 1;
     (async () => {
+      const drawn = [];
       for (let n = 1; n <= pages && live; n += 1) {
         const page = await doc.getPage(n);
         const base = page.getViewport({ scale: 1 });
         const scale = (Math.max(width, 200) / base.width) * zoom;
-        const ratio = window.devicePixelRatio || 1;
+        const viewport = page.getViewport({ scale });
+        const sheet = sheets[n - 1];
+        if (!sheet || !live) return;
+        sheet.style.width = `${viewport.width}px`;
+        sheet.style.height = `${viewport.height}px`;
+        sheet.style.setProperty('--total-scale-factor', String(scale));
+        const words = sheet.querySelector('.textLayer');
+        words.replaceChildren();
+        const layer = new lib.TextLayer({ textContentSource: page.streamTextContent(), container: words, viewport });
+        layers.push(layer);
+        layer.render().catch(() => {});
+        drawn.push({ page, scale, sheet });
+      }
+      for (const { page, scale, sheet } of drawn) {
+        if (!live) return;
         const viewport = page.getViewport({ scale: scale * ratio });
-        const canvas = canvases[n - 1];
-        if (!canvas || !live) return;
+        const canvas = sheet.querySelector('canvas');
         canvas.width = viewport.width;
         canvas.height = viewport.height;
-        canvas.style.width = `${viewport.width / ratio}px`;
-        canvas.style.height = `${viewport.height / ratio}px`;
         const task = page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport });
         tasks.push(task);
         await task.promise.catch(() => {});
@@ -101,14 +119,18 @@ function Pdf({ blob, zoom, onFail }) {
     return () => {
       live = false;
       tasks.forEach((t) => t.cancel());
+      layers.forEach((l) => l.cancel());
     };
-  }, [doc, pages, zoom]);
+  }, [doc, lib, pages, zoom]);
 
   return (
     <div ref={box} className="viewer-pdf">
       {!doc && <p className="viewer-note">Opening…</p>}
       {Array.from({ length: pages }, (_, i) => (
-        <canvas key={i} aria-label={`Page ${i + 1}`} />
+        <div key={i} className="viewer-pdf__page">
+          <canvas aria-label={`Page ${i + 1}`} />
+          <div className="textLayer" />
+        </div>
       ))}
       {doc && doc.numPages > pages && <p className="viewer-note">Showing the first {pages} pages. Open it in another app to see them all.</p>}
     </div>
@@ -189,7 +211,7 @@ function Grid({ rows }) {
               <th scope="row">{r + 1}</th>
               {Array.from({ length: columns }, (_, c) => {
                 const cell = row?.[c];
-                const text = typeof cell === 'string' ? cell : cell?.text || '';
+                const text = cellText(cell);
                 return (
                   // eslint-disable-next-line react/no-array-index-key
                   <td key={c} className={cx(cell?.bold && 'is-bold', cell?.kind === 'number' && 'is-number')}>
@@ -206,7 +228,10 @@ function Grid({ rows }) {
   );
 }
 
-function Sheet({ blob, csv, onFail }) {
+const cellText = (cell) => (typeof cell === 'string' ? cell : cell?.text || '');
+const sheetHas = (sheet, query) => Array.from(sheet.rows, (r) => r || []).some((r) => r.some((c) => hasWords(cellText(c), query)));
+
+function Sheet({ blob, csv, query, onFail }) {
   const [sheets, setSheets] = useState(null);
   const [at, setAt] = useState(0);
   useEffect(() => {
@@ -224,6 +249,12 @@ function Sheet({ blob, csv, onFail }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blob]);
+  useEffect(() => {
+    if (!sheets || !query?.trim() || sheetHas(sheets[at] || sheets[0], query)) return;
+    const other = sheets.findIndex((sh) => sheetHas(sh, query));
+    if (other >= 0) setAt(other);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, sheets]);
   if (!sheets) return <p className="viewer-note">Opening…</p>;
   if (!sheets.length) return <p className="viewer-note">This file has no sheets to show.</p>;
   const sheet = sheets[Math.min(at, sheets.length - 1)];
@@ -284,9 +315,83 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
     setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (at < 0 ? 2 : at) + by))]);
   };
   const zooms = kind === 'image' || kind === 'pdf' || kind === 'word';
+  const findable = ['pdf', 'word', 'sheet', 'csv', 'text'].includes(kind);
+
+  // Ctrl+F: the words, where they are, and which one is in sight.
+  const stage = useRef(null);
+  const findInput = useRef(null);
+  const [finding, setFinding] = useState(false);
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState({ count: 0, at: -1 });
+  const ranges = useRef([]);
+  const at = useRef(-1);
+  const openFind = () => {
+    if (!findable) return;
+    setFinding(true);
+    requestAnimationFrame(() => {
+      findInput.current?.focus();
+      findInput.current?.select();
+    });
+  };
+  const closeFind = () => {
+    setFinding(false);
+    setQuery('');
+  };
+  const look = (scroll) => {
+    ranges.current = finding ? findRanges(stage.current, query) : [];
+    if (at.current >= ranges.current.length) at.current = ranges.current.length - 1;
+    if (at.current < 0 && ranges.current.length) at.current = 0;
+    showFound(ranges.current, at.current);
+    setFound({ count: ranges.current.length, at: at.current });
+    if (scroll) scrollToRange(stage.current, ranges.current[at.current]);
+  };
+  const go = (by) => {
+    const n = ranges.current.length;
+    if (!n) return;
+    at.current = (at.current + by + n) % n;
+    showFound(ranges.current, at.current);
+    setFound({ count: n, at: at.current });
+    scrollToRange(stage.current, ranges.current[at.current]);
+  };
+  // New words: from the first place again.
+  useEffect(() => {
+    at.current = -1;
+    look(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, finding, doc.id]);
+  // Pages still being drawn, another sheet, a zoom: looked through again, staying on the same place.
+  useEffect(() => {
+    if (!finding || !query.trim() || !stage.current) return undefined;
+    let timer = null;
+    const watch = new MutationObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => look(false), 200);
+    });
+    watch.observe(stage.current, { childList: true, subtree: true, characterData: true });
+    return () => {
+      clearTimeout(timer);
+      watch.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finding, query, doc.id]);
+  useEffect(() => clearFound, []);
+  useEffect(() => {
+    if (!findable) closeFind();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [findable]);
 
   useEffect(() => {
     const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        openFind();
+        return;
+      }
+      if (e.key === 'F3' && finding) {
+        e.preventDefault();
+        go(e.shiftKey ? -1 : 1);
+        return;
+      }
       if (e.target.closest?.('input, textarea, select, video, audio')) return;
       if (e.key === 'ArrowRight') step(1);
       else if (e.key === 'ArrowLeft') step(-1);
@@ -312,7 +417,7 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
     if (kind === 'image') body = <Picture blob={blob} zoom={zoom} onZoom={setZoom} onFail={fail} />;
     else if (kind === 'pdf') body = <Pdf key={doc.id} blob={blob} zoom={zoom} onFail={fail} />;
     else if (kind === 'word') body = <Word key={doc.id} blob={blob} zoom={zoom} onFail={fail} />;
-    else if (kind === 'sheet' || kind === 'csv') body = <Sheet key={doc.id} blob={blob} csv={kind === 'csv'} onFail={fail} />;
+    else if (kind === 'sheet' || kind === 'csv') body = <Sheet key={doc.id} blob={blob} csv={kind === 'csv'} query={finding ? query : ''} onFail={fail} />;
     else if (kind === 'text') body = <Text blob={blob} />;
     else if (kind === 'video') body = <MediaPlayer blob={blob} video onFail={fail} />;
     else if (kind === 'audio') body = <MediaPlayer blob={blob} onFail={fail} />;
@@ -339,13 +444,48 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
               <IconButton tip size={18} icon={Plus} label="Zoom in" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => zoomBy(1)} />
             </>
           )}
+          {findable && <IconButton tip size={18} icon={Search} label="Find (Ctrl+F)" active={finding} onClick={() => (finding ? closeFind() : openFind())} />}
           <IconButton tip size={18} icon={ExternalLink} label="Open in another app" onClick={() => onOpenElsewhere(doc)} />
           <IconButton tip size={18} icon={Download} label="Save a copy" onClick={() => onSave(doc)} />
           <IconButton tip size={18} icon={X} label="Close" onClick={onClose} />
         </div>
       </header>
+      {finding && (
+        <div className="file-viewer__find" role="search">
+          <Search size={15} aria-hidden />
+          <input
+            ref={findInput}
+            type="search"
+            value={query}
+            placeholder={`Find in ${FILE_KIND_NAMES[fileKind(doc)]}`}
+            aria-label="Find in this file"
+            enterKeyHint="search"
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDownCapture={(e) => {
+              // Esc closes the find bar, not the viewer.
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                closeFind();
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                go(e.shiftKey ? -1 : 1);
+              }
+            }}
+          />
+          <span className="file-viewer__found" aria-live="polite">
+            {query.trim() ? (found.count ? `${found.at + 1} of ${found.count}${found.count >= 1000 ? '+' : ''}` : 'Not found') : ''}
+          </span>
+          <IconButton size={16} icon={ChevronUp} label="Previous match" disabled={!found.count} onClick={() => go(-1)} />
+          <IconButton size={16} icon={ChevronDown} label="Next match" disabled={!found.count} onClick={() => go(1)} />
+          <IconButton size={16} icon={X} label="Close find" onClick={closeFind} />
+        </div>
+      )}
       <div className="file-viewer__frame">
-        <div className="file-viewer__stage">{body}</div>
+        <div ref={stage} className="file-viewer__stage">{body}</div>
         {list.length > 1 && index >= 0 && (
           <>
             <IconButton className="file-viewer__step file-viewer__step--back" size={22} icon={ChevronLeft} label="Previous file" onClick={() => step(-1)} />
