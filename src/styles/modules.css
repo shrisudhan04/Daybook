@@ -2299,6 +2299,7 @@
 }
 
 .word-tools {
+  container-type: inline-size;
   position: absolute;
   inset: 0 auto auto 0;
   width: 100%;
@@ -2318,8 +2319,6 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  width: max-content;
-  max-width: calc(100% - 16px);
   padding: 4px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -2590,6 +2589,13 @@
   color: #fff;
 }
 
+/* When the page is narrow, the strip shows its icons only, so nothing is cut off. */
+@container (max-width: 620px) {
+  .word-strip__wide > span {
+    display: none;
+  }
+}
+
 /* Menus that open from the strip or the bar. */
 .word-menu {
   position: absolute;
@@ -2719,23 +2725,15 @@
 .word-top .word-shapes__colours button.is-on {
   box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text);
 }
+.word-table-grid {
+  width: max-content;
+}
 .word-table-grid__cells {
   display: grid;
-  grid-template-columns: repeat(10, 16px);
+  grid-template-columns: repeat(10, 18px);
+  grid-auto-rows: 18px;
   gap: 3px;
-}
-.word-top .word-table-grid__cells button {
-  width: 16px;
-  min-width: 0;
-  height: 16px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  background: var(--surface);
-}
-.word-top .word-table-grid__cells button.is-on {
-  background: var(--accent-soft);
-  border-color: var(--accent);
+  justify-content: center;
 }
 .word-table-grid__size {
   margin: 6px 0;
@@ -2774,6 +2772,24 @@
 }
 .word-top .word-menu button:hover {
   background: var(--surface-2);
+}
+/* The size grid: small squares with an outline, filled as the pointer moves over them. */
+.word-top .word-menu .word-table-grid__cells button {
+  display: block;
+  width: 18px;
+  min-width: 0;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border-strong, #b8c0cf);
+  border-radius: 3px;
+  background: var(--surface);
+}
+.word-top .word-menu .word-table-grid__cells button.is-on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.word-top .word-menu .word-table-grid__exact button {
+  margin-left: auto;
 }
 
 /* Tables made here, and the bar over the table the cursor is in. */
