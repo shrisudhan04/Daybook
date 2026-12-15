@@ -16,6 +16,7 @@ import { MonthYearButton } from '../components/ui/MonthYear';
 import { EmptyState, SectionBadge } from '../components/ui/misc';
 import { rescheduleTask } from '../services/taskService';
 import { fromDayKey, fullDate, relativeDayInline, toDayKey } from '../utils/date';
+import { useSwipe } from '../hooks/useSwipe';
 
 const VIEWS = [
   { value: 'month', label: 'Month' },
@@ -60,6 +61,8 @@ export default function Calendar() {
     setCursor(key);
     if (view === 'day') setSelected(key);
   };
+  // Swiping sideways moves to the next or previous month (or week, or day).
+  const swipe = useSwipe((dir) => step(dir));
   const goToday = () => {
     setCursor(todayKey);
     setSelected(todayKey);
@@ -134,6 +137,7 @@ export default function Calendar() {
 
       {view === 'month' && (
         <div className="cal-month-layout">
+          <div ref={swipe} className="cal-swipe">
           <MonthView
             cursor={cursor}
             index={index}
@@ -146,6 +150,7 @@ export default function Calendar() {
             onOpen={openTaskEditor}
             onDropTask={onDropTask}
           />
+          </div>
           <aside className="agenda" aria-label={`Agenda for ${fullDate(selected)}`}>
             <header className="agenda__header">
               <h3>
@@ -185,6 +190,7 @@ export default function Calendar() {
         </div>
       )}
       {view === 'week' && (
+        <div ref={swipe} className="cal-swipe">
         <WeekView
           cursor={cursor}
           index={index}
@@ -196,9 +202,12 @@ export default function Calendar() {
           onOpenDay={openDay}
           onDropTask={onDropTask}
         />
+        </div>
       )}
       {view === 'day' && (
-        <DayView dayKey={cursor} index={index} now={now} todayKey={todayKey} onCreate={create} onOpen={openTaskEditor} onDropTask={onDropTask} />
+        <div ref={swipe} className="cal-swipe">
+          <DayView dayKey={cursor} index={index} now={now} todayKey={todayKey} onCreate={create} onOpen={openTaskEditor} onDropTask={onDropTask} />
+        </div>
       )}
     </div>
   );

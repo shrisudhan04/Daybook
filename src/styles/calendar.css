@@ -641,3 +641,13 @@
     opacity: 1;
   }
 }
+
+/* Swiping sideways between months, weeks and days. */
+.cal-swipe {
+  min-width: 0;
+  touch-action: pan-y;
+  will-change: auto;
+}
+.page--calendar {
+  overflow-x: clip;
+}

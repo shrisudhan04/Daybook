@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Check, ChevronRight, Download, ListChecks, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, Replace, FileUp, Folder, FolderPlus, Link2, NotebookPen, Pencil, Search, Table2, Trash2, Users, X,
@@ -219,6 +219,27 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
 
   // A tap shows the file in Onedesk's own viewer; other kinds open in the app for them.
   const [viewing, setViewing] = useState(null); // { doc, docs }
+  // Keys, like a file window: Backspace goes up to the folder this one is in, Ctrl+N makes a new folder here.
+  const keys = useRef(null);
+  keys.current = { busy: !!viewing || !!dialog, current, open: () => setDialog('folder'), up: () => open(current?.parentId || null) };
+  useEffect(() => {
+    const onKey = (e) => {
+      const k = keys.current;
+      if (e.defaultPrevented || k.busy || e.altKey) return;
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        k.open();
+        return;
+      }
+      if (e.key !== 'Backspace' || e.ctrlKey || e.metaKey || !k.current) return;
+      const t = e.target;
+      if (t.closest?.('input, textarea, select, [role="dialog"]') || t.isContentEditable) return;
+      e.preventDefault();
+      k.up();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const showFile = (doc, docs) => (viewKind(doc) ? setViewing({ doc, docs: docs?.some((d) => d.id === doc.id) ? docs : [doc] }) : openFile(doc));
 
   // Opens the file in the app for it; when nothing here opens that kind of file, it is saved instead.
@@ -584,6 +605,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           getFile={getFile}
           onOpenElsewhere={openFile}
           onSave={saveCopy}
+          onReplace={(d, blob) => replaceDocument(d.id, new globalThis.File([blob], d.title, { type: blob.type || d.fileType || '' }))}
           onClose={() => setViewing(null)}
         />
       )}

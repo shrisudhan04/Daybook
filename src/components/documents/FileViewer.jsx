@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, Minus, Pencil, Plus, Search, X } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { IconButton } from '../ui/Button';
 import { FILE_KIND_NAMES, fileKind, fileSize, shownName } from '../../services/documentService';
 import { parseCsv } from '../../utils/passwords';
 import { cx } from '../../utils/cx';
 import { clearFound, findRanges, hasWords, scrollToRange, showFound } from '../../utils/findText';
+import { useToast } from '../../context/ToastContext';
 
 const TEXT_LIMIT = 2 * 1024 * 1024;
 const MAX_ROWS = 2000;
@@ -37,7 +38,7 @@ function useBlobUrl(blob) {
   return url;
 }
 
-function Picture({ blob, zoom, onZoom, onFail }) {
+function Picture({ blob, zoom, onFail }) {
   const url = useBlobUrl(blob);
   const [fit, setFit] = useState(null); // the picture's width when it fits the viewer
   const measure = (img) => {
@@ -49,7 +50,7 @@ function Picture({ blob, zoom, onZoom, onFail }) {
   if (!url) return null;
   const sized = fit && zoom !== 1;
   return (
-    <div className={cx('viewer-picture', sized && 'is-zoomed')} onDoubleClick={() => onZoom(zoom > 1 ? 1 : 2)}>
+    <div className={cx('viewer-picture', sized && 'is-zoomed')}>
       <img
         src={url}
         alt=""
@@ -86,6 +87,7 @@ function Pdf({ blob, zoom, onFail }) {
       if (!live) return;
       setLib(pdfjs);
       setDoc(loaded);
+      drawnAt.current = [];
       setSizes(found);
     })().catch(() => live && onFail());
     return () => {
@@ -141,45 +143,77 @@ function Pdf({ blob, zoom, onFail }) {
     };
   }, [doc, lib, sizes]);
 
-  // The pictures of the pages, sharp at the new size: the pages in sight first. Each is drawn aside and then put in
-  // at once, so the old one, stretched, stays until then instead of the page going blank.
+  // The pictures of the pages, sharp at the current size, for the pages in sight and the ones next to them: the
+  // rest wait until they are scrolled to. Each is drawn aside and then put in at once, so the old one, stretched,
+  // stays until then instead of the page going blank. Very large pages are drawn a little less sharp, so a phone
+  // doesn't stall on them.
+  const drawnAt = useRef([]);
   useEffect(() => {
     if (!doc || !sizes.length || !box.current) return undefined;
     let live = true;
+    let busy = false;
+    let again = false;
     let task = null;
-    const sheets = [...box.current.querySelectorAll('.viewer-pdf__page')];
+    let timer = null;
     const frame = box.current.closest('.file-viewer__stage') || box.current;
-    const ratio = window.devicePixelRatio || 1;
-    const middle = frame.scrollTop + frame.clientHeight / 2;
-    const order = sheets
-      .map((sheet, i) => ({ i, far: Math.abs(sheet.offsetTop + sheet.offsetHeight / 2 - middle) }))
-      .sort((a, b) => a.far - b.far)
-      .map((x) => x.i);
-    const timer = setTimeout(async () => {
-      for (const i of order) {
-        if (!live) return;
-        const page = await doc.getPage(i + 1);
-        const viewport = page.getViewport({ scale: (scales.current[i] || 1) * ratio });
-        const aside = document.createElement('canvas');
-        aside.width = Math.floor(viewport.width);
-        aside.height = Math.floor(viewport.height);
-        task = page.render({ canvas: aside, canvasContext: aside.getContext('2d'), viewport });
-        try {
-          await task.promise;
-        } catch {
-          return;
-        }
-        if (!live) return;
-        const canvas = sheets[i].querySelector('canvas');
-        canvas.width = aside.width;
-        canvas.height = aside.height;
-        canvas.getContext('2d').drawImage(aside, 0, 0);
+    const sheets = () => [...box.current.querySelectorAll('.viewer-pdf__page')];
+    const MAX_PIXELS = 12e6;
+    const draw = async () => {
+      if (busy) {
+        again = true;
+        return;
       }
-    }, 60);
+      busy = true;
+      do {
+        again = false;
+        const all = sheets();
+        const view = frame.getBoundingClientRect();
+        const margin = view.height;
+        const middle = view.top + view.height / 2;
+        const wanted = all
+          .map((sheet, i) => ({ i, sheet, r: sheet.getBoundingClientRect() }))
+          .filter(({ r }) => r.bottom > view.top - margin && r.top < view.bottom + margin)
+          .sort((x, y) => Math.abs(x.r.top + x.r.height / 2 - middle) - Math.abs(y.r.top + y.r.height / 2 - middle));
+        for (const { i, sheet } of wanted) {
+          if (!live || again) break;
+          const scale = scales.current[i] || 1;
+          const size = sizes[i];
+          const ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (size.width * size.height * scale * scale)));
+          const want = scale * ratio;
+          if (Math.abs((drawnAt.current[i] || 0) - want) < 0.001) continue;
+          const page = await doc.getPage(i + 1);
+          const viewport = page.getViewport({ scale: want });
+          const aside = document.createElement('canvas');
+          aside.width = Math.floor(viewport.width);
+          aside.height = Math.floor(viewport.height);
+          task = page.render({ canvas: aside, canvasContext: aside.getContext('2d'), viewport });
+          try {
+            await task.promise;
+          } catch {
+            break;
+          }
+          if (!live) break;
+          const canvas = sheet.querySelector('canvas');
+          canvas.width = aside.width;
+          canvas.height = aside.height;
+          canvas.getContext('2d').drawImage(aside, 0, 0);
+          drawnAt.current[i] = want;
+        }
+      } while (again && live);
+      busy = false;
+    };
+    const soon = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(draw, ms);
+    };
+    const onScroll = () => soon(120);
+    soon(30);
+    frame.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       live = false;
       clearTimeout(timer);
       task?.cancel();
+      frame.removeEventListener('scroll', onScroll);
     };
   }, [doc, sizes, zoom]);
 
@@ -198,25 +232,50 @@ function Pdf({ blob, zoom, onFail }) {
   );
 }
 
-function Word({ blob, zoom, onFail }) {
+const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const DOCX_OPTIONS = {
+  className: 'viewer-docx',
+  inWrapper: true,
+  ignoreWidth: false,
+  breakPages: true,
+  renderHeaders: true,
+  renderFooters: true,
+  useBase64URL: true,
+};
+
+/**
+ * A Word file. With `editing`, the words of its paragraphs can be changed (Enter starts a new paragraph); `editor`
+ * gets `save()`, which gives the file with the changes, keeping all its formatting.
+ */
+function Word({ blob, zoom, onFail, editing = false, editor, onChange }) {
   const box = useRef(null);
   const [drawn, setDrawn] = useState(false);
+  const file = useRef(null); // { zip, xml, links: Map(paragraph number -> { p, text }) }, once editing starts
   useEffect(() => {
     let live = true;
     (async () => {
-      const { renderAsync } = await import('docx-preview');
+      const { parseAsync, renderDocument } = await import('docx-preview');
+      const parsed = await parseAsync(blob, DOCX_OPTIONS);
+      // Each paragraph of the body gets its number, so what is typed can be put back in the right place.
+      let n = 0;
+      const number = (el) => {
+        if (!el || typeof el !== 'object') return;
+        if (el.type === 'paragraph') {
+          el.className = [el.className, `dp-${n}`].filter(Boolean).join(' ');
+          n += 1;
+        }
+        (el.children || []).forEach(number);
+      };
+      number(parsed.documentPart?.body);
+      const nodes = await renderDocument(parsed, DOCX_OPTIONS);
       if (!live || !box.current) return;
-      box.current.replaceChildren();
-      await renderAsync(blob, box.current, box.current, {
-        className: 'viewer-docx',
-        inWrapper: true,
-        ignoreWidth: false,
-        breakPages: true,
-        renderHeaders: true,
-        renderFooters: true,
-        useBase64URL: true,
+      box.current.replaceChildren(...nodes);
+      box.current.querySelectorAll('[class*="dp-"]').forEach((el) => {
+        const m = /(?:^|\s)dp-(\d+)(?:\s|$)/.exec(el.className);
+        if (m) el.dataset.para = m[1];
       });
-      if (live) setDrawn(true);
+      file.current = null;
+      setDrawn(true);
     })().catch(() => live && onFail());
     return () => {
       live = false;
@@ -240,7 +299,136 @@ function Word({ blob, zoom, onFail }) {
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
   }, [drawn, zoom]);
-  return <div ref={box} className="viewer-word" />;
+
+  // Editing: each paragraph that matches the file's own can be typed in. Ones that don't (rare: footnote marks,
+  // fields) stay as they are rather than risk the file.
+  useEffect(() => {
+    const node = box.current;
+    if (!editing || !drawn || !node) return undefined;
+    let live = true;
+    const pieces = (n) => [...node.querySelectorAll(`[data-para="${n}"]`)].filter((el) => !el.closest('header, footer'));
+    (async () => {
+      if (!file.current) {
+        const [{ default: JSZip }, edit] = await Promise.all([import('jszip'), import('../../utils/docxEdit')]);
+        const zip = await JSZip.loadAsync(blob);
+        const xml = new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'), 'application/xml');
+        const paras = edit.bodyParagraphs(xml);
+        const texts = paras.map(edit.paragraphText);
+        const links = new Map();
+        const count = new Set([...node.querySelectorAll('[data-para]')].map((el) => el.dataset.para)).size;
+        let j = 0;
+        for (let n = 0; n < count; n += 1) {
+          const shown = pieces(n).map(edit.shownText).join('');
+          for (let k = j; k < Math.min(paras.length, j + 25); k += 1) {
+            if (texts[k] === shown) {
+              links.set(n, { p: paras[k], text: shown });
+              j = k + 1;
+              break;
+            }
+          }
+        }
+        file.current = { zip, xml, links, edit };
+      }
+      if (!live) return;
+      for (const n of file.current.links.keys()) {
+        for (const el of pieces(n)) {
+          el.setAttribute('contenteditable', 'plaintext-only');
+          el.classList.add('is-editable');
+          el.querySelectorAll('img, svg, [class*="dp-"], div').forEach((x) => x.setAttribute('contenteditable', 'false'));
+        }
+      }
+    })().catch(() => {});
+
+    const onInput = () => onChange?.();
+    // Enter starts a new paragraph after this one; Backspace at the start of one made here joins it back.
+    const onKeyDown = (e) => {
+      const el = e.target.closest?.('[contenteditable="plaintext-only"]');
+      if (!el) return;
+      const sel = window.getSelection();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!sel.rangeCount) return;
+        const range = sel.getRangeAt(0);
+        range.deleteContents();
+        const tail = document.createRange();
+        tail.setStart(range.startContainer, range.startOffset);
+        tail.setEnd(el, el.childNodes.length);
+        const moved = tail.extractContents();
+        const next = el.cloneNode(false);
+        delete next.dataset.para;
+        next.dataset.after = el.dataset.after ?? el.dataset.para;
+        next.setAttribute('contenteditable', 'plaintext-only');
+        next.appendChild(moved);
+        if (!next.textContent) next.appendChild(document.createElement('br'));
+        el.after(next);
+        next.focus();
+        const caret = document.createRange();
+        caret.setStart(next, 0);
+        sel.removeAllRanges();
+        sel.addRange(caret);
+        onChange?.();
+        return;
+      }
+      if (e.key === 'Backspace' && el.dataset.after != null && sel.isCollapsed) {
+        const start = document.createRange();
+        start.setStart(el, 0);
+        start.setEnd(sel.anchorNode, sel.anchorOffset);
+        if (start.toString() !== '') return;
+        const before = el.previousElementSibling;
+        if (!before?.isContentEditable) return;
+        e.preventDefault();
+        const at = before.childNodes.length;
+        before.querySelectorAll(':scope > br:last-child').forEach((br) => br.remove());
+        before.append(...el.childNodes);
+        el.remove();
+        before.focus();
+        const caret = document.createRange();
+        caret.setStart(before, Math.min(at, before.childNodes.length));
+        sel.removeAllRanges();
+        sel.addRange(caret);
+        onChange?.();
+      }
+    };
+    node.addEventListener('input', onInput);
+    node.addEventListener('keydown', onKeyDown);
+    return () => {
+      live = false;
+      node.removeEventListener('input', onInput);
+      node.removeEventListener('keydown', onKeyDown);
+      node.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
+      node.querySelectorAll('.is-editable').forEach((el) => el.classList.remove('is-editable'));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, drawn]);
+
+  useEffect(() => {
+    if (!editor) return undefined;
+    editor.current = {
+      async save() {
+        const node = box.current;
+        const f = file.current;
+        if (!node || !f) return null;
+        const { edit } = f;
+        for (const [n, { p, text }] of f.links) {
+          const els = [...node.querySelectorAll(`[data-para="${n}"]`)].filter((el) => !el.closest('header, footer'));
+          const now = edit.oneLine(els.map(edit.shownText).join(''));
+          const change = edit.textChange(text, now);
+          if (change) edit.applyChange(p, change);
+          // New paragraphs typed after it, in order.
+          let after = p;
+          for (const el of node.querySelectorAll(`[data-after="${n}"]`)) {
+            after = edit.addParagraph(after, p, edit.oneLine(edit.shownText(el)));
+          }
+        }
+        f.zip.file('word/document.xml', edit.writeXml(f.xml), { createFolders: false });
+        return f.zip.generateAsync({ type: 'blob', mimeType: DOCX_TYPE, compression: 'DEFLATE' });
+      },
+    };
+    return () => {
+      editor.current = null;
+    };
+  }, [editor]);
+  return <div ref={box} className={cx('viewer-word', editing && 'is-editing')} />;
 }
 
 function Text({ blob }) {
@@ -340,7 +528,7 @@ function Sheet({ blob, csv, query, onFail }) {
  * Documents' own viewer, as a pop-up: pictures, PDFs, Word (.docx), Excel (.xlsx, .csv), text, video and sound.
  * `docs` are the files it can step through; `getFile(doc)` gives a file's contents (or null when it isn't here).
  */
-export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave, onClose }) {
+export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave, onReplace, onClose }) {
   const list = docs.filter((d) => viewKind(d));
   const [doc, setDoc] = useState(first);
   const [blob, setBlob] = useState(null);
@@ -348,6 +536,50 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
   const [zoom, setZoom] = useState(1);
   const kind = viewKind(doc);
   const index = list.findIndex((d) => d.id === doc.id);
+  const toast = useToast();
+
+  // Editing a Word file's words: Save puts the changed file in place of this one.
+  const editor = useRef(null);
+  const [editing, setEditing] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [editKey, setEditKey] = useState(0); // a new one draws the file again, dropping what was typed
+  const [warn, setWarn] = useState(false);
+  const editable = kind === 'word' && !!onReplace;
+  const stopEditing = (drop) => {
+    if (drop && dirty) setEditKey((k) => k + 1);
+    setEditing(false);
+    setDirty(false);
+    setWarn(false);
+  };
+  const saveEdits = async () => {
+    if (!editor.current || saving) return;
+    setSaving(true);
+    try {
+      const file = await editor.current.save();
+      if (!file) throw new Error("The changes couldn't be saved.");
+      const note = await onReplace(doc, file);
+      if (note && typeof note === 'object') setDoc((d) => ({ ...d, ...note }));
+      setBlob(file);
+      setEditKey((k) => k + 1);
+      stopEditing(false);
+      toast.success('Saved.');
+    } catch (err) {
+      toast.error(err?.message || "The changes couldn't be saved.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  // Changes aren't lost by closing or moving to another file by mistake.
+  const guard = (action) => () => {
+    if (editing && dirty) {
+      setWarn(true);
+      return;
+    }
+    if (editing) stopEditing(false);
+    action();
+  };
+  const close = guard(onClose);
 
   useEffect(() => {
     let live = true;
@@ -370,9 +602,16 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
 
   const step = (by) => {
     if (index < 0 || list.length < 2) return;
+    if (editing && dirty) {
+      setWarn(true);
+      return;
+    }
+    if (editing) stopEditing(false);
     setDoc(list[(index + by + list.length) % list.length]);
   };
-  const zoomBy = (by) => setZoom((z) => clampZoom(z * 1.25 ** by));
+  // Keys and the % button zoom smoothly around the middle of the viewer.
+  const zoomTo = (z) => (zoomAround.current ? zoomAround.current(z) : setZoom(clampZoom(z)));
+  const zoomBy = (by) => zoomTo(zoomRef.current * 1.25 ** by);
   const zooms = kind === 'image' || kind === 'pdf' || kind === 'word';
   const findable = ['pdf', 'word', 'sheet', 'csv', 'text'].includes(kind);
 
@@ -411,78 +650,183 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
     box.scrollLeft = at.x * f - at.sx;
     box.scrollTop = at.y * f - at.sy;
   }, [zoom]);
+  // Set by the gestures below: zoom to a level around a point on the screen, smoothly.
+  const zoomAround = useRef(null);
   useEffect(() => {
     const box = stage.current;
     if (!box || !zooms) return undefined;
+    // While a gesture runs, the page is only stretched and moved (cheap, so it keeps up with the fingers); when
+    // it ends, it is laid out at the new size with the same spot under the fingers.
+    let g = null; // { r0: content rect at the start, px, py: content point under the start point, el, fx, fy }
     let scale = 1;
-    let start = null; // where the gesture began
-    let pinch = null;
+    let tx = 0;
+    let ty = 0;
+    let frame = 0;
+    let wheel = null; // { target, x, y } for the mouse wheel, eased towards
     let timer = null;
-    const preview = (next, originX, originY) => {
+    let pinch = null;
+    let tap = null;
+    const paint = () => {
       const el = content.current;
-      if (!el) return;
-      if (!start) {
-        const r = el.getBoundingClientRect();
-        const b = box.getBoundingClientRect();
-        start = { ox: originX - r.left, oy: originY - r.top, sx: originX - b.left, sy: originY - b.top };
-        start.x = box.scrollLeft + start.sx;
-        start.y = box.scrollTop + start.sy;
-        const hit = document.elementFromPoint(originX, originY);
-        const spot = hit?.closest?.('.viewer-pdf__page, .viewer-picture img, section.viewer-docx');
-        if (spot && el.contains(spot)) {
-          const e = spot.getBoundingClientRect();
-          Object.assign(start, { el: spot, fx: (originX - e.left) / e.width, fy: (originY - e.top) / e.height });
-        }
-        el.style.transformOrigin = `${start.ox}px ${start.oy}px`;
-      }
-      scale = clampZoom(zoomRef.current * next) / zoomRef.current;
-      el.style.transform = `scale(${scale})`;
+      if (el) el.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
     };
-    const commit = () => {
-      const next = clampZoom(zoomRef.current * scale);
-      if (start && next !== zoomRef.current) {
-        anchor.current = start;
-        setZoom(next);
-      } else if (content.current) {
-        content.current.style.transform = '';
+    const begin = (x, y) => {
+      const el = content.current;
+      if (!el) return false;
+      if (g) return true;
+      el.style.transformOrigin = '0 0';
+      el.style.willChange = 'transform';
+      const r0 = el.getBoundingClientRect();
+      g = { r0, px: x - r0.left, py: y - r0.top };
+      const spot = document.elementFromPoint(x, y)?.closest?.('.viewer-pdf__page, .viewer-picture img, section.viewer-docx');
+      if (spot && el.contains(spot)) {
+        const e = spot.getBoundingClientRect();
+        Object.assign(g, { el: spot, fx: (x - e.left) / e.width, fy: (y - e.top) / e.height });
       }
       scale = 1;
-      start = null;
+      tx = 0;
+      ty = 0;
+      return true;
     };
+    // The start point's spot of the page goes to (x, y) on the screen, at this stretch.
+    const place = (next, x, y) => {
+      const z = zoomRef.current;
+      // Not rounded while moving, so easing can reach where it is going.
+      scale = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z * next)) / z;
+      tx = x - g.r0.left - scale * g.px;
+      ty = y - g.r0.top - scale * g.py;
+      paint();
+    };
+    const finish = (x, y) => {
+      if (!g) return;
+      cancelAnimationFrame(frame);
+      const el = content.current;
+      const next = clampZoom(zoomRef.current * scale);
+      const b = box.getBoundingClientRect();
+      if (next !== zoomRef.current) {
+        anchor.current = {
+          el: g.el,
+          fx: g.fx,
+          fy: g.fy,
+          x: box.scrollLeft + (g.r0.left - b.left) + g.px,
+          y: box.scrollTop + (g.r0.top - b.top) + g.py,
+          sx: x - b.left,
+          sy: y - b.top,
+        };
+        setZoom(next);
+      } else if (el) {
+        el.style.transform = '';
+      }
+      if (el) el.style.willChange = '';
+      box.style.overflow = '';
+      g = null;
+      wheel = null;
+      scale = 1;
+    };
+    // Eases from the current stretch to a level (mouse wheel, double tap, keys), then lays it out.
+    const glide = (target, x, y, after) => {
+      cancelAnimationFrame(frame);
+      const step = () => {
+        const want = target / zoomRef.current;
+        const now = scale + (want - scale) * 0.28;
+        const done = Math.abs(want - now) < 0.002;
+        place(done ? want : now, x, y);
+        if (!done) frame = requestAnimationFrame(step);
+        else if (after) after();
+      };
+      frame = requestAnimationFrame(step);
+    };
+    zoomAround.current = (target, x, y) => {
+      const b = box.getBoundingClientRect();
+      const px = x ?? b.left + b.width / 2;
+      const py = y ?? b.top + b.height / 2;
+      if (!begin(px, py)) return;
+      glide(clampZoom(target), px, py, () => finish(px, py));
+    };
+
     const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const mid = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
     const onTouchStart = (e) => {
-      if (e.touches.length !== 2) return;
-      pinch = { start: gap(e.touches), x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 };
+      if (e.touches.length === 2) {
+        tap = null;
+        const [x, y] = mid(e.touches);
+        if (!begin(x, y)) return;
+        cancelAnimationFrame(frame);
+        // The page must not scroll under a pinch.
+        box.style.overflow = 'hidden';
+        pinch = { gap: gap(e.touches), from: scale, x, y };
+        return;
+      }
+      if (e.touches.length === 1) {
+        // Double tap: zoom in there, or back to fit.
+        const t = e.touches[0];
+        const now = Date.now();
+        if (tap && now - tap.at < 300 && Math.hypot(t.clientX - tap.x, t.clientY - tap.y) < 30) {
+          e.preventDefault();
+          tap = null;
+          zoomAround.current(zoomRef.current > 1.05 ? 1 : 2.5, t.clientX, t.clientY);
+          return;
+        }
+        tap = { at: now, x: t.clientX, y: t.clientY };
+      }
     };
     const onTouchMove = (e) => {
       if (!pinch || e.touches.length !== 2) return;
       e.preventDefault();
-      preview(gap(e.touches) / pinch.start, pinch.x, pinch.y);
+      const [x, y] = mid(e.touches);
+      pinch.x = x;
+      pinch.y = y;
+      place(pinch.from * (gap(e.touches) / pinch.gap), x, y);
     };
     const onTouchEnd = (e) => {
       if (!pinch || e.touches.length >= 2) return;
+      const { x, y } = pinch;
       pinch = null;
-      commit();
+      finish(x, y);
     };
     const onWheel = (e) => {
-      if (!e.ctrlKey) return;
+      if (!e.ctrlKey) return; // plain scrolling stays scrolling
       e.preventDefault();
-      preview(scale * Math.exp(-e.deltaY * 0.002), e.clientX, e.clientY);
+      if (!wheel) {
+        if (!begin(e.clientX, e.clientY)) return;
+        wheel = { target: zoomRef.current, x: e.clientX, y: e.clientY };
+      }
+      // A touchpad pinch sends many small steps, a mouse wheel few big ones; both ease to where they point.
+      const by = Math.max(-0.5, Math.min(0.5, -e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025)));
+      wheel.target = clampZoom(wheel.target * Math.exp(by));
+      const { x, y } = wheel;
+      glide(wheel.target, x, y);
       clearTimeout(timer);
-      timer = setTimeout(commit, 250);
+      timer = setTimeout(() => {
+        glide(wheel?.target ?? zoomRef.current, x, y, () => finish(x, y));
+      }, 180);
     };
-    box.addEventListener('touchstart', onTouchStart, { passive: true });
+    // Double-click zooms pictures; in a PDF or Word file it stays word selection.
+    const onDoubleClick = (e) => {
+      if (!e.target.closest?.('.viewer-picture')) return;
+      if (zoomRef.current > 1.05) {
+        zoomAround.current(1, e.clientX, e.clientY);
+      } else {
+        zoomAround.current(2, e.clientX, e.clientY);
+      }
+    };
+    box.addEventListener('touchstart', onTouchStart, { passive: false });
     box.addEventListener('touchmove', onTouchMove, { passive: false });
     box.addEventListener('touchend', onTouchEnd);
     box.addEventListener('touchcancel', onTouchEnd);
     box.addEventListener('wheel', onWheel, { passive: false });
+    box.addEventListener('dblclick', onDoubleClick);
     return () => {
       clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      zoomAround.current = null;
+      box.style.overflow = '';
       box.removeEventListener('touchstart', onTouchStart);
       box.removeEventListener('touchmove', onTouchMove);
       box.removeEventListener('touchend', onTouchEnd);
       box.removeEventListener('touchcancel', onTouchEnd);
       box.removeEventListener('wheel', onWheel);
+      box.removeEventListener('dblclick', onDoubleClick);
     };
   }, [zooms, doc.id]);
 
@@ -560,12 +904,17 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
         go(e.shiftKey ? -1 : 1);
         return;
       }
-      if (e.target.closest?.('input, textarea, select, video, audio')) return;
+      if (editing && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveEdits();
+        return;
+      }
+      if (e.target.closest?.('input, textarea, select, video, audio') || e.target.isContentEditable) return;
       if (e.key === 'ArrowRight') step(1);
       else if (e.key === 'ArrowLeft') step(-1);
       else if (zooms && (e.key === '+' || e.key === '=')) zoomBy(1);
       else if (zooms && e.key === '-') zoomBy(-1);
-      else if (zooms && e.key === '0') setZoom(1);
+      else if (zooms && e.key === '0') zoomTo(1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -583,9 +932,11 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
       </div>
     );
   } else if (blob) {
-    if (kind === 'image') body = <Picture blob={blob} zoom={zoom} onZoom={setZoom} onFail={fail} />;
+    if (kind === 'image') body = <Picture blob={blob} zoom={zoom} onFail={fail} />;
     else if (kind === 'pdf') body = <Pdf key={doc.id} blob={blob} zoom={zoom} onFail={fail} />;
-    else if (kind === 'word') body = <Word key={doc.id} blob={blob} zoom={zoom} onFail={fail} />;
+    else if (kind === 'word') {
+      body = <Word key={`${doc.id}-${editKey}`} blob={blob} zoom={zoom} onFail={fail} editing={editing} editor={editor} onChange={() => setDirty(true)} />;
+    }
     else if (kind === 'sheet' || kind === 'csv') body = <Sheet key={doc.id} blob={blob} csv={kind === 'csv'} query={finding ? query : ''} onFail={fail} />;
     else if (kind === 'text') body = <Text blob={blob} />;
     else if (kind === 'video') body = <MediaPlayer blob={blob} video onFail={fail} />;
@@ -593,7 +944,7 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
   }
 
   return (
-    <Modal title={doc.title} hideHeader size="viewer" className={cx('file-viewer', `file-viewer--${kind}`)} onRequestClose={onClose}>
+    <Modal title={doc.title} hideHeader size="viewer" className={cx('file-viewer', `file-viewer--${kind}`)} onRequestClose={close}>
       <header className="file-viewer__head">
         <div className="file-viewer__name">
           <strong title={doc.title}>{shownName(doc.title)}</strong>
@@ -604,17 +955,36 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
           </span>
         </div>
         <div className="file-viewer__tools">
-          {zooms && zoom !== 1 && (
-            <button type="button" className="file-viewer__zoom" title="Back to fit the window" onClick={() => setZoom(1)}>
-              {Math.round(zoom * 100)}%
-            </button>
+          {zooms && (
+            <>
+              <IconButton tip size={18} icon={Minus} label="Zoom out (Ctrl + wheel)" className="file-viewer__wide" onClick={() => zoomBy(-1)} />
+              <button type="button" className="file-viewer__zoom" title="Back to fit the window" onClick={() => zoomTo(1)}>
+                {Math.round(zoom * 100)}%
+              </button>
+              <IconButton tip size={18} icon={Plus} label="Zoom in (Ctrl + wheel)" className="file-viewer__wide" onClick={() => zoomBy(1)} />
+            </>
+          )}
+          {editable && !editing && blob && !failed && (
+            <IconButton tip size={18} icon={Pencil} label="Edit the words" className="file-viewer__wide" onClick={() => setEditing(true)} />
           )}
           {findable && <IconButton tip size={18} icon={Search} label="Find (Ctrl+F)" active={finding} onClick={() => (finding ? closeFind() : openFind())} />}
           <IconButton tip size={18} icon={ExternalLink} label="Open in another app" className="file-viewer__wide" onClick={() => onOpenElsewhere(doc)} />
           <IconButton tip size={18} icon={Download} label="Save a copy" className="file-viewer__wide" onClick={() => onSave(doc)} />
-          <IconButton tip size={18} icon={X} label="Close" onClick={onClose} />
+          <IconButton tip size={18} icon={X} label="Close" onClick={close} />
         </div>
       </header>
+      {editing && (
+        <div className={cx('file-viewer__edit', warn && 'is-warning')} role="status">
+          <Pencil size={15} aria-hidden />
+          <span>{warn ? 'Save your changes, or cancel them, first.' : dirty ? 'Changed. Save when you are done (Ctrl+S).' : 'Tap a paragraph to change its words.'}</span>
+          <button type="button" className="file-viewer__edit-btn" onClick={() => stopEditing(true)} disabled={saving}>
+            Cancel
+          </button>
+          <button type="button" className="file-viewer__edit-btn is-primary" onClick={saveEdits} disabled={!dirty || saving}>
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      )}
       {finding && (
         <div className="file-viewer__find" role="search">
           <Search size={15} aria-hidden />
@@ -661,8 +1031,95 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
             <IconButton className="file-viewer__step file-viewer__step--next" size={22} icon={ChevronRight} label="Next file" onClick={() => step(1)} />
           </>
         )}
+        {(kind === 'pdf' || kind === 'word') && blob && !failed && <PageBox stage={stage} />}
+        {editable && !editing && blob && !failed && (
+          <button type="button" className="file-viewer__fab" aria-label="Edit the words" onClick={() => setEditing(true)}>
+            <Pencil size={20} aria-hidden />
+          </button>
+        )}
       </div>
     </Modal>
+  );
+}
+
+/** "3 / 50" over a PDF or Word file: the page in sight, and a box to type a page number and go there. */
+function PageBox({ stage }) {
+  const [count, setCount] = useState(0);
+  const [at, setAt] = useState(1);
+  const [typed, setTyped] = useState(null); // what is in the box while it is being typed in
+  const pages = () => [...(stage.current?.querySelectorAll('.viewer-pdf__page, section.viewer-docx') || [])];
+  useEffect(() => {
+    const box = stage.current;
+    if (!box) return undefined;
+    let frame = 0;
+    const look = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const all = pages();
+        setCount(all.length);
+        if (!all.length) return;
+        // The page that fills the top part of the viewer.
+        const line = box.getBoundingClientRect().top + box.clientHeight * 0.35;
+        let n = 1;
+        all.forEach((page, i) => {
+          if (page.getBoundingClientRect().top <= line) n = i + 1;
+        });
+        setAt(n);
+      });
+    };
+    look();
+    box.addEventListener('scroll', look, { passive: true });
+    const watch = new MutationObserver(look);
+    watch.observe(box, { childList: true, subtree: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      box.removeEventListener('scroll', look);
+      watch.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const go = () => {
+    const n = parseInt(typed ?? '', 10);
+    setTyped(null);
+    const all = pages();
+    const box = stage.current;
+    if (!box || !all.length || !Number.isFinite(n)) return;
+    const page = all[Math.min(all.length, Math.max(1, n)) - 1];
+    box.scrollTo({ top: box.scrollTop + page.getBoundingClientRect().top - box.getBoundingClientRect().top - 12, behavior: 'smooth' });
+  };
+  if (!count) return null;
+  return (
+    <form
+      className="file-viewer__pages"
+      onSubmit={(e) => {
+        e.preventDefault();
+        go();
+        e.currentTarget.querySelector('input')?.blur();
+      }}
+    >
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-label={`Page, of ${count}`}
+        value={typed ?? String(at)}
+        size={Math.max(1, String(count).length)}
+        onFocus={(e) => {
+          setTyped(String(at));
+          requestAnimationFrame(() => e.target.select());
+        }}
+        onChange={(e) => setTyped(e.target.value.replace(/\D/g, '').slice(0, 5))}
+        onBlur={() => typed != null && go()}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            setTyped(null);
+            e.currentTarget.blur();
+          }
+        }}
+      />
+      <span aria-hidden>/ {count}</span>
+    </form>
   );
 }
 

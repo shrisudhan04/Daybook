@@ -2213,3 +2213,121 @@
 .file-viewer__stage {
   touch-action: pan-x pan-y;
 }
+
+/* Editing a Word file's words. */
+.file-viewer__edit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.file-viewer__edit > span {
+  flex: 1;
+  min-width: 0;
+}
+.file-viewer__edit.is-warning > span {
+  color: var(--danger, #c0392b);
+  font-weight: 600;
+}
+.file-viewer__edit-btn {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+.file-viewer__edit-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.file-viewer__edit-btn.is-primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: #fff;
+}
+.file-viewer__edit-btn.is-primary:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+.file-viewer__edit-btn:disabled {
+  opacity: 0.5;
+}
+.viewer-word.is-editing .is-editable {
+  outline: none;
+  border-radius: 2px;
+  cursor: text;
+  transition: background-color 0.15s ease;
+}
+.viewer-word.is-editing .is-editable:hover {
+  background-color: rgb(47 85 212 / 0.06);
+}
+.viewer-word.is-editing .is-editable:focus {
+  background-color: rgb(47 85 212 / 0.1);
+  box-shadow: 0 0 0 2px rgb(47 85 212 / 0.35);
+}
+
+/* The pencil on a phone, where the top bar holds only Find and Close. */
+.file-viewer__fab {
+  display: none;
+}
+
+/* "3 / 50": the page in sight; the number can be typed over to go to a page. */
+.file-viewer__pages {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-3);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  z-index: 2;
+}
+.file-viewer__pages input {
+  width: auto;
+  min-width: 2.2em;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+}
+.file-viewer__pages input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+@media (max-width: 720px) {
+  .file-viewer__fab {
+    position: absolute;
+    right: var(--space-3);
+    bottom: var(--space-3);
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    box-shadow: var(--shadow-pop);
+    z-index: 2;
+  }
+  .file-viewer__edit {
+    padding-left: var(--space-3);
+    font-size: var(--text-xs);
+  }
+}
