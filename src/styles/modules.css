@@ -1826,6 +1826,19 @@
   border-top: 1px solid var(--border);
   overflow-x: auto;
   scrollbar-width: thin;
+  /* Stays in sight at the bottom of the screen while the table scrolls, as in Excel. */
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  background: var(--bg);
+  padding-bottom: var(--space-1);
+}
+
+@media (max-width: 720px) {
+  /* Above the phone's bottom bar. */
+  .sheet-tabs {
+    bottom: 64px;
+  }
 }
 
 .sheet-tab {
