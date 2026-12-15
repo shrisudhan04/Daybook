@@ -8,7 +8,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** The reminders and alarms Daybook has handed to Android, kept so they can be cancelled, snoozed and restored after a reboot. */
+/** The reminders and alarms Onedesk has handed to Android, kept so they can be cancelled, snoozed and restored after a reboot. */
 final class AlarmStore {
 
     static final class Alarm {
@@ -94,7 +94,7 @@ final class AlarmStore {
         prefs(context).edit().putString(SOUND, uri).apply();
     }
 
-    /** The theme chosen in Daybook: 'system', 'light' or 'dark'. */
+    /** The theme chosen in Onedesk: 'system', 'light' or 'dark'. */
     static String theme(Context context) {
         return prefs(context).getString(THEME, "system");
     }

@@ -108,7 +108,7 @@ function shiftReminder(reminder, fromDate, toDate) {
 
 /**
  * Completing a repeating task schedules its next occurrence; reopening it takes that back.
- * `at` is when it was ticked, for ticks made while Daybook was closed.
+ * `at` is when it was ticked, for ticks made while Onedesk was closed.
  */
 export async function setTaskDone(id, done, at = new Date()) {
   return db.transaction('rw', db.tasks, db.activity, db.tombstones, async () => {

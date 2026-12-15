@@ -13,7 +13,7 @@ export const Button = forwardRef(function Button(
   );
 });
 
-/** A button with only an icon. With `tip`, its label shows in Daybook's own tooltip instead of the browser's. */
+/** A button with only an icon. With `tip`, its label shows in Onedesk's own tooltip instead of the browser's. */
 export const IconButton = forwardRef(function IconButton(
   { icon: Icon, label, size = 16, className, active, tone, tip = false, ...rest },
   ref,

@@ -14,7 +14,7 @@ import java.lang.ref.WeakReference;
 import java.time.LocalDate;
 
 /**
- * DaybookHome: Daybook's home-screen widget and "Share to Daybook".
+ * OnedeskHome: Onedesk's home-screen widget and "Share to Onedesk".
  * Events to the web app: launchAction ({action: 'quickAdd'}), shared ({text, subject}) and
  * widgetTicked (ticks are waiting: call takeWidgetTicks).
  */

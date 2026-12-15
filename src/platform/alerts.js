@@ -1,11 +1,11 @@
 /**
- * Where Daybook runs decides who delivers its notifications:
+ * Where Onedesk runs decides who delivers its notifications:
  *   web       the page itself, with the browser's Notification API, only while open
  *   android / ios  the phone's OS, scheduled ahead with @capacitor/local-notifications,
- *             so they arrive with the app closed. Android's go through Daybook's own plugin,
+ *             so they arrive with the app closed. Android's go through Onedesk's own plugin,
  *             which gives them the app's look (android/.../alarm)
  *   electron  the Windows app's background process, which keeps running in the tray and shows
- *             Daybook's own cards (electron/cards.cjs)
+ *             Onedesk's own cards (electron/cards.cjs)
  * Everything here has the same shape on every platform; callers never branch.
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
@@ -19,13 +19,13 @@ const native = platform === 'android' || platform === 'ios';
 /** True when the OS (or the desktop app) delivers reminders, so the page must not show them as well. */
 export const deliversInBackground = native || platform === 'electron';
 
-// Buttons on the iPhone's notifications. Done and Snooze open Daybook, which applies them.
+// Buttons on the iPhone's notifications. Done and Snooze open Onedesk, which applies them.
 const ACTION_TYPES = [
   { id: 'reminder', actions: [{ id: 'done', title: 'Done' }, { id: 'snooze', title: 'Snooze 10 min' }] },
   { id: 'deadline', actions: [{ id: 'done', title: 'Done' }] },
 ];
 
-/** Daybook's own Android plugin (android/.../alarm): its reminder cards, and alarms that ring like an alarm clock. */
+/** Onedesk's own Android plugin (android/.../alarm): its reminder cards, and alarms that ring like an alarm clock. */
 const alarmPlugin = platform === 'android' ? registerPlugin('DaybookAlarm') : null;
 export const alarmsRing = platform === 'android' || platform === 'electron';
 
@@ -67,7 +67,7 @@ export async function exactAlarmsAllowed() {
   return (await (await plugin()).ln.checkExactNotificationSetting()).exact_alarm === 'granted';
 }
 
-/** Opens Android's "Alarms & reminders" setting for Daybook. */
+/** Opens Android's "Alarms & reminders" setting for Onedesk. */
 export async function openExactAlarmSettings() {
   if (platform === 'android') await (await plugin()).ln.changeExactNotificationSetting();
 }
@@ -94,7 +94,7 @@ let lastSignature = '';
  * Replaces the OS's schedule with this list (from upcomingAlerts). An empty list
  * clears it. Unchanged lists are skipped, so calling this often is cheap.
  * shown is { open, theme }: the ids of the open tasks (what is on screen about any other task is
- * taken away) and the theme setting, for Daybook's own cards and alarm screen.
+ * taken away) and the theme setting, for Onedesk's own cards and alarm screen.
  */
 export async function scheduleAlerts(alerts, shown = { open: [], theme: 'system' }) {
   const signature = JSON.stringify([shown, alerts.map((a) => [a.id, a.at, a.title, a.body, a.alarm, a.priority])]);
@@ -141,9 +141,9 @@ export async function scheduleAlerts(alerts, shown = { open: [], theme: 'system'
 }
 
 /**
- * Calls back with (taskId, action) when the user taps one of Daybook's notifications:
+ * Calls back with (taskId, action) when the user taps one of Onedesk's notifications:
  * action is 'open', or 'done' / 'snooze' for the buttons on Windows' cards and the iPhone's
- * notifications. (Android applies those two itself, without opening Daybook.)
+ * notifications. (Android applies those two itself, without opening Onedesk.)
  */
 export function onAlertOpened(callback) {
   if (platform === 'electron') return electron.onOpenTask(callback);
@@ -195,7 +195,7 @@ export async function playAlarmSample(id) {
   return sample.play();
 }
 
-/** Android 14+: opens the setting that lets Daybook's alarm screen show over the lock screen. */
+/** Android 14+: opens the setting that lets Onedesk's alarm screen show over the lock screen. */
 export async function openAlarmScreenSettings() {
   await alarmPlugin?.openFullScreenSettings();
 }

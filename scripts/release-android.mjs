@@ -60,7 +60,7 @@ if (publish) {
   if (!notes) fail('Say what changed: --notes "..." or --notes-file path');
 }
 
-console.log(`Building Daybook ${version} for Android…`);
+console.log(`Building Onedesk ${version} for Android…`);
 run('npx', ['vite', 'build']);
 run('npx', ['cap', 'sync', 'android']);
 run(`"${join(ROOT, 'android', process.platform === 'win32' ? 'gradlew.bat' : 'gradlew')}"`, ['assembleRelease', '-q'], { cwd: join(ROOT, 'android') });
@@ -75,13 +75,13 @@ console.log(`Signed app: ${apk}`);
 if (!publish) process.exit(0);
 
 const files = [apk];
-const windows = join(ROOT, 'release', `Daybook Setup ${version}.exe`);
+const windows = join(ROOT, 'release', `Onedesk Setup ${version}.exe`);
 if (existsSync(windows)) files.push(windows);
 const commit = quiet('git', ['rev-parse', 'HEAD']).stdout.trim();
 // The notes go through a file, so quotes, % signs and new lines arrive as written.
 const notesPath = join(tmpdir(), `daybook-notes-${version}.md`);
 writeFileSync(notesPath, notes);
-const created = spawnSync('gh', ['release', 'create', tag, ...files, '--title', `Daybook ${version}`, '--notes-file', notesPath, '--target', commit], { cwd: ROOT, stdio: 'inherit' });
+const created = spawnSync('gh', ['release', 'create', tag, ...files, '--title', `Onedesk ${version}`, '--notes-file', notesPath, '--target', commit], { cwd: ROOT, stdio: 'inherit' });
 rmSync(notesPath, { force: true });
 if (created.status !== 0) fail('gh release create failed.');
-console.log(`Published ${tag}. Phones with Daybook will offer it the next time it opens.`);
+console.log(`Published ${tag}. Phones with Onedesk will offer it the next time it opens.`);

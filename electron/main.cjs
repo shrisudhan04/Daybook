@@ -1,10 +1,10 @@
 /**
- * Daybook for Windows. Wraps the same web app, and adds what a browser tab can't:
- *  - closing the window hides it to the tray; Daybook keeps running;
+ * Onedesk for Windows. Wraps the same web app, and adds what a browser tab can't:
+ *  - closing the window hides it to the tray; Onedesk keeps running;
  *  - it starts with Windows (hidden), so reminders work without opening it;
  *  - reminders are delivered from this process, from a schedule the page sends
  *    and that is saved to disk, so they fire even if the page isn't running. They are shown as
- *    Daybook's own cards (cards.cjs);
+ *    Onedesk's own cards (cards.cjs);
  *  - D opens it while the empty desktop is in front (desktop-key.cjs).
  *
  * Run `npm run desktop` to try it, `npm run desktop:build` for the installer.
@@ -74,8 +74,8 @@ function showWindow() {
   win.focus();
 }
 
-/** Opens Daybook. If its window was closed, the page starts on a new note; a minimised one comes back as it was. */
-function openDaybook() {
+/** Opens Onedesk. If its window was closed, the page starts on a new note; a minimised one comes back as it was. */
+function openOnedesk() {
   const closed = win && !win.isVisible() && !win.isMinimized();
   showWindow();
   if (closed) win.webContents.send('opened');
@@ -89,7 +89,7 @@ function flushClicks() {
   for (const [taskId, action] of clicks.splice(0)) win.webContents.send('open-task', taskId, action);
 }
 
-/** A button on a reminder card: 'open' shows Daybook; 'done' and 'snooze' work with its window hidden. */
+/** A button on a reminder card: 'open' shows Onedesk; 'done' and 'snooze' work with its window hidden. */
 function onCardAction(taskId, action) {
   if (action === 'open') showWindow();
   else if (!win) createWindow({ hidden: true });
@@ -126,7 +126,7 @@ function createWindow({ hidden = false } = {}) {
     minWidth: 380,
     minHeight: 500,
     show: false,
-    title: 'Daybook',
+    title: 'Onedesk',
     icon: path.join(ROOT, 'build', 'icon.png'),
     autoHideMenuBar: true,
     backgroundColor: '#14161c',
@@ -172,7 +172,7 @@ function createWindow({ hidden = false } = {}) {
     if (!state.toldAboutTray) {
       state.toldAboutTray = true;
       saveState();
-      cards.show({ title: 'Daybook is still running', body: 'Reminders keep coming. Open or quit Daybook from the tray icon.' });
+      cards.show({ title: 'Onedesk is still running', body: 'Reminders keep coming. Open or quit Onedesk from the tray icon.' });
     }
   });
 }
@@ -180,10 +180,10 @@ function createWindow({ hidden = false } = {}) {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(ROOT, 'build', 'tray.png'));
   tray = new Tray(icon);
-  tray.setToolTip('Daybook');
+  tray.setToolTip('Onedesk');
   const menu = () =>
     Menu.buildFromTemplate([
-      { label: 'Open Daybook', click: openDaybook },
+      { label: 'Open Onedesk', click: openOnedesk },
       { type: 'separator' },
       {
         label: 'Start with Windows',
@@ -206,7 +206,7 @@ function createTray() {
       },
       { type: 'separator' },
       {
-        label: 'Quit Daybook',
+        label: 'Quit Onedesk',
         click: () => {
           quitting = true;
           app.quit();
@@ -214,10 +214,10 @@ function createTray() {
       },
     ]);
   tray.setContextMenu(menu());
-  tray.on('click', openDaybook);
+  tray.on('click', openOnedesk);
 }
 
-app.on('second-instance', openDaybook);
+app.on('second-instance', openOnedesk);
 app.on('before-quit', () => {
   quitting = true;
 });
@@ -278,8 +278,8 @@ app.whenReady().then(() => {
   ipcMain.handle('files:open', async (_event, name, data) => {
     try {
       const safe = path.basename(name).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'file';
-      if (RUNS.test(safe)) return 'Daybook does not start programs. Save a copy to open it.';
-      const root = path.join(app.getPath('temp'), 'Daybook files');
+      if (RUNS.test(safe)) return 'Onedesk does not start programs. Save a copy to open it.';
+      const root = path.join(app.getPath('temp'), 'Onedesk files');
       for (const old of fs.existsSync(root) ? fs.readdirSync(root) : []) {
         try {
           fs.rmSync(path.join(root, old), { recursive: true, force: true });
@@ -304,7 +304,7 @@ app.whenReady().then(() => {
     state.alarmSound = alarmSound(id).id;
     saveState();
   });
-  ipcMain.on('alerts:notify', (_event, n) => cards.show({ title: String(n?.title || 'Daybook'), body: String(n?.body || '') }));
+  ipcMain.on('alerts:notify', (_event, n) => cards.show({ title: String(n?.title || 'Onedesk'), body: String(n?.body || '') }));
   ipcMain.on('open-task:ready', () => {
     pageReady = true;
     flushClicks();
@@ -317,7 +317,7 @@ app.whenReady().then(() => {
     saveState();
   }
 
-  desktopKey = createDesktopKey({ root: ROOT, packaged: app.isPackaged, onPress: openDaybook });
+  desktopKey = createDesktopKey({ root: ROOT, packaged: app.isPackaged, onPress: openOnedesk });
   desktopKey.set(state.desktopKey);
 
   createTray();

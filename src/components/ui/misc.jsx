@@ -80,7 +80,7 @@ export class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
-    console.error('Daybook crashed:', error, info);
+    console.error('Onedesk crashed:', error, info);
   }
 
   render() {
@@ -91,7 +91,7 @@ export class ErrorBoundary extends Component {
         <p>Your tasks and notes are safe: they are stored in this browser&apos;s database. Reload to continue.</p>
         <pre>{String(this.state.error?.message || this.state.error)}</pre>
         <button type="button" className="btn btn--primary btn--md" onClick={() => window.location.reload()}>
-          <span>Reload Daybook</span>
+          <span>Reload Onedesk</span>
         </button>
       </div>
     );

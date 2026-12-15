@@ -8,7 +8,7 @@ const SHARED_TITLE_MAX = 120;
 
 /**
  * The tasks the Android Today widget is given: open ones due up to a week ahead (so it stays
- * right across midnight while Daybook is closed) and the ones finished today. alertIds lets the
+ * right across midnight while Onedesk is closed) and the ones finished today. alertIds lets the
  * widget cancel a task's reminders when it is ticked off there.
  */
 export function widgetTasks(tasks, todayKey, alerts = []) {

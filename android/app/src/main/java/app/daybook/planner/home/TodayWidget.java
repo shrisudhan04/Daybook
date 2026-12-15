@@ -26,7 +26,7 @@ import org.json.JSONObject;
 
 /**
  * The Today widget: today's tasks (and overdue ones), a tick box on each, and a + for a new task.
- * Ticks are shown at once and saved into Daybook the next time it runs (see WidgetStore).
+ * Ticks are shown at once and saved into Onedesk the next time it runs (see WidgetStore).
  */
 public class TodayWidget extends AppWidgetProvider {
 
@@ -67,7 +67,7 @@ public class TodayWidget extends AppWidgetProvider {
         }
     }
 
-    /** Ticks a task, from the widget or a reminder's Done button, for Daybook to save (see WidgetStore). */
+    /** Ticks a task, from the widget or a reminder's Done button, for Onedesk to save (see WidgetStore). */
     public static void tick(Context context, String taskId, boolean done) {
         int[] alerts = WidgetStore.tick(context, taskId, done, today());
         if (done) AlertCanceller.cancel(context, alerts);
@@ -91,7 +91,7 @@ public class TodayWidget extends AppWidgetProvider {
         return o.isNull(key) ? "" : o.optString(key, "");
     }
 
-    /** Daybook's "today's plan" (utils/taskLogic.js todaysPlan): due today, or overdue and still open. */
+    /** Onedesk's "today's plan" (utils/taskLogic.js todaysPlan): due today, or overdue and still open. */
     static List<JSONObject> todaysTasks(Context context, String today) {
         List<JSONObject> list = new ArrayList<>();
         for (JSONObject t : WidgetStore.tasks(context)) {
@@ -147,7 +147,7 @@ public class TodayWidget extends AppWidgetProvider {
         int hidden = tasks.size() - shown;
         views.setViewVisibility(R.id.widget_more, hidden > 0 ? View.VISIBLE : View.GONE);
         if (hidden > 0) {
-            views.setTextViewText(R.id.widget_more, "+" + hidden + " more in Daybook");
+            views.setTextViewText(R.id.widget_more, "+" + hidden + " more in Onedesk");
             views.setOnClickPendingIntent(R.id.widget_more, openApp(context, widgetId * 1000 + 2, null));
         }
         manager.updateAppWidget(widgetId, views);

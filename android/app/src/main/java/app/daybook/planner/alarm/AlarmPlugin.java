@@ -23,7 +23,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * DaybookAlarm: Daybook's reminders, as its own cards or ringing like an alarm clock. The web app
+ * OnedeskAlarm: Onedesk's reminders, as its own cards or ringing like an alarm clock. The web app
  * sends the full list of upcoming ones (src/platform/alerts.js); this replaces what was scheduled before.
  */
 @CapacitorPlugin(name = "DaybookAlarm")
@@ -60,7 +60,7 @@ public class AlarmPlugin extends Plugin {
     public void showNow(PluginCall call) {
         JSObject o = new JSObject();
         o.put("id", 1);
-        o.put("title", call.getString("title", "Daybook"));
+        o.put("title", call.getString("title", "Onedesk"));
         o.put("body", call.getString("body", ""));
         o.put("ring", false);
         o.put("label", "Reminder");
@@ -181,7 +181,7 @@ public class AlarmPlugin extends Plugin {
         quiet();
     }
 
-    /** Opens Android's "Full-screen notifications" setting for Daybook (Android 14 and later). */
+    /** Opens Android's "Full-screen notifications" setting for Onedesk (Android 14 and later). */
     @PluginMethod
     public void openFullScreenSettings(PluginCall call) {
         Intent intent = Build.VERSION.SDK_INT >= 34

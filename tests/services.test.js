@@ -100,7 +100,7 @@ describe('noteService and settings', () => {
     await Promise.all(db.tables.map((t) => t.clear()));
     await importBackup(backup, 'replace');
     expect(await db.tasks.count()).toBe(1);
-    await expect(importBackup({ foo: 1 })).rejects.toThrow(/isn't a Daybook backup/);
+    await expect(importBackup({ foo: 1 })).rejects.toThrow(/isn't a Onedesk backup/);
   });
 });
 

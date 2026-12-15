@@ -1,7 +1,7 @@
 import { registerPlugin } from '@capacitor/core';
 import { platform } from './alerts';
 
-/** Daybook's own Android plugin (android/.../files): browser downloads do nothing inside an Android app. */
+/** Onedesk's own Android plugin (android/.../files): browser downloads do nothing inside an Android app. */
 const files = platform === 'android' ? registerPlugin('DaybookFiles') : null;
 
 const toBase64 = (blob) =>
@@ -15,7 +15,7 @@ const toBase64 = (blob) =>
 /** A name every system accepts: no slashes, colons and the like. */
 export const safeFileName = (name) =>
   // eslint-disable-next-line no-control-regex
-  name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).replace(/[. ]+$/, '') || 'Daybook';
+  name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).replace(/[. ]+$/, '') || 'Onedesk';
 
 /**
  * Saves a file. True once it is saved, false when you changed your mind, and null when the

@@ -12,7 +12,7 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 
 /**
- * Daybook's own fonts outside the web app. A notification can't use an app's fonts, so its words are
+ * Onedesk's own fonts outside the web app. A notification can't use an app's fonts, so its words are
  * drawn as pictures here, in white: the layout gives them their colour.
  */
 final class CardText {

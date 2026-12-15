@@ -54,7 +54,7 @@ export async function questionsDocument(m, { includeAnswered = false } = {}) {
   return Packer.toBlob(
     new Document({
       title: meetingTitle(m),
-      creator: 'Daybook',
+      creator: 'Onedesk',
       styles: { default: { document: { run: { font: 'Calibri', size: 22 }, paragraph: { spacing: { line: 276 } } } } },
       numbering: {
         config: [

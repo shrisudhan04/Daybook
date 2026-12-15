@@ -1,17 +1,21 @@
-// Renders Daybook's logo into the PNG icons the platforms need.
+// Renders Onedesk's logo into the PNG icons the platforms need.
 // Run with `npm run icons`; the results are committed, so this only reruns when the logo changes.
 import { mkdir, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
-// The day's list: two things done and one still open. Drawn on a 64 by 64 tile.
-const TILE = '#E6ECFC';
-const BLUE = '#2F55D4';
-const INK = '#16308F';
-const OPEN = '#8BA4F7';
-const list =
-  `<g stroke-linecap="round" stroke-width="6" fill="none"><path d="M30 19h20M30 32h14" stroke="${INK}"/><path d="M30 45h18" stroke="${OPEN}"/></g>` +
-  `<circle cx="18" cy="19" r="5.5" fill="${BLUE}"/><circle cx="18" cy="32" r="5.5" fill="${BLUE}"/><circle cx="18" cy="45" r="4" fill="none" stroke="${OPEN}" stroke-width="3"/>`;
-const scaled = (k) => `<g transform="translate(${32 - 32 * k} ${32 - 32 * k}) scale(${k})">${list}</g>`;
+// All in one stack: notes, tasks and files as cards, one on top of the other, on a blue tile.
+// Drawn on a 64 by 64 tile.
+const TILE = '#2F55D4';
+const BACK = '#8BA4F7';
+const MIDDLE = '#C7D3FB';
+const FRONT = '#FFFFFF';
+const INK = '#2F55D4';
+const cards =
+  `<rect x="23" y="12" width="26" height="20" rx="4" fill="${BACK}"/>` +
+  `<rect x="19" y="19" width="30" height="22" rx="4" fill="${MIDDLE}"/>` +
+  `<rect x="15" y="27" width="34" height="25" rx="5" fill="${FRONT}"/>` +
+  `<rect x="21" y="34" width="18" height="4" rx="2" fill="${INK}"/><rect x="21" y="42" width="12" height="4" rx="2" fill="${INK}"/>`;
+const scaled = (k) => `<g transform="translate(${32 - 32 * k} ${32 - 32 * k}) scale(${k})">${cards}</g>`;
 const svg = (body, bg = 'none') =>
   Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${bg}"/>${body}</svg>`);
 

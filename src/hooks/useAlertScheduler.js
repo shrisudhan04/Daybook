@@ -22,7 +22,7 @@ function schedule(tasks, settings) {
 /**
  * On the phone and Windows apps, hands the next two weeks of reminders and
  * deadline warnings to the OS whenever tasks or settings change, so they arrive
- * with Daybook closed. Does nothing in a browser tab, where the reminder engine
+ * with Onedesk closed. Does nothing in a browser tab, where the reminder engine
  * shows them while the page is open.
  */
 export function useAlertScheduler(tasks, settings, { onOpenTask, toast }) {

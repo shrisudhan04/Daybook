@@ -4,7 +4,7 @@ import { newNotePath } from '../utils/notes';
 
 const OPENED = 'daybook:opened';
 
-/** Daybook opens on a new note. A refresh, or a link to another page, stays where it was. Runs before the first page shows. */
+/** Onedesk opens on a new note. A refresh, or a link to another page, stays where it was. Runs before the first page shows. */
 export function openOnNewNote() {
   const firstTime = !sessionStorage.getItem(OPENED);
   sessionStorage.setItem(OPENED, '1');

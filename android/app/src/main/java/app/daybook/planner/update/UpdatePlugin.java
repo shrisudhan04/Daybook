@@ -25,9 +25,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * DaybookUpdate: installs a new version of Daybook from its GitHub release
+ * OnedeskUpdate: installs a new version of Onedesk from its GitHub release
  * (src/platform/updates.js finds it). Downloads only from GitHub over HTTPS, and hands the file to
- * Android's installer only if it is Daybook, newer, and signed with the same key as this copy.
+ * Android's installer only if it is Onedesk, newer, and signed with the same key as this copy.
  */
 @CapacitorPlugin(name = "DaybookUpdate")
 public class UpdatePlugin extends Plugin {
@@ -81,7 +81,7 @@ public class UpdatePlugin extends Plugin {
             result.put("canInstall", Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getContext().getPackageManager().canRequestPackageInstalls());
             call.resolve(result);
         } catch (PackageManager.NameNotFoundException e) {
-            call.reject("Couldn't read Daybook's version.");
+            call.reject("Couldn't read Onedesk's version.");
         }
     }
 
@@ -90,7 +90,7 @@ public class UpdatePlugin extends Plugin {
     public void install(PluginCall call) {
         String url = call.getString("url");
         if (url == null || !allowed(Uri.parse(url), debuggable())) {
-            call.reject("Updates are only downloaded from Daybook's GitHub releases.");
+            call.reject("Updates are only downloaded from Onedesk's GitHub releases.");
             return;
         }
         worker.execute(() -> {
@@ -175,19 +175,19 @@ public class UpdatePlugin extends Plugin {
         return apk;
     }
 
-    /** The file must be Daybook, newer than this copy, and signed with the same key. */
+    /** The file must be Onedesk, newer than this copy, and signed with the same key. */
     private void check(File apk) throws Exception {
         PackageManager pm = getContext().getPackageManager();
         PackageInfo update = pm.getPackageArchiveInfo(apk.getPath(), signingFlags());
         if (update == null) throw new IOException("The download isn't a valid app. Try again.");
         PackageInfo current = self();
-        if (!current.packageName.equals(update.packageName)) throw new IOException("The download isn't Daybook.");
+        if (!current.packageName.equals(update.packageName)) throw new IOException("The download isn't Onedesk.");
         if (versionCode(update) <= versionCode(current)) throw new IOException("You already have this version or a newer one.");
         Signature[] theirs = signers(update);
         Signature[] ours = signers(current);
         // Some Android versions don't report an archive's signer; the installer checks it then.
         if (theirs != null && theirs.length > 0 && ours != null && !Arrays.equals(theirs, ours)) {
-            throw new IOException("This update isn't signed by Daybook's key, so it wasn't installed.");
+            throw new IOException("This update isn't signed by Onedesk's key, so it wasn't installed.");
         }
     }
 }

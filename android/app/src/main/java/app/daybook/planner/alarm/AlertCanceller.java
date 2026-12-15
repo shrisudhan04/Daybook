@@ -10,7 +10,7 @@ import android.os.Build;
 
 /**
  * Cancels a task's reminders without the app running: used when the task is ticked off on the
- * home-screen widget. Covers both Daybook's alarms and the plain notifications that the
+ * home-screen widget. Covers both Onedesk's alarms and the plain notifications that the
  * local-notifications plugin set (matched the way that plugin cancels its own).
  */
 public final class AlertCanceller {

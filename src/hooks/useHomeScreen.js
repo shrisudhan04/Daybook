@@ -6,13 +6,13 @@ import { widgetTasks } from '../utils/homeScreen';
 
 /**
  * Android's home screen: keeps the Today widget up to date, saves the ticks made on it, opens
- * quick add for its + button, and returns text shared to Daybook from another app.
+ * quick add for its + button, and returns text shared to Onedesk from another app.
  */
 export function useHomeScreen(tasks, settings, todayKey, { openQuickAdd, toast }) {
   const [shared, setShared] = useState(null);
   const applying = useRef(Promise.resolve());
 
-  // Ticks wait on the phone until Daybook runs; they are saved one after another.
+  // Ticks wait on the phone until Onedesk runs; they are saved one after another.
   const applyTicks = useCallback(() => {
     applying.current = applying.current.then(async () => {
       const ticks = await takeWidgetTicks();

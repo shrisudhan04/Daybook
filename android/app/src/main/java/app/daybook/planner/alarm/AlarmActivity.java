@@ -24,12 +24,12 @@ import app.daybook.planner.R;
 import java.text.DateFormat;
 import java.util.Date;
 
-/** The full-screen alarm, shown over the lock screen in Daybook's fonts and theme. */
+/** The full-screen alarm, shown over the lock screen in Onedesk's fonts and theme. */
 public class AlarmActivity extends Activity {
 
     static final String ACTION_CLOSE = "app.daybook.planner.alarm.CLOSE";
 
-    // Daybook's colours (src/styles/tokens.css), light or dark: see pickColours.
+    // Onedesk's colours (src/styles/tokens.css), light or dark: see pickColours.
     private int bg;
     private int surface;
     private int border;
@@ -163,7 +163,7 @@ public class AlarmActivity extends Activity {
         logo.setImageResource(R.drawable.ic_notification_large);
         root.addView(logo, new LinearLayout.LayoutParams(dp(64), dp(64)));
 
-        TextView name = label("Daybook alarm", 15, accent, CardText.uiStrong(this));
+        TextView name = label("Onedesk alarm", 15, accent, CardText.uiStrong(this));
         name.setPadding(0, dp(14), 0, 0);
         root.addView(name);
 

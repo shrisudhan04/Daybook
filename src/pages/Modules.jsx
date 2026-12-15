@@ -76,7 +76,7 @@ export default function Modules() {
             <>
               <IconButton tip icon={FileUp} size={18} label="Import Excel files as a new module" onClick={() => setDialog('module')} />
               {tables.length > 0 && sorted.some((m) => tablesOf.get(m.id).length) && (
-                <ExportButton tables={sorted.flatMap((m) => tablesOf.get(m.id))} name="Daybook modules" label="Export all modules to Excel" />
+                <ExportButton tables={sorted.flatMap((m) => tablesOf.get(m.id))} name="Onedesk modules" label="Export all modules to Excel" />
               )}
               <IconButton tip icon={Plus} size={18} label="New module" onClick={() => setDialog('module')} />
             </>
@@ -121,7 +121,7 @@ export default function Modules() {
                 </Button>
               }
             >
-              A module holds tables of anything you want to track. Import Excel files and Daybook builds the tables, or make one yourself.
+              A module holds tables of anything you want to track. Import Excel files and Onedesk builds the tables, or make one yourself.
             </EmptyState>
           </div>
         )}

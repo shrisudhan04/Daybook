@@ -38,7 +38,7 @@ function assertBackup(data) {
     Array.isArray(data.notes) &&
     data.tasks.every((t) => typeof t.id === 'string' && typeof t.title === 'string') &&
     data.notes.every((n) => typeof n.id === 'string');
-  if (!ok) throw new Error("This file isn't a Daybook backup. Choose a file exported from Settings.");
+  if (!ok) throw new Error("This file isn't a Onedesk backup. Choose a file exported from Settings.");
 }
 
 /** "merge" adds and updates records by id; "replace" clears everything first. */

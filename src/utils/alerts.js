@@ -26,7 +26,7 @@ function beforeLabel(minutes) {
 
 /**
  * The times one of the Reminders page's reminders goes off. A repeating one is handed over for every day
- * ahead, so it keeps ringing while Daybook stays closed; each of its days has its own key.
+ * ahead, so it keeps ringing while Onedesk stays closed; each of its days has its own key.
  */
 function reminderAlerts(row, now, until) {
   const times = [];
@@ -53,7 +53,7 @@ function reminderAlerts(row, now, until) {
 
 /**
  * Every reminder and deadline warning still to come, for the OS to deliver even
- * when Daybook is closed. The same wording as the in-app notifications.
+ * when Onedesk is closed. The same wording as the in-app notifications.
  * Each task has at most one of each kind, so an alert's key never changes for a
  * task and rescheduling simply replaces it.
  */
@@ -81,7 +81,7 @@ export function upcomingAlerts(tasks, settings, now = new Date(), horizonMs = AL
         taskTitle: task.title,
         at: at.toISOString(),
         title: `Reminder: ${task.title}`,
-        body: task.dueTime ? `Due ${formatTime(task.dueTime)}` : task.description?.slice(0, 120) || 'Open Daybook to act on it.',
+        body: task.dueTime ? `Due ${formatTime(task.dueTime)}` : task.description?.slice(0, 120) || 'Open Onedesk to act on it.',
       });
     }
 

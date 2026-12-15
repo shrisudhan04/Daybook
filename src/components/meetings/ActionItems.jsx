@@ -17,7 +17,7 @@ import { TaskCheck } from '../ui/TaskCheck';
 export const meetingTasks = (meeting, tasks) =>
   (meeting.linkedTaskIds || []).map((id) => tasks.find((t) => t.id === id)).filter(Boolean);
 
-/** What people agreed to do: ordinary Daybook tasks linked to the meeting. */
+/** What people agreed to do: ordinary Onedesk tasks linked to the meeting. */
 export function ActionItems({ meeting: m, headingId }) {
   const { tasks, settings, openTaskEditor } = usePlanner();
   const { todayKey } = useClock();

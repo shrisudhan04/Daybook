@@ -1,22 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Status-bar icon for Daybook's notifications: Android draws it as a white silhouette. -->
+<!-- Status-bar icon for Onedesk's notifications: Android draws it as a white silhouette. Stacked cards. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="64"
     android:viewportHeight="64">
     <path
-        android:pathData="M27,15h29M27,32h20M27,49h26"
+        android:pathData="M27,10h24M21,19h30"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7.5"
+        android:strokeWidth="5"
         android:strokeLineCap="round"
         android:fillColor="#00000000" />
     <path
-        android:pathData="M6,15a6,6 0 1,0 12,0a6,6 0 1,0 -12,0M6,32a6,6 0 1,0 12,0a6,6 0 1,0 -12,0"
-        android:fillColor="#FFFFFFFF" />
-    <path
-        android:pathData="M7.500,49a4.500,4.500 0 1,0 9,0a4.500,4.500 0 1,0 -9,0"
+        android:pathData="M14,34a6,6 0 0,1 6,-6h28a6,6 0 0,1 6,6v18a6,6 0 0,1 -6,6h-28a6,6 0 0,1 -6,-6z"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="3.500"
+        android:strokeWidth="5"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M23,38h18M23,47h11"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
         android:fillColor="#00000000" />
 </vector>

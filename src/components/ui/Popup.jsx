@@ -7,7 +7,7 @@ const EDGE = 8;
 
 /**
  * A small panel attached to a field: the base of every dropdown, suggestion list and date picker,
- * so they all look like Daybook instead of the browser or phone. The field keeps the keyboard
+ * so they all look like Onedesk instead of the browser or phone. The field keeps the keyboard
  * focus; `onKey` sees every key first while this is open (return true when handled).
  * With `modal`, a tap anywhere else only closes it.
  */

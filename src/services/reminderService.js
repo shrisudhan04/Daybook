@@ -75,7 +75,7 @@ const switchOff = (id) => {
 
 /**
  * Done, pressed at `at`: a repeating reminder moves on to its next time; one that rings once is switched
- * off. Done can arrive late (Android keeps it until Daybook runs), and then leaves a newer time alone.
+ * off. Done can arrive late (Android keeps it until Onedesk runs), and then leaves a newer time alone.
  */
 export async function finishReminder(row, at = new Date()) {
   if (ringsAt(row) > at) return;

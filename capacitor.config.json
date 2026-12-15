@@ -1,6 +1,6 @@
 {
   "appId": "app.daybook.planner",
-  "appName": "Daybook",
+  "appName": "Onedesk",
   "webDir": "dist",
   "android": {
     "backgroundColor": "#14161c"

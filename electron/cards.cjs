@@ -1,5 +1,5 @@
 /**
- * Daybook's own reminder cards: a small window in the corner of the screen, in the app's fonts and
+ * Onedesk's own reminder cards: a small window in the corner of the screen, in the app's fonts and
  * theme, instead of Windows' notifications. A task's card stays until it is dealt with, also after a
  * restart. It never takes the keyboard away from what you are doing.
  */
@@ -72,7 +72,7 @@ function createCards({ state, save, onAction, alarmSound }) {
       skipTaskbar: true,
       alwaysOnTop: true,
       hasShadow: false,
-      title: 'Daybook reminders',
+      title: 'Onedesk reminders',
       webPreferences: {
         preload: path.join(PAGE, 'preload.cjs'),
         contextIsolation: true,
@@ -142,7 +142,7 @@ function createCards({ state, save, onAction, alarmSound }) {
 
   return {
     show,
-    /** Brings back the cards that were still there when Daybook closed. */
+    /** Brings back the cards that were still there when Onedesk closed. */
     restore() {
       state.cards = (Array.isArray(state.cards) ? state.cards : []).filter((c) => c?.taskId && Date.now() - Date.parse(c.at) < KEEP_MS);
       update();

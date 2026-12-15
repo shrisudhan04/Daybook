@@ -677,7 +677,7 @@
   }
 }
 
-/* Text shared to Daybook from another app (components/share/ShareSheet.jsx) */
+/* Text shared to Onedesk from another app (components/share/ShareSheet.jsx) */
 .share-sheet__preview {
   margin: 0 0 var(--space-4, 16px);
   padding: 12px 14px;

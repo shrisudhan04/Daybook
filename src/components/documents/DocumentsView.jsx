@@ -46,7 +46,7 @@ function NameDialog({ title, saveLabel, start = '', placeholder = 'Project, serv
   );
 }
 
-/** Picks notes, meetings and tables from all of Daybook to list in a folder. */
+/** Picks notes, meetings and tables from all of Onedesk to list in a folder. */
 function PickItemsDialog({ everything, listed, onAdd, onClose }) {
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState(() => new Set());
@@ -60,7 +60,7 @@ function PickItemsDialog({ everything, listed, onAdd, onClose }) {
     });
   return (
     <Modal
-      title="Add from Daybook"
+      title="Add from Onedesk"
       size="lg"
       onRequestClose={onClose}
       footer={
@@ -97,7 +97,7 @@ function PickItemsDialog({ everything, listed, onAdd, onClose }) {
             })}
           </ul>
         ) : (
-          <p className="hint">{everything.length ? 'Nothing matches the search.' : 'Daybook has no notes, meetings or tables yet.'}</p>
+          <p className="hint">{everything.length ? 'Nothing matches the search.' : 'Onedesk has no notes, meetings or tables yet.'}</p>
         )}
       </div>
     </Modal>
@@ -106,7 +106,7 @@ function PickItemsDialog({ everything, listed, onAdd, onClose }) {
 
 /**
  * The Documents tab of Modules: folders in folders, like on a computer. A folder holds folders, files you
- * add, and Daybook's own notes, meetings and tables. `folderId` is the open folder, null at the top.
+ * add, and Onedesk's own notes, meetings and tables. `folderId` is the open folder, null at the top.
  */
 export function DocumentsView({ folderId, onOpen, tabs }) {
   const { folders, documents, notes, meetings, tables, modules } = usePlanner();
@@ -316,7 +316,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
     );
   };
 
-  // Selecting is for files only: folders and listed Daybook items stay as they are.
+  // Selecting is for files only: folders and listed Onedesk items stay as they are.
   const selecting = !!here && selectingIn === here;
   const pickedFiles = files.filter((d) => picked.has(d.id));
   const allPicked = shownFiles.length > 0 && shownFiles.every((d) => picked.has(d.id));
@@ -377,12 +377,12 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
       <PageHeader
         showSettingsLink={!current}
         title={current ? current.title : 'Modules'}
-        subtitle={current ? countIn(current) : live.length ? plural(live.filter((f) => !f.parentId).length, 'folder') : 'Folders for your files and Daybook items'}
+        subtitle={current ? countIn(current) : live.length ? plural(live.filter((f) => !f.parentId).length, 'folder') : 'Folders for your files and Onedesk items'}
         actions={
           <>
             {current && <IconButton tip size={18} icon={Pencil} label="Rename folder" onClick={() => setDialog('rename')} />}
             {current && <IconButton tip size={18} icon={Trash2} tone="danger" label="Delete folder" onClick={() => deleteFolder(current)} />}
-            {current && <IconButton tip size={18} icon={Link2} label="Add from Daybook" onClick={() => setDialog('pick')} />}
+            {current && <IconButton tip size={18} icon={Link2} label="Add from Onedesk" onClick={() => setDialog('pick')} />}
             {current && files.length > 0 && <IconButton tip size={18} icon={ListChecks} label="Select files" onClick={startSelecting} />}
             {current && <IconButton tip size={18} icon={FileUp} label="Add files" onClick={() => fileInput.current.click()} />}
             <IconButton tip size={18} icon={FolderPlus} label="New folder" onClick={() => setDialog('folder')} />
@@ -479,15 +479,15 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
                 )}
                 {current && (
                   <Button icon={Link2} onClick={() => setDialog('pick')}>
-                    Add from Daybook
+                    Add from Onedesk
                   </Button>
                 )}
               </div>
             }
           >
             {current
-              ? 'Make folders inside it, add files, or list notes, meetings and tables from Daybook. Files can also be dropped here.'
-              : 'Make a folder, then folders inside it, as deep as you like. Each one holds files and Daybook items.'}
+              ? 'Make folders inside it, add files, or list notes, meetings and tables from Onedesk. Files can also be dropped here.'
+              : 'Make a folder, then folders inside it, as deep as you like. Each one holds files and Onedesk items.'}
           </EmptyState>
         </div>
       ) : (

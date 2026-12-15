@@ -6,7 +6,7 @@ import { createNote } from '../../services/noteService';
 import { noteFromPlainText } from '../../utils/notes';
 import { noteTextFromShared, taskFromShared } from '../../utils/homeScreen';
 
-/** Text shared to Daybook from another app: save it as a task (in the full editor) or as a note. */
+/** Text shared to Onedesk from another app: save it as a task (in the full editor) or as a note. */
 export function ShareSheet({ shared, onClose, openTaskEditor, toast }) {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
@@ -31,7 +31,7 @@ export function ShareSheet({ shared, onClose, openTaskEditor, toast }) {
   };
 
   return (
-    <Modal title="Add to Daybook" onRequestClose={onClose} size="sm" className="share-sheet">
+    <Modal title="Add to Onedesk" onRequestClose={onClose} size="sm" className="share-sheet">
       <blockquote className="share-sheet__preview">{preview}</blockquote>
       <div className="share-sheet__choices">
         <button type="button" className="share-choice" onClick={asTask} data-autofocus>

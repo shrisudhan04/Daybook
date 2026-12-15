@@ -9,7 +9,7 @@ import android.view.View;
 import android.widget.RemoteViews;
 import app.daybook.planner.R;
 
-/** Daybook's reminder card inside a notification: the priority as a coloured edge, the title, and its buttons. */
+/** Onedesk's reminder card inside a notification: the priority as a coloured edge, the title, and its buttons. */
 final class ReminderCard {
 
     static final class Action {

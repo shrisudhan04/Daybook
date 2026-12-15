@@ -41,7 +41,7 @@ function draw(card) {
   close.setAttribute('aria-label', card.alarm ? 'Stop and close' : 'Close');
   close.append(cross());
   close.onclick = () => window.cards.act(card.key, 'close');
-  top.append(logo, make('span', '', card.label ? `Daybook · ${card.label}` : 'Daybook'), make('span', 'when', when(card.at)), close);
+  top.append(logo, make('span', '', card.label ? `Onedesk · ${card.label}` : 'Onedesk'), make('span', 'when', when(card.at)), close);
 
   const details = make('p', 'details');
   if (PRIORITY[card.priority]) details.append(make('span', 'priority', PRIORITY[card.priority]));
@@ -59,7 +59,7 @@ function draw(card) {
     if (card.kind !== 'deadline') button('snooze', 'Snooze 10 min');
     button('open', 'Open');
     if (card.alarm) button('close', 'Stop');
-  } else button('open', 'Open Daybook', true);
+  } else button('open', 'Open Onedesk', true);
 
   li.append(top, make('h1', '', card.title), details, actions);
   return li;

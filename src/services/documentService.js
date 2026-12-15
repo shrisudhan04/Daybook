@@ -7,7 +7,7 @@ import { createNote, purgeNote, restoreNote, softDeleteNote, updateNote } from '
  * (parentId is the folder it is in, or null at the top); an added file is a note of kind 'document' with the
  * folderId of its folder. These notes sync like everything else, so every device knows the folders and the
  * names of the files. The file itself stays in the `files` table of the device it was added on: that table
- * never syncs and isn't in backups. A folder also lists Daybook's own notes, meetings and tables by id
+ * never syncs and isn't in backups. A folder also lists Onedesk's own notes, meetings and tables by id
  * (`items`), without moving them.
  */
 

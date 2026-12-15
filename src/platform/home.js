@@ -1,7 +1,7 @@
 import { registerPlugin } from '@capacitor/core';
 import { platform } from './alerts';
 
-/** Daybook's own Android plugin (android/.../home): the Today widget and Share to Daybook. */
+/** Onedesk's own Android plugin (android/.../home): the Today widget and Share to Onedesk. */
 const home = platform === 'android' ? registerPlugin('DaybookHome') : null;
 
 export const hasHomeScreen = !!home;
@@ -18,7 +18,7 @@ export async function pinWidget() {
   return asked;
 }
 
-/** Ticks made on the widget that Daybook has not saved yet: [{taskId, done, at}]. */
+/** Ticks made on the widget that Onedesk has not saved yet: [{taskId, done, at}]. */
 export async function takeWidgetTicks() {
   if (!home) return [];
   const { ticks } = await home.takeWidgetTicks();
@@ -26,7 +26,7 @@ export async function takeWidgetTicks() {
 }
 
 /**
- * Listens for the widget and the share sheet: onTicks when the widget was ticked while Daybook
+ * Listens for the widget and the share sheet: onTicks when the widget was ticked while Onedesk
  * runs, onQuickAdd for the widget's + button, onShared({text, subject}) for shared text.
  */
 export function onHomeScreen({ onTicks, onQuickAdd, onShared }) {

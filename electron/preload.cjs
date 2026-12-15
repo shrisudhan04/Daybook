@@ -14,7 +14,7 @@ contextBridge.exposeInMainWorld('daybookDesktop', {
   setAlarmSound: (id) => ipcRenderer.invoke('alarm:set-sound', id),
   /** Opens a Documents file in the program Windows uses for it. Resolves with an error message, or '' when it opened. */
   openFile: (name, data) => ipcRenderer.invoke('files:open', String(name), data),
-  /** Calls back when Daybook is opened from the tray, the desktop or its icon after its window was closed. */
+  /** Calls back when Onedesk is opened from the tray, the desktop or its icon after its window was closed. */
   onOpened(callback) {
     const handler = () => callback();
     ipcRenderer.on('opened', handler);

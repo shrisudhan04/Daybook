@@ -7,7 +7,7 @@ export const WAKE_PHRASE = 'Hey Sivi';
 /*
  * Speech recognisers don't know the name "Sivi", so they write down whatever it
  * sounds like. These are the spellings seen for it; "Siri" is left out on purpose
- * so an iPhone nearby never wakes Daybook.
+ * so an iPhone nearby never wakes Onedesk.
  */
 const NAME = '(?:(?:s|c|sh)(?:ee|ea|ie|i|e|y)\\s?vv?(?:ee|ie|ey|i|y)|civic)';
 const WAKE = new RegExp(`(?:^|\\b)(?:hey|hay|hi|okay|ok|a)[\\s,]+${NAME}\\b[\\s,.!?]*(.*)$`, 'i');

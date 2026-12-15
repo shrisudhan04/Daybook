@@ -18,7 +18,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Shows reminders as Daybook's card (ReminderCard). One set to ring is on a channel that plays the
+ * Shows reminders as Onedesk's card (ReminderCard). One set to ring is on a channel that plays the
  * phone's alarm sound at alarm volume, repeating until it is stopped or snoozed, with a full-screen
  * alarm screen on the lock screen.
  */
@@ -40,7 +40,7 @@ final class AlarmNotifier {
 
     /**
      * Stands for whatever the phone's alarm sound is set to. Not the address of that sound itself: when it
-     * is the user's own file, Daybook may not read it, and Android then puts the notification sound on the channel.
+     * is the user's own file, Onedesk may not read it, and Android then puts the notification sound on the channel.
      */
     static Uri phoneAlarmSound() {
         return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
@@ -114,7 +114,7 @@ final class AlarmNotifier {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
     }
 
-    /** Opens the task in Daybook (AlarmPlugin.handleOnNewIntent), which also takes the notification away. */
+    /** Opens the task in Onedesk (AlarmPlugin.handleOnNewIntent), which also takes the notification away. */
     static Intent openIntent(Context context, AlarmStore.Alarm alarm) {
         return new Intent(context, MainActivity.class)
             .setAction(ACTION_OPEN)

@@ -56,7 +56,7 @@ export function AppLayout() {
   const isDark = resolveTheme(settings.theme) === 'dark';
 
   useEffect(() => {
-    document.title = `${TITLES[pathname] || 'Daybook'} | Daybook`;
+    document.title = `${TITLES[pathname] || 'Onedesk'} | Onedesk`;
   }, [pathname]);
 
   const toggleTheme = () => updateSettings({ theme: isDark ? 'light' : 'dark' });
@@ -70,17 +70,15 @@ export function AppLayout() {
         <div className="sidebar__brand">
           <span className="brand-mark" aria-hidden>
             <svg viewBox="0 0 64 64" width="26" height="26">
-              <rect width="64" height="64" rx="16" fill="var(--accent-soft)" />
-              <path d="M30 19h20M30 32h14" fill="none" stroke="var(--accent-text)" strokeWidth="6.5" strokeLinecap="round" />
-              <circle cx="18" cy="19" r="5.5" fill="currentColor" />
-              <circle cx="18" cy="32" r="5.5" fill="currentColor" />
-              <g fill="none" stroke="currentColor" opacity="0.55">
-                <path d="M30 45h18" strokeWidth="6.5" strokeLinecap="round" />
-                <circle cx="18" cy="45" r="4" strokeWidth="3" />
-              </g>
+              <rect width="64" height="64" rx="16" fill="currentColor" />
+              <rect x="25" y="10" width="26" height="20" rx="4" fill="#fff" opacity="0.5" />
+              <rect x="21" y="17" width="30" height="22" rx="4" fill="#fff" opacity="0.75" />
+              <rect x="17" y="25" width="34" height="26" rx="5" fill="#fff" />
+              <rect x="23" y="33" width="18" height="4.5" rx="2.25" fill="currentColor" />
+              <rect x="23" y="41" width="12" height="4.5" rx="2.25" fill="currentColor" />
             </svg>
           </span>
-          <span className="brand-name">Daybook</span>
+          <span className="brand-name">Onedesk</span>
           <IconButton
             tip
             className={cx('sidebar__toggle', closed && 'tip--right')}

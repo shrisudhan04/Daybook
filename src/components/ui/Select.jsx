@@ -29,7 +29,7 @@ function Options({ id, options, value, active, onActive, onPick }) {
 }
 
 /**
- * A dropdown in Daybook's own style. `options` are { value, label, disabled, dot }, where `dot`
+ * A dropdown in Onedesk's own style. `options` are { value, label, disabled, dot }, where `dot`
  * is the colour of a status; `onChange` gets the value. With `placeholder`, it can show a prompt while nothing is chosen.
  */
 export function Select({ value, options, onChange, placeholder = '', className, disabled, ...rest }) {

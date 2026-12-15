@@ -23,7 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * DaybookFiles: saves a file where you choose, with Android's own "save" screen (src/platform/files.js).
+ * OnedeskFiles: saves a file where you choose, with Android's own "save" screen (src/platform/files.js).
  * Browser downloads do nothing inside an Android app. Also opens a file in the app that shows it.
  */
 @CapacitorPlugin(name = "DaybookFiles")

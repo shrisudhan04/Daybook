@@ -1,15 +1,15 @@
-# Daybook
+# Onedesk
 
 A daily planner, notebook and task tracker with reminders. One React app runs in four places:
 
-| Where | How it's built | Reminders with Daybook closed |
+| Where | How it's built | Reminders with Onedesk closed |
 |---|---|---|
 | Web browser | Vite | No: only while the tab is open |
 | Android | Capacitor (`android/`) | Yes: scheduled with the phone's OS |
 | iPhone | Capacitor (`ios/`), built on a Mac | Yes: scheduled with the phone's OS |
-| Windows | Electron (`electron/`), `.exe` installer | Yes: Daybook keeps running in the tray |
+| Windows | Electron (`electron/`), `.exe` installer | Yes: Onedesk keeps running in the tray |
 
-Everything is stored on the device first (IndexedDB through Dexie), so Daybook works offline. Sign in on two devices and
+Everything is stored on the device first (IndexedDB through Dexie), so Onedesk works offline. Sign in on two devices and
 the cloud copy (Supabase) keeps them in step.
 
 ## Contents
@@ -50,8 +50,8 @@ with an emailed code.
 3. **Send a code, not a link.** Under **Authentication → Email Templates**, edit both **Confirm signup** (used the first
    time an address signs in) and **Magic Link** (used after that) so they show the code, for example:
    ```html
-   <h2>Your Daybook sign-in code</h2>
-   <p>Enter this code in Daybook: <strong>{{ .Token }}</strong></p>
+   <h2>Your Onedesk sign-in code</h2>
+   <p>Enter this code in Onedesk: <strong>{{ .Token }}</strong></p>
    ```
    Email sign-in is on by default (**Authentication → Sign In / Providers → Email**). Supabase's built-in mailer only
    sends a few emails an hour; for more, add your own SMTP server under **Authentication → Emails → SMTP Settings**.
@@ -84,20 +84,20 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
   ```powershell
   $env:JAVA_TOOL_OPTIONS = "-Djdk.net.unixdomain.tmpdir=$env:USERPROFILE\.gradle"
   ```
-- In Daybook, switch on **Settings → Reminders and notifications → Notifications** and allow them. On Android 12 and
-  later, also tap **Allow exact timing** if Daybook shows it. Otherwise Android may deliver reminders a few minutes late.
+- In Onedesk, switch on **Settings → Reminders and notifications → Notifications** and allow them. On Android 12 and
+  later, also tap **Allow exact timing** if Onedesk shows it. Otherwise Android may deliver reminders a few minutes late.
 - For the Play Store, build a signed release (`Build → Generate Signed App Bundle` in Android Studio) and keep the
   keystore safe: every update must be signed with the same key.
 
 ## Releases and in-app updates
 
-The phone app updates itself from this repository's GitHub Releases. When Daybook opens (at most twice a day), and from
-**Settings → About Daybook → Check for updates**, it reads the latest release. If that release has a newer version and an
+The phone app updates itself from this repository's GitHub Releases. When Onedesk opens (at most twice a day), and from
+**Settings → About Onedesk → Check for updates**, it reads the latest release. If that release has a newer version and an
 asset named `Daybook-android.apk`, Daybook offers it, downloads it from GitHub and hands it to Android to install. Your
 tasks and notes stay as they are.
 
-Before installing, Daybook checks that the download is Daybook, has a newer build number, and is signed with the same key
-as the app on the phone. Anything else is refused. Android asks once to **allow Daybook to install apps**, and confirms
+Before installing, Onedesk checks that the download is Onedesk, has a newer build number, and is signed with the same key
+as the app on the phone. Anything else is refused. Android asks once to **allow Onedesk to install apps**, and confirms
 each update. Google Play Protect may also offer to scan it. That's normal for apps from outside the Play Store.
 
 **Once: make the release key.** Run this in your own terminal and choose the password yourself:
@@ -107,7 +107,7 @@ powershell -ExecutionPolicy Bypass -File scripts\android-release-key.ps1
 ```
 
 It writes `%USERPROFILE%\.daybook\daybook-release.jks` and `signing.properties`, outside this repository. **Back
-that folder up.** Without the key, no phone can update; every phone would have to uninstall Daybook first, losing what
+that folder up.** Without the key, no phone can update; every phone would have to uninstall Onedesk first, losing what
 isn't synced. To keep the key elsewhere, point `DAYBOOK_SIGNING` at its `signing.properties`.
 
 **Once: sign in the GitHub CLI.** Run `winget install GitHub.cli`, then `gh auth login`.
@@ -116,7 +116,7 @@ isn't synced. To keep the key elsewhere, point `DAYBOOK_SIGNING` at its `signing
 
 ```powershell
 npm version patch --no-git-tag-version    # or minor / major
-git commit -am "Daybook 1.1.1"
+git commit -am "Onedesk 1.1.1"
 git push
 npm run release:android -- --notes "What changed"
 ```
@@ -145,21 +145,21 @@ Developer account to install for longer than a week or publish).
    the bundle identifier (`app.daybook.planner`) if Apple says it is taken.
 5. Plug in the iPhone, pick it as the run destination, press **Run**. The first time, trust the developer on the phone:
    **Settings → General → VPN & Device Management**.
-6. In Daybook, switch on notifications and allow them when iOS asks.
+6. In Onedesk, switch on notifications and allow them when iOS asks.
 
-iOS keeps at most 64 scheduled notifications per app, so Daybook schedules the next two weeks (at most 60 alerts) and
+iOS keeps at most 64 scheduled notifications per app, so Onedesk schedules the next two weeks (at most 60 alerts) and
 tops the list up each time it opens.
 
 ## Windows app
 
 ```
 npm run desktop          # build and run the desktop app
-npm run desktop:build    # installer: release/Daybook Setup <version>.exe
+npm run desktop:build    # installer: release/Onedesk Setup <version>.exe
 ```
 
-- Closing the window hides Daybook to the tray; reminders keep arriving. Quit from the tray icon's menu.
+- Closing the window hides Onedesk to the tray; reminders keep arriving. Quit from the tray icon's menu.
 - The installed app starts with Windows (hidden in the tray). Turn that off from the tray menu, **Start with Windows**.
-- Pressing **D** while the empty desktop is in front opens Daybook. It doesn't react to D in any other window, and the
+- Pressing **D** while the empty desktop is in front opens Onedesk. It doesn't react to D in any other window, and the
   tray menu turns it off (**Open with D on the desktop**). `electron/desktop-key.cs` does this.
 - The installer isn't code-signed, so Windows SmartScreen warns on first run (**More info → Run anyway**). Signing
   needs a code-signing certificate; see electron-builder's `win.certificateFile` / Azure Trusted Signing options.
@@ -175,12 +175,12 @@ Tasks can have a reminder (at the due time, a set time before, or a custom momen
   snoozed, dismissed or completed. Each reminder is marked as fired (`firedFor`) so it never repeats.
 - **Web:** while the tab is open, reminders also appear as browser notifications.
 - **Android and iPhone:** whenever tasks or settings change, the next two weeks of reminders and warnings are handed to
-  the OS (`src/hooks/useAlertScheduler.js`, `src/platform/alerts.js`), which delivers them on time with Daybook closed;
-  tapping one opens the task. The iPhone uses `@capacitor/local-notifications`. Android uses Daybook's own plugin
-  (`android/.../alarm`), and Done and Snooze work there without opening Daybook.
+  the OS (`src/hooks/useAlertScheduler.js`, `src/platform/alerts.js`), which delivers them on time with Onedesk closed;
+  tapping one opens the task. The iPhone uses `@capacitor/local-notifications`. Android uses Onedesk's own plugin
+  (`android/.../alarm`), and Done and Snooze work there without opening Onedesk.
 - **Windows:** the same schedule goes to the desktop app's background process, which saves it and checks it every 15
   seconds (`electron/main.cjs`). It keeps running in the tray and starts with Windows, so reminders arrive with no
-  window open. They are Daybook's own cards in the corner of the screen (`electron/cards.cjs`), not Windows
+  window open. They are Onedesk's own cards in the corner of the screen (`electron/cards.cjs`), not Windows
   notifications, and a task's card stays until you deal with it.
 
 The cards look the same on both: the app's fonts and theme, a coloured edge for the priority, and Done, Snooze and Open.
@@ -239,7 +239,7 @@ again and again: new and changed answers are updated, and nothing is added twice
 Excel file with a "Question" column works.
 
 **Download Word** saves the unanswered questions as a `.docx`, or all of them with their answers when **Include answered** is
-on (`src/services/meetingDocument.js`). On Android, files are saved through Daybook's own plugin (`android/.../files`),
+on (`src/services/meetingDocument.js`). On Android, files are saved through Onedesk's own plugin (`android/.../files`),
 because browser downloads do nothing inside an Android app.
 
 Open questions can be answered from the list, and marked as waiting for someone. The **Open questions** view filters by that
@@ -300,7 +300,7 @@ tests/                    Vitest
 
 ## Dropdowns, dates and the alarm sound
 
-Dropdowns, suggestions and date and time pickers are Daybook's own (`src/components/ui/Select.jsx`, `DateInput.jsx`), so they follow
+Dropdowns, suggestions and date and time pickers are Onedesk's own (`src/components/ui/Select.jsx`, `DateInput.jsx`), so they follow
 the theme on every device. Use them instead of `<select>`, `<datalist>` and date inputs.
 
 **Settings → Alarm sound** chooses what alarms ring with. Each device has its own sounds, so the choice is not synced.

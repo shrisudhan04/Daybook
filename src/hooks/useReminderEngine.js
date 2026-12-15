@@ -48,7 +48,7 @@ export function useReminderEngine(tasks, settings, { onOpenTask, toast }) {
           // Reminders missed by more than a day still land in the tray, without a burst of notifications.
           if (browser && now - at < DAY_MS) {
             showNotification(`Reminder: ${task.title}`, {
-              body: isReminder(task) ? ringLine(task) : task.dueTime ? `Due ${formatTime(task.dueTime)}` : task.description?.slice(0, 120) || 'Open Daybook to act on it.',
+              body: isReminder(task) ? ringLine(task) : task.dueTime ? `Due ${formatTime(task.dueTime)}` : task.description?.slice(0, 120) || 'Open Onedesk to act on it.',
               tag: `reminder-${task.id}`,
               onClick: () => onOpenTask(task.id),
             });

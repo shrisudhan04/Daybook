@@ -3,7 +3,7 @@ import { installSyncTracking, untracked } from '../sync/tracking';
 import { DEVICE_ONLY_SETTINGS } from '../sync/merge';
 
 /**
- * Daybook keeps everything in an IndexedDB database on the device, so data
+ * Onedesk keeps everything in an IndexedDB database on the device, so data
  * survives refreshes, restarts and going offline. Dexie gives it a schema,
  * transactions and live queries that re-render the UI when data changes.
  *

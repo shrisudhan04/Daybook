@@ -79,7 +79,7 @@ function TimeOfDay({ time, onPick }) {
 }
 
 /**
- * A date, time or datetime-local field with Daybook's own calendar and clock instead of the
+ * A date, time or datetime-local field with Onedesk's own calendar and clock instead of the
  * system's. It can still be typed in. `onChange` gets the value, '' when cleared.
  */
 export function DateInput({ type = 'date', value, onChange, clearable = false, className, min, max, disabled, ...rest }) {

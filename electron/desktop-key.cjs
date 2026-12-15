@@ -21,7 +21,7 @@ function createDesktopKey({ root, packaged, onPress }) {
       const gone = () => {
         if (child === started) child = null;
       };
-      started.on('error', gone); // Daybook works without it
+      started.on('error', gone); // Onedesk works without it
       started.on('exit', gone);
     },
   };

@@ -2,11 +2,11 @@ import { registerPlugin } from '@capacitor/core';
 import { platform } from './alerts';
 import { releaseInfo } from '../utils/version';
 
-/** Daybook's releases are published on GitHub (scripts/release-android.mjs). */
+/** Onedesk's releases are published on GitHub (scripts/release-android.mjs). */
 export const RELEASES_PAGE = 'https://github.com/shrisudhan04/Daybook/releases';
 const LATEST = 'https://api.github.com/repos/shrisudhan04/Daybook/releases/latest';
 
-/** Daybook's own Android plugin (android/.../update) that installs a downloaded release. */
+/** Onedesk's own Android plugin (android/.../update) that installs a downloaded release. */
 const updater = platform === 'android' ? registerPlugin('DaybookUpdate') : null;
 
 /** The phone app updates itself; the web app is always current, and Windows has its installer. */

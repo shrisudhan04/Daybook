@@ -41,9 +41,9 @@ function voiceHint(status, on) {
       ? 'This browser can’t listen for a wake phrase. Use Chrome or Edge; “Read today aloud” still works here.'
       : 'Listening for the wake phrase works in Chrome or Edge for now, not in this app. “Read today aloud” works here.';
   if (status === 'denied') return 'The microphone is blocked for this site. Allow it in the browser’s site settings, then switch this off and on.';
-  if (status === 'error') return 'The speech service isn’t answering. Daybook keeps retrying; check your connection.';
+  if (status === 'error') return 'The speech service isn’t answering. Onedesk keeps retrying; check your connection.';
   if (status === 'speaking') return 'Speaking…';
-  if (status === 'listening') return `On. Say “${WAKE_PHRASE}” any time Daybook is open.`;
+  if (status === 'listening') return `On. Say “${WAKE_PHRASE}” any time Onedesk is open.`;
   if (on) return 'Starting the microphone…';
   return 'Off. Your browser will ask for the microphone when you switch this on.';
 }
@@ -97,7 +97,7 @@ function NameField({ value }) {
           </Button>
         }
       >
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={LIMITS.name + 10} placeholder="What should Daybook call you?" />
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={LIMITS.name + 10} placeholder="What should Onedesk call you?" />
       </Field>
     </form>
   );
@@ -170,14 +170,14 @@ function updateHint(update) {
     case 'current':
       return update.latest ? "You have the newest version." : 'No versions have been published yet.';
     case 'available':
-      return `Daybook ${update.latest.version} is ready to install.`;
+      return `Onedesk ${update.latest.version} is ready to install.`;
     case 'downloading':
     case 'installing':
       return 'Updating…';
     case 'error':
       return update.error;
     default:
-      return 'Daybook checks for a new version when it opens.';
+      return 'Onedesk checks for a new version when it opens.';
   }
 }
 
@@ -234,15 +234,15 @@ export default function Settings() {
       toast.error(
         platform === 'web'
           ? 'Notifications are blocked for this site. Allow them in your browser’s site settings, then try again.'
-          : 'Notifications are turned off for Daybook. Turn them on in your phone’s settings, then try again.',
+          : 'Notifications are turned off for Onedesk. Turn them on in your phone’s settings, then try again.',
       );
     }
     return undefined;
   };
 
   const testNotification = async () => {
-    const shown = await notifyNow('Daybook test notification', 'Reminders will look like this.').catch(() => false);
-    if (!shown) toast.error('No notification was shown. Check that notifications are allowed for Daybook.');
+    const shown = await notifyNow('Onedesk test notification', 'Reminders will look like this.').catch(() => false);
+    if (!shown) toast.error('No notification was shown. Check that notifications are allowed for Onedesk.');
   };
 
   const add = async (e) => {
@@ -272,7 +272,7 @@ export default function Settings() {
     if (!file) return;
     try {
       const data = JSON.parse(await file.text());
-      if (data?.app !== 'daybook') throw new Error("This file isn't a Daybook backup. Choose a file exported from Settings.");
+      if (data?.app !== 'daybook') throw new Error("This file isn't a Onedesk backup. Choose a file exported from Settings.");
       setPendingImport({ data, name: file.name });
     } catch (err) {
       toast.error(err instanceof SyntaxError ? 'That file is not valid JSON.' : err.message);
@@ -355,17 +355,17 @@ export default function Settings() {
             <div>
               <p className="settings-row__title">{platform === 'web' ? 'Browser notifications' : 'Notifications'}</p>
               <p className="hint">
-                {permission === 'unsupported' && 'This browser does not support notifications. Reminders still appear inside Daybook.'}
+                {permission === 'unsupported' && 'This browser does not support notifications. Reminders still appear inside Onedesk.'}
                 {permission === 'denied' &&
                   (platform === 'web'
                     ? 'Blocked for this site. Allow notifications in your browser’s site settings to use them.'
-                    : 'Turned off for Daybook in your phone’s settings.')}
+                    : 'Turned off for Onedesk in your phone’s settings.')}
                 {permission === 'default' && 'You will be asked for permission when you switch this on.'}
                 {permission === 'granted' &&
                   (settings.browserNotifications
                     ? deliversInBackground
-                      ? 'On. Reminders and deadlines arrive as notifications even when Daybook is closed.'
-                      : 'On. Reminders and deadlines appear as system notifications while Daybook is open.'
+                      ? 'On. Reminders and deadlines arrive as notifications even when Onedesk is closed.'
+                      : 'On. Reminders and deadlines appear as system notifications while Onedesk is open.'
                     : 'Allowed, but switched off.')}
               </p>
             </div>
@@ -391,7 +391,7 @@ export default function Settings() {
           {platform === 'android' && settings.browserNotifications && !exactAlarms && (
             <div className="settings-row settings-row--split">
               <p className="hint">
-                Android may deliver reminders a few minutes late until Daybook is allowed to set exact alarms.
+                Android may deliver reminders a few minutes late until Onedesk is allowed to set exact alarms.
               </p>
               <Button size="sm" onClick={() => openExactAlarmSettings().catch((err) => toast.error(err.message))}>
                 Allow exact timing
@@ -402,7 +402,7 @@ export default function Settings() {
             <div className="settings-row settings-row--split">
               <p className="hint">
                 Your alarms ring, but Android won't show the alarm screen over the lock screen until you allow full-screen
-                notifications for Daybook.
+                notifications for Onedesk.
               </p>
               <Button size="sm" onClick={() => openAlarmScreenSettings().catch((err) => toast.error(err.message))}>
                 Allow alarm screen
@@ -425,10 +425,10 @@ export default function Settings() {
           <p className="hint">
             <BellRing size={12} aria-hidden />{' '}
             {platform === 'web'
-              ? 'Reminders go off while Daybook is open in a tab. Reminders missed while it was closed appear when you come back. Install the phone or Windows app to get them with Daybook closed.'
+              ? 'Reminders go off while Onedesk is open in a tab. Reminders missed while it was closed appear when you come back. Install the phone or Windows app to get them with Onedesk closed.'
               : platform === 'electron'
-                ? 'Daybook keeps running in the tray when you close its window, so reminders still arrive.'
-                : 'Your phone delivers reminders on time even when Daybook is closed.'}
+                ? 'Onedesk keeps running in the tray when you close its window, so reminders still arrive.'
+                : 'Your phone delivers reminders on time even when Onedesk is closed.'}
           </p>
         </Panel>
 
@@ -437,7 +437,7 @@ export default function Settings() {
             <div className="settings-row settings-row--split">
               <div>
                 <p className="settings-row__title">Today widget</p>
-                <p className="hint">See today's tasks on your home screen, tick them off and add new ones without opening Daybook.</p>
+                <p className="hint">See today's tasks on your home screen, tick them off and add new ones without opening Onedesk.</p>
               </div>
               <div className="settings-row__actions">
                 <Button
@@ -445,7 +445,7 @@ export default function Settings() {
                   icon={Plus}
                   onClick={() =>
                     pinWidget()
-                      .then((asked) => !asked && toast.push({ message: 'Long-press your home screen, tap Widgets, then find Daybook.', duration: 7000 }))
+                      .then((asked) => !asked && toast.push({ message: 'Long-press your home screen, tap Widgets, then find Onedesk.', duration: 7000 }))
                       .catch((err) => toast.error(err.message))
                   }
                 >
@@ -454,7 +454,7 @@ export default function Settings() {
               </div>
             </div>
             <p className="hint">
-              To save something from another app, tap Share there and choose Daybook. When you select text, Add to Daybook is in the menu too.
+              To save something from another app, tap Share there and choose Onedesk. When you select text, Add to Onedesk is in the menu too.
             </p>
           </Panel>
         )}
@@ -488,8 +488,8 @@ export default function Settings() {
             <li>“{WAKE_PHRASE}, add submit report tomorrow high priority” works with days, times and priority.</li>
           </ul>
           <p className="hint">
-            <Mic size={12} aria-hidden /> The microphone stays on while Daybook is open. Chrome and Edge send what they hear
-            to their own speech service to turn it into text; Daybook keeps only the commands it acts on.
+            <Mic size={12} aria-hidden /> The microphone stays on while Onedesk is open. Chrome and Edge send what they hear
+            to their own speech service to turn it into text; Onedesk keeps only the commands it acts on.
           </p>
         </Panel>
 
@@ -572,7 +572,7 @@ export default function Settings() {
           )}
         </Panel>
 
-        <Panel id="about" title="About Daybook" icon={Info} tone={2}>
+        <Panel id="about" title="About Onedesk" icon={Info} tone={2}>
           <div className="settings-row settings-row--split">
             <div>
               <p className="settings-row__title">Version {update.current}</p>

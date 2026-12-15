@@ -54,7 +54,7 @@
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
-  "description": "Daybook: a daily planner, notebook and task tracker for the web, Android, iPhone and Windows.",
+  "description": "Onedesk: a daily planner, notebook and task tracker for the web, Android, iPhone and Windows.",
   "main": "electron/main.cjs",
   "build": {
     "appId": "app.daybook.planner",
@@ -94,7 +94,9 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Daybook",
+      "shortcutName": "Onedesk",
+      "uninstallDisplayName": "Onedesk",
+      "artifactName": "Onedesk Setup ${version}.${ext}",
       "runAfterFinish": true
     }
   }

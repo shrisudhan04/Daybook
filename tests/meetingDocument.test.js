@@ -61,5 +61,5 @@ describe('answers', () => {
 
 it('makes file names every system accepts', () => {
   expect(safeFileName('Q1/Q2: "plan"? ')).toBe('Q1 Q2 plan');
-  expect(safeFileName('???')).toBe('Daybook');
+  expect(safeFileName('???')).toBe('Onedesk');
 });

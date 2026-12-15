@@ -8,7 +8,7 @@ const SKIPPED_KEY = 'daybook.updateSkipped';
 const CHECK_EVERY_MS = 12 * 3600 * 1000;
 
 /**
- * The phone app's updates: looks for a newer release on GitHub when Daybook opens (at most twice a
+ * The phone app's updates: looks for a newer release on GitHub when Onedesk opens (at most twice a
  * day), offers it once per version, and installs it on request.
  * status: idle | checking | current | available | downloading | installing | error
  */
@@ -45,7 +45,7 @@ export function useAppUpdate() {
     setState((s) => ({ ...s, status: 'downloading', progress: 0, error: null }));
     try {
       await installUpdate(url, (progress) => setState((s) => ({ ...s, progress })));
-      // Android's installer is open now; Daybook restarts on the new version once it's done.
+      // Android's installer is open now; Onedesk restarts on the new version once it's done.
       setState((s) => ({ ...s, status: 'installing' }));
     } catch (err) {
       setState((s) => ({ ...s, status: 'available', error: err.message }));
@@ -60,7 +60,7 @@ export function useAppUpdate() {
 
   const show = useCallback(() => setState((s) => ({ ...s, offer: true })), []);
 
-  // Back from Android's installer without updating (an update restarts Daybook instead):
+  // Back from Android's installer without updating (an update restarts Onedesk instead):
   // offer it again rather than staying on "Installing…".
   useEffect(() => {
     if (state.status !== 'installing') return undefined;

@@ -4,7 +4,7 @@ import { platform } from '../platform/alerts';
 
 /**
  * Android's Back button: closes the open dropdown or dialog first (as Escape does), then goes back a page,
- * and on the first page puts Daybook in the background instead of closing it.
+ * and on the first page puts Onedesk in the background instead of closing it.
  */
 export function useBackButton() {
   useEffect(() => {

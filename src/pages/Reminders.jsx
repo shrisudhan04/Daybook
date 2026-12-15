@@ -92,7 +92,7 @@ export default function Reminders() {
         <AlarmNotice />
         {!reminders.length && (
           <EmptyState icon={AlarmClock} title="No reminders yet" action={add}>
-            Pick a time and Daybook rings like an alarm clock.
+            Pick a time and Onedesk rings like an alarm clock.
           </EmptyState>
         )}
         {on.length > 0 && (

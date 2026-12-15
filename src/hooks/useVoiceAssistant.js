@@ -69,7 +69,7 @@ export function useVoiceAssistant(tasks, settings, todayKey, toast) {
         if (state === 'listening') setStatus((s) => (s === 'speaking' ? s : 'listening'));
         else if (state === 'denied') {
           setStatus('denied');
-          latest.current.toast?.error(`Daybook can't use the microphone, so "${WAKE_PHRASE}" won't work. Allow it in the browser's site settings.`);
+          latest.current.toast?.error(`Onedesk can't use the microphone, so "${WAKE_PHRASE}" won't work. Allow it in the browser's site settings.`);
         } else if (state === 'error') setStatus('error');
       },
     });

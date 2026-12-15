@@ -9,7 +9,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * What the Today widget shows, and the ticks made on it that Daybook has not applied yet.
+ * What the Today widget shows, and the ticks made on it that Onedesk has not applied yet.
  * The app sends the tasks (src/hooks/useHomeScreen.js); ticks wait here until it next runs.
  */
 final class WidgetStore {

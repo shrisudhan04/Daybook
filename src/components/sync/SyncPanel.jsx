@@ -13,7 +13,7 @@ export const useSyncState = () => useSyncExternalStore(subscribeSync, getSyncSta
 function statusLine(s) {
   if (s.status === 'syncing') return 'Syncing…';
   if (s.status === 'offline') return 'Offline. Changes are saved here and sync when you are back online.';
-  if (s.status === 'error') return `Sync failed: ${s.error}. Daybook keeps retrying.`;
+  if (s.status === 'error') return `Sync failed: ${s.error}. Onedesk keeps retrying.`;
   if (s.lastSyncedAt) return `Synced ${formatDistanceToNowStrict(new Date(s.lastSyncedAt), { addSuffix: true })}.`;
   return 'Waiting to sync.';
 }

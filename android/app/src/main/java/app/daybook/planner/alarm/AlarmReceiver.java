@@ -42,7 +42,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         }
     }
 
-    /** Ticks the task off the way the home-screen widget does: Daybook saves it when it next runs. */
+    /** Ticks the task off the way the home-screen widget does: Onedesk saves it when it next runs. */
     static void done(Context context, AlarmStore.Alarm alarm) {
         List<AlarmStore.Alarm> all = AlarmStore.load(context);
         all.addAll(AlarmStore.shown(context));

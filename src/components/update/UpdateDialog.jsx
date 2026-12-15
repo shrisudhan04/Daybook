@@ -13,7 +13,7 @@ export function UpdateDialog({ update }) {
 
   return (
     <Modal
-      title={`Daybook ${latest.version} is ready`}
+      title={`Onedesk ${latest.version} is ready`}
       onRequestClose={close}
       size="sm"
       className="update-dialog"
@@ -44,7 +44,7 @@ export function UpdateDialog({ update }) {
           <span style={{ width: `${progress >= 0 ? progress : 100}%` }} className={progress < 0 ? 'is-unknown' : undefined} />
         </div>
       )}
-      {status === 'installing' && <p className="hint">Android will ask you to confirm. If it asks, allow Daybook to install apps.</p>}
+      {status === 'installing' && <p className="hint">Android will ask you to confirm. If it asks, allow Onedesk to install apps.</p>}
       {error && (
         <p className="field__error" role="alert">
           {error}
