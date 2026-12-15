@@ -1,0 +1,194 @@
+/**
+ * Tables linked to an Excel file on this PC (Windows app only). The file's path and what the table and the file last
+ * agreed on stay on this PC (db.meta, `excel-link:<table id>`); the table itself syncs as usual, so a change made on
+ * the phone reaches the file once it gets here.
+ *
+ * A round: read the file, match it with the table (utils/excelLink), save what came from the file into the table,
+ * then write what came from the app into the file. Saving the table first means a failed write is just tried again.
+ */
+import { liveQuery } from 'dexie';
+import { db } from '../db/database';
+import { updateNote } from './noteService';
+import { addTables } from './moduleService';
+import { thisDevice } from './documentService';
+import { linkFromImport, syncBytes } from '../utils/excelLink';
+
+const desktop = typeof window !== 'undefined' ? window.daybookDesktop?.excel : undefined;
+const metaKey = (id) => `excel-link:${id}`;
+const CHECK_EVERY_MS = 15000;
+const BUSY_RETRY_MS = 30000;
+
+/** True where tables can be linked to a file: the Windows app. */
+export const canLinkExcel = () => !!desktop;
+
+const PROBLEMS = {
+  missing: "The Excel file isn't where it was. Link it again from this table's menu.",
+  busy: 'The Excel file is open in Excel on the PC, so changes from Onedesk wait until it is closed.',
+  'not-allowed': 'Choose the Excel file again on the PC to keep it linked.',
+};
+
+/** Opens the Open dialog and reads the chosen file: { path, name, bytes, mtime, sheets: [{ name, found }] }, or null. */
+export async function chooseExcelFile() {
+  const picked = await desktop.pick();
+  if (!picked) return null;
+  if (picked.error) throw new Error(PROBLEMS[picked.error] || `The file couldn't be read: ${picked.error}`);
+  const [{ readWorkbook }, { sheetTable }] = await Promise.all([import('../utils/xlsx'), import('../utils/sheetTable')]);
+  const bytes = new Uint8Array(picked.bytes);
+  const sheets = readWorkbook(bytes).flatMap((sheet) => {
+    const found = sheetTable(sheet);
+    return found ? [{ name: sheet.name, hidden: sheet.hidden, found }] : [];
+  });
+  if (!sheets.length) throw new Error('There is nothing in this file to make a table from.');
+  return { ...picked, bytes, sheets };
+}
+
+/** Makes the table from one sheet of a chosen file and links them. Returns the table. */
+export async function createLinkedTable(moduleId, file, sheetName, { title, subtitle } = {}) {
+  const sheet = file.sheets.find((s) => s.name === sheetName);
+  if (!sheet) throw new Error('Choose a sheet.');
+  const { tableFromSheet } = await import('../utils/sheetTable');
+  const table = tableFromSheet(sheet.found);
+  const device = await thisDevice();
+  const [entry] = await addTables(moduleId, [
+    {
+      title: title?.trim() || sheet.found.title || sheetName,
+      subtitle: subtitle ?? sheet.found.subtitle,
+      table,
+      excel: { name: file.name, sheet: sheetName, headerRow: sheet.found.headerRow, device, syncedAt: new Date().toISOString() },
+    },
+  ]);
+  await db.meta.put({ key: metaKey(entry.id), value: { path: file.path, link: linkFromImport(table, sheet.found), mtime: file.mtime, noteAt: entry.updatedAt } });
+  check();
+  return entry;
+}
+
+/** Stops matching a table with its file. The table stays as it is, as an ordinary table. */
+export async function unlinkExcel(id) {
+  await updateNote(id, { excel: null });
+  await db.meta.delete(metaKey(id));
+}
+
+/** The folder on this PC with the copies kept before each write. */
+export async function backupFolder(id) {
+  const saved = await db.meta.get(metaKey(id));
+  return saved ? desktop.backups(saved.value.path) : null;
+}
+
+const running = new Set();
+const again = new Set();
+let timer = null;
+let tables = [];
+
+async function setProblem(note, problem) {
+  if ((note.excel?.problem || null) === (problem || null)) return;
+  await updateNote(note.id, { excel: { ...note.excel, problem: problem || null } });
+}
+
+async function runOne(listed) {
+  if (running.has(listed.id)) {
+    again.add(listed.id);
+    return;
+  }
+  running.add(listed.id);
+  const note = await db.notes.get(listed.id);
+  try {
+    if (!note?.excel || note.deletedAt) return;
+    const saved = (await db.meta.get(metaKey(note.id)))?.value;
+    if (!saved) return;
+    const info = await desktop.stat(saved.path);
+    if (info.error) return setProblem(note, PROBLEMS[info.error] || info.error);
+    if (info.mtime === saved.mtime && note.updatedAt === saved.noteAt && !note.excel.problem) return;
+
+    const file = await desktop.read(saved.path);
+    if (file.error) return setProblem(note, PROBLEMS[file.error] || file.error);
+    const now = new Date().toISOString();
+    let out;
+    try {
+      out = await syncBytes({
+        bytes: new Uint8Array(file.bytes),
+        sheetName: note.excel.sheet,
+        headerRow: note.excel.headerRow,
+        table: note.table,
+        link: saved.link,
+        fileTime: file.mtime,
+        now,
+      });
+    } catch (err) {
+      return setProblem(note, err.message);
+    }
+
+    // 1. What came from the file goes into the table, unless the table changed while the file was read.
+    let latest = note;
+    if (out.table || out.bytes || note.excel.problem) {
+      const saved_ = await db.transaction('rw', db.notes, db.activity, async () => {
+        const fresh = await db.notes.get(note.id);
+        if (!fresh || fresh.updatedAt !== note.updatedAt) return null;
+        return updateNote(note.id, {
+          ...(out.table ? { table: out.table } : {}),
+          excel: { ...note.excel, problem: null, syncedAt: now },
+        });
+      });
+      if (!saved_) {
+        again.add(note.id);
+        return undefined;
+      }
+      latest = saved_;
+    }
+
+    // 2. What came from the app goes into the file, unless the file changed meanwhile.
+    let mtime = file.mtime;
+    if (out.bytes) {
+      const wrote = await desktop.write(saved.path, out.bytes, file.mtime);
+      if (wrote.error === 'changed') {
+        again.add(note.id);
+        return undefined;
+      }
+      if (wrote.error) {
+        await setProblem(latest, PROBLEMS[wrote.error] || `The Excel file couldn't be saved: ${wrote.error}`);
+        setTimeout(check, BUSY_RETRY_MS);
+        return undefined;
+      }
+      mtime = wrote.mtime;
+    }
+
+    // 3. Both agree now.
+    await db.meta.put({ key: metaKey(note.id), value: { ...saved, link: out.link, mtime, noteAt: latest.updatedAt } });
+    return undefined;
+  } finally {
+    running.delete(listed.id);
+    if (again.delete(listed.id)) setTimeout(check, 500);
+  }
+}
+
+/** Checks every linked table of this PC now. */
+export async function check() {
+  if (!desktop) return;
+  const device = await thisDevice();
+  const mine = tables.filter((t) => t.excel?.device === device);
+  await Promise.all(mine.map((t) => runOne(t).catch(() => {})));
+}
+
+let started = false;
+/** Starts watching the linked files of this PC. Windows app only; does nothing elsewhere. */
+export function startExcelLinks() {
+  if (!desktop || started) return;
+  started = true;
+  liveQuery(() => db.notes.filter((n) => n.kind === 'table' && !!n.excel && !n.deletedAt).toArray()).subscribe({
+    next: async (list) => {
+      tables = list;
+      const paths = [];
+      for (const t of list) {
+        const saved = (await db.meta.get(metaKey(t.id)))?.value;
+        if (saved) paths.push(saved.path);
+      }
+      desktop.watch(paths);
+      clearTimeout(timer);
+      timer = setTimeout(check, 800);
+    },
+  });
+  desktop.onChanged(() => {
+    clearTimeout(timer);
+    timer = setTimeout(check, 300);
+  });
+  setInterval(check, CHECK_EVERY_MS);
+}

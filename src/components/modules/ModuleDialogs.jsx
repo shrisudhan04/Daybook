@@ -6,6 +6,10 @@ import { Field } from '../ui/Field';
 import { ExcelPicker, tableCount, tablesFrom } from './ExcelPicker';
 import { FormDialog } from './FormDialog';
 import { Segmented } from '../ui/Segmented';
+import { Select } from '../ui/Select';
+import { Button } from '../ui/Button';
+import { FileSpreadsheet } from 'lucide-react';
+import { canLinkExcel, chooseExcelFile, createLinkedTable } from '../../services/excelLinkService';
 import { linkName } from '../../services/documentService';
 
 const TABLE_KINDS = [
@@ -110,25 +114,65 @@ export function NewTableDialog({ moduleId, onClose, onAdded }) {
   const [form, setForm] = useState({ title: '', subtitle: '' });
   const [kind, setKind] = useState('table');
   const [link, setLink] = useState('');
+  const [file, setFile] = useState(null);
+  const [sheet, setSheet] = useState('');
+  const [problem, setProblem] = useState('');
   const online = kind === 'link';
+  const linked = kind === 'file';
+  const kinds = canLinkExcel() ? [...TABLE_KINDS, { value: 'file', label: 'Excel file on this PC' }] : TABLE_KINDS;
+
+  const choose = async () => {
+    setProblem('');
+    try {
+      const picked = await chooseExcelFile();
+      if (!picked) return;
+      const first = picked.sheets.find((s) => !s.hidden) || picked.sheets[0];
+      setFile(picked);
+      setSheet(first.name);
+      setForm((f) => ({ ...f, title: f.title.trim() ? f.title : first.found.title || picked.name.replace(/\.[^.]+$/, '') }));
+    } catch (err) {
+      setProblem(err.message);
+    }
+  };
+
   return (
     <FormDialog
       title="New table"
-      saveLabel={online ? 'Add link' : 'Create table'}
-      ready={online ? !!link.trim() : !!form.title.trim()}
+      saveLabel={online ? 'Add link' : linked ? 'Link file' : 'Create table'}
+      ready={online ? !!link.trim() : linked ? !!file && !!sheet : !!form.title.trim()}
       onClose={onClose}
       onSave={async () => {
+        if (linked) return onAdded(await createLinkedTable(moduleId, file, sheet, form));
         const entry = online ? { ...form, title: form.title.trim() || linkName(link.trim()), link } : form;
-        onAdded((await addTables(moduleId, [entry]))[0]);
+        return onAdded((await addTables(moduleId, [entry]))[0]);
       }}
     >
-      <Segmented label="Kind of table" value={kind} onChange={setKind} options={TABLE_KINDS} className="table-kind" />
+      <Segmented label="Kind of table" value={kind} onChange={setKind} options={kinds} className="table-kind segmented--scroll" />
       {online && <LinkField value={link} onChange={setLink} />}
+      {linked && (
+        <>
+          <Field label="Excel file" error={problem || undefined}>
+            <div className="excel-pick">
+              <Button icon={FileSpreadsheet} onClick={choose}>
+                {file ? 'Choose another file' : 'Choose Excel file'}
+              </Button>
+              {file && <span className="excel-pick__name">{file.name}</span>}
+            </div>
+          </Field>
+          {file && file.sheets.length > 1 && (
+            <Field label="Sheet">
+              <Select value={sheet} options={file.sheets.map((s) => ({ value: s.name, label: s.name }))} onChange={setSheet} />
+            </Field>
+          )}
+        </>
+      )}
       <TitleFields value={form} onChange={setForm} example={online ? 'Budget 2027' : 'Open points'} />
       <p className="hint">
         {online
           ? 'Leave the title empty to use the file’s name from the link.'
-          : 'It starts with the columns Item, Status and Remarks. You can change them afterwards.'}
+          : linked
+            ? 'Pick the file in your OneDrive folder. Changes go both ways: made in Excel, they show here; made here, on your phone too, Onedesk writes them into the file while it runs on this PC. A copy of the file is kept before each change.'
+            : 'It starts with the columns Item, Status and Remarks. You can change them afterwards.'}
       </p>
     </FormDialog>
   );

@@ -1,0 +1,130 @@
+/**
+ * Excel files on this PC that a table is linked to (Modules > New table > Excel file on this PC).
+ * The page can only read, watch and write files that were chosen here in the Open dialog: their paths are kept in
+ * excel-links.json. Before every write, the file as it was is copied to Onedesk's own "Excel backups" folder
+ * (the last 30 copies of each file are kept).
+ */
+const { BrowserWindow, dialog, ipcMain } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const KEEP_BACKUPS = 30;
+const WATCH_WAIT_MS = 1500;
+
+function setUpExcelFiles({ app, send }) {
+  const listFile = () => path.join(app.getPath('userData'), 'excel-links.json');
+  const backupRoot = () => path.join(app.getPath('userData'), 'Excel backups');
+  let allowed = new Set();
+  try {
+    allowed = new Set(JSON.parse(fs.readFileSync(listFile(), 'utf8')));
+  } catch {
+    // none yet
+  }
+  const keep = () => fs.writeFileSync(listFile(), JSON.stringify([...allowed]));
+  const key = (file) => path.resolve(String(file || '')).toLowerCase();
+  const isAllowed = (file) => allowed.has(key(file));
+  const stat = (file) => {
+    const s = fs.statSync(file);
+    return { mtime: s.mtime.toISOString(), size: s.size };
+  };
+  const problem = (err) =>
+    err?.code === 'ENOENT'
+      ? 'missing'
+      : err?.code === 'EBUSY' || err?.code === 'EPERM' || err?.code === 'EACCES'
+        ? 'busy'
+        : String(err?.message || err);
+
+  ipcMain.handle('excel:pick', async (event) => {
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const picked = await dialog.showOpenDialog(owner, {
+      title: 'Choose the Excel file to link',
+      properties: ['openFile'],
+      filters: [{ name: 'Excel workbooks', extensions: ['xlsx', 'xlsm'] }],
+    });
+    if (picked.canceled || !picked.filePaths[0]) return null;
+    const file = picked.filePaths[0];
+    allowed.add(key(file));
+    keep();
+    try {
+      return { path: file, name: path.basename(file), bytes: fs.readFileSync(file), ...stat(file) };
+    } catch (err) {
+      return { path: file, name: path.basename(file), error: problem(err) };
+    }
+  });
+
+  ipcMain.handle('excel:stat', (_event, file) => {
+    if (!isAllowed(file)) return { error: 'not-allowed' };
+    try {
+      return stat(file);
+    } catch (err) {
+      return { error: problem(err) };
+    }
+  });
+
+  ipcMain.handle('excel:read', (_event, file) => {
+    if (!isAllowed(file)) return { error: 'not-allowed' };
+    try {
+      return { bytes: fs.readFileSync(file), ...stat(file) };
+    } catch (err) {
+      return { error: problem(err) };
+    }
+  });
+
+  // Writes only when the file is still the one the page read (`mtime`), so a change that came in meanwhile is
+  // never written over: the page reads it and tries again.
+  ipcMain.handle('excel:write', (_event, file, bytes, mtime) => {
+    if (!isAllowed(file)) return { error: 'not-allowed' };
+    try {
+      if (stat(file).mtime !== mtime) return { error: 'changed' };
+      const folder = path.join(backupRoot(), path.basename(file).replace(/[\\/:*?"<>|]+/g, ' '));
+      fs.mkdirSync(folder, { recursive: true });
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      fs.copyFileSync(file, path.join(folder, `${stamp} ${path.basename(file)}`));
+      const old = fs.readdirSync(folder).sort();
+      for (const name of old.slice(0, Math.max(0, old.length - KEEP_BACKUPS))) fs.rmSync(path.join(folder, name), { force: true });
+      // Written in place, so OneDrive keeps it as the same file with its version history.
+      fs.writeFileSync(file, Buffer.from(bytes));
+      return stat(file);
+    } catch (err) {
+      return { error: problem(err) };
+    }
+  });
+
+  ipcMain.handle('excel:backups', (_event, file) => {
+    if (!isAllowed(file)) return null;
+    return path.join(backupRoot(), path.basename(file).replace(/[\\/:*?"<>|]+/g, ' '));
+  });
+
+  // Watching: OneDrive replaces a file when a change arrives, so the folder is watched and its name looked for.
+  const watchers = new Map();
+  ipcMain.handle('excel:watch', (_event, files) => {
+    const wanted = new Set((Array.isArray(files) ? files : []).filter(isAllowed).map(key));
+    for (const [k, w] of watchers) {
+      if (wanted.has(k)) continue;
+      w.close();
+      watchers.delete(k);
+    }
+    for (const k of wanted) {
+      if (watchers.has(k)) continue;
+      const file = [...(Array.isArray(files) ? files : [])].find((f) => key(f) === k);
+      let timer = null;
+      try {
+        const w = fs.watch(path.dirname(file), (_type, name) => {
+          if (name && name.toLowerCase() !== path.basename(file).toLowerCase()) return;
+          clearTimeout(timer);
+          timer = setTimeout(() => send('excel:changed', file), WATCH_WAIT_MS);
+        });
+        w.on('error', () => {
+          w.close();
+          watchers.delete(k);
+        });
+        watchers.set(k, w);
+      } catch {
+        // the folder is gone: the page's regular check reports it
+      }
+    }
+    return true;
+  });
+}
+
+module.exports = { setUpExcelFiles };

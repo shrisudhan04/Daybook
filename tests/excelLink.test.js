@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import { readWorkbook } from '../src/utils/xlsx';
+import { sheetTable, tableFromSheet } from '../src/utils/sheetTable';
+import { linkFromImport, syncBytes } from '../src/utils/excelLink';
+import { patchWorkbook } from '../src/utils/xlsxPatch';
+import { cellText, liveRows } from '../src/utils/tables';
+import { BASIC_ROWS, makeWorkbook } from './excelFixture';
+
+const T0 = '2026-12-15T10:00:00.000Z';
+const later = (min) => new Date(Date.parse(T0) + min * 60000).toISOString();
+
+/** A table made from the made-up file, as New table > Excel file on this PC does. */
+function connect(bytes) {
+  const sheet = readWorkbook(bytes).find((s) => s.name === 'Points');
+  const found = sheetTable(sheet);
+  const table = tableFromSheet(found);
+  table.rows.forEach((r) => (r.updatedAt = T0));
+  return { table, link: linkFromImport(table, found), headerRow: found.headerRow };
+}
+
+/** What the table shows: one line per row, "cell | cell | ...". */
+const view = (table) =>
+  liveRows(table).map((r) => (r.section !== undefined ? `# ${r.section}` : table.columns.map((c) => cellText(c, r.cells[c.id])).join(' | ')));
+/** What the sheet holds, the same way. */
+const sheetView = (bytes) =>
+  readWorkbook(bytes)
+    .find((s) => s.name === 'Points')
+    .rows.slice(1)
+    .filter(Boolean)
+    .map((r) => [0, 1, 2, 3].map((c) => r[c]?.text ?? '').join(' | '));
+
+async function round(state, fileTime, now) {
+  const out = await syncBytes({ bytes: state.bytes, sheetName: 'Points', headerRow: state.headerRow, table: state.table, link: state.link, fileTime, now });
+  return { ...state, table: out.table || state.table, link: out.link, bytes: out.bytes || state.bytes, wrote: !!out.bytes, changed: !!out.table };
+}
+
+const setCell = (table, rowIndex, columnName, value, at) => {
+  const row = liveRows(table)[rowIndex];
+  const column = table.columns.find((c) => c.name === columnName);
+  const v = column.type === 'status' ? column.options.find((o) => o.label === value)?.id : value;
+  return { ...table, rows: table.rows.map((r) => (r === row ? { ...r, cells: { ...r.cells, [column.id]: v }, updatedAt: at } : r)) };
+};
+
+async function start() {
+  const bytes = makeWorkbook(BASIC_ROWS);
+  return { bytes, ...connect(bytes) };
+}
+
+describe('a table linked to an Excel file', () => {
+  it('starts matched: nothing to do either way', async () => {
+    const s = await start();
+    expect(view(s.table)).toEqual(['1 | First point | Pending | 2026-12-14', '2 | Second point | Completed | 2026-12-15']);
+    const r = await round(s, T0, later(1));
+    expect([r.wrote, r.changed]).toEqual([false, false]);
+  });
+
+  it('takes a change made in the file', async () => {
+    let s = await start();
+    s.bytes = patchWorkbook(s.bytes, 'Points', [{ r: 1, c: 2, text: 'Completed' }, { r: 2, c: 1, text: 'Second point, edited online' }]).bytes;
+    s = await round(s, later(5), later(6));
+    expect(s.wrote).toBe(false);
+    expect(view(s.table)).toEqual(['1 | First point | Completed | 2026-12-14', '2 | Second point, edited online | Completed | 2026-12-15']);
+    expect((await round(s, later(5), later(7))).changed).toBe(false);
+  });
+
+  it('writes a change made in the app into the file, keeping the date a date', async () => {
+    let s = await start();
+    s.table = setCell(s.table, 0, 'Status', 'Completed', later(2));
+    s.table = setCell(s.table, 1, 'Due', '2027-03-01', later(2));
+    s = await round(s, T0, later(3));
+    expect(s.wrote).toBe(true);
+    expect(sheetView(s.bytes)).toEqual(['1 | First point | Completed | 2026-12-14', '2 | Second point | Completed | 2027-03-01']);
+    const again = await round(s, later(3), later(4));
+    expect([again.wrote, again.changed]).toEqual([false, false]);
+  });
+
+  it('adds rows made in the app at the end of the sheet, and keeps them matched', async () => {
+    let s = await start();
+    s.table = { ...s.table, rows: [...s.table.rows, { id: 'new-1', order: 3, updatedAt: later(2), cells: {} }] };
+    s.table = setCell(s.table, 2, 'Point', 'Third point from the app', later(2));
+    s.table = setCell(s.table, 2, 'Status', 'Pending', later(2));
+    s = await round(s, T0, later(3));
+    expect(sheetView(s.bytes)).toEqual([
+      '1 | First point | Pending | 2026-12-14',
+      '2 | Second point | Completed | 2026-12-15',
+      ' | Third point from the app | Pending | ',
+    ]);
+    const again = await round(s, later(3), later(4));
+    expect([again.wrote, again.changed]).toEqual([false, false]);
+    expect(view(again.table)).toHaveLength(3);
+  });
+
+  it('takes a row put in the middle of the sheet, in its place, and keeps the others matched', async () => {
+    let s = await start();
+    // Someone inserts a row between the two online: the second moves down to row 4.
+    const rows =
+      BASIC_ROWS.replace('<row r="3" spans="1:4"><c r="A3"><f>A2+1</f><v>2</v></c><c r="B3" t="s"><v>6</v></c><c r="C3" t="s"><v>7</v></c><c r="D3" s="2"><v>46371</v></c></row>', '') +
+      '<row r="3"><c r="A3"><v>5</v></c><c r="B3" t="inlineStr"><is><t>Inserted online</t></is></c><c r="C3" t="inlineStr"><is><t>Query</t></is></c></row>' +
+      '<row r="4"><c r="A4"><v>2</v></c><c r="B4" t="s"><v>6</v></c><c r="C4" t="s"><v>7</v></c><c r="D4" s="2"><v>46371</v></c></row>';
+    s.bytes = makeWorkbook(rows);
+    s = await round(s, later(5), later(6));
+    expect(view(s.table)).toEqual([
+      '1 | First point | Pending | 2026-12-14',
+      '5 | Inserted online | Query | ',
+      '2 | Second point | Completed | 2026-12-15',
+    ]);
+    // A later change in the app goes to the moved row.
+    s.table = setCell(s.table, 2, 'Point', 'Second point, from the app', later(7));
+    s = await round(s, later(5), later(8));
+    expect(sheetView(s.bytes)[2]).toBe('2 | Second point, from the app | Completed | 2026-12-15');
+  });
+
+  it('empties a row deleted in the app, and drops a row deleted in the file', async () => {
+    let s = await start();
+    const first = liveRows(s.table)[0];
+    s.table = { ...s.table, rows: s.table.rows.map((r) => (r === first ? { ...r, deletedAt: later(2), updatedAt: later(2) } : r)) };
+    s = await round(s, T0, later(3));
+    expect(sheetView(s.bytes)).toEqual(['2 | Second point | Completed | 2026-12-15']);
+    expect((await round(s, later(3), later(4))).wrote).toBe(false);
+
+    let t = await start();
+    t.bytes = patchWorkbook(t.bytes, 'Points', [0, 1, 2, 3].map((c) => ({ r: 1, c, text: '' }))).bytes;
+    t = await round(t, later(5), later(6));
+    expect(view(t.table)).toEqual(['2 | Second point | Completed | 2026-12-15']);
+  });
+
+  it('when both sides changed a cell, the newer one wins', async () => {
+    let s = await start();
+    s.bytes = patchWorkbook(s.bytes, 'Points', [{ r: 1, c: 1, text: 'Changed online' }]).bytes;
+    s.table = setCell(s.table, 0, 'Point', 'Changed in the app', later(10));
+    s = await round(s, later(5), later(11)); // the app's change is newer
+    expect(sheetView(s.bytes)[0]).toContain('Changed in the app');
+
+    let t = await start();
+    t.table = setCell(t.table, 0, 'Point', 'Changed in the app', later(2));
+    t.bytes = patchWorkbook(t.bytes, 'Points', [{ r: 1, c: 1, text: 'Changed online' }]).bytes;
+    t = await round(t, later(9), later(10)); // the file's change is newer
+    expect(view(t.table)[0]).toContain('Changed online');
+    expect(t.wrote).toBe(false);
+  });
+
+  it("doesn't overwrite a formula: the app shows the file's value again", async () => {
+    let s = await start();
+    s.table = setCell(s.table, 1, 'No.', '7', later(2)); // A3 is =A2+1
+    s = await round(s, T0, later(3));
+    expect(view(s.table)[1].startsWith('2 |')).toBe(true);
+    expect(sheetView(s.bytes)[1].startsWith('2 |')).toBe(true);
+  });
+
+  it('adds a status the file uses that the table had not seen', async () => {
+    let s = await start();
+    s.bytes = patchWorkbook(s.bytes, 'Points', [{ r: 2, c: 2, text: 'On hold' }]).bytes;
+    s = await round(s, later(5), later(6));
+    expect(view(s.table)[1]).toBe('2 | Second point | On hold | 2026-12-15');
+  });
+});

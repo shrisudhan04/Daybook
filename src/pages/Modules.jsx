@@ -9,6 +9,7 @@ import { ExportButton } from '../components/modules/ExportButton';
 import { ModuleSearch } from '../components/modules/ModuleSearch';
 import { StatusBar } from '../components/modules/StatusBar';
 import { TableView } from '../components/modules/TableView';
+import { ExcelLinkBar } from '../components/modules/ExcelLinkBar';
 import { DocumentsView } from '../components/documents/DocumentsView';
 import { Button, IconButton } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/misc';
@@ -223,6 +224,7 @@ export default function Modules() {
         </nav>
       )}
 
+      {current?.excel && <ExcelLinkBar entry={current} />}
       {current ? (
         <TableView key={current.id} entry={current} goTo={{ id: params.get('row'), key: location.key }} onDeleted={() => setParams({ id: selected.id }, { replace: true })} />
       ) : own.length ? (
@@ -237,6 +239,7 @@ export default function Modules() {
                   {t.subtitle && <span className="module-card__subtitle">{t.subtitle}</span>}
                   <span className="module-card__facts">
                     {plural(s.total, 'row')}, {plural(t.table.columns.length, 'column')}
+                    {t.excel && ` · linked to ${t.excel.name}`}
                   </span>
                   {s.column && s.total > 0 && (
                     <span className="module-card__progress">

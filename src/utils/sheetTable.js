@@ -81,8 +81,10 @@ export function sheetTable(sheet, { headerRow } = {}) {
 
   const headingText = (r) =>
     tidy(filled(source[r]).filter((c) => !borrowed.has(`${r}:${c}`)).map((c) => source[r][c].text).join(' ')).replace(/\s*:$/, '');
-  const tops = above.map(headingText).filter(Boolean);
+  const topRows = above.filter((r) => headingText(r));
+  const tops = topRows.map(headingText);
   const firstSection = sectioned ? tops.pop() : undefined;
+  const firstSectionAt = sectioned ? topRows[topRows.length - 1] : undefined;
   const [title = '', ...rest] = tops;
 
   const mergeAt = (r, c) => sheet.merges.find((m) => r >= m.top && r <= m.bottom && c >= m.left && c <= m.right);
@@ -104,11 +106,12 @@ export function sheetTable(sheet, { headerRow } = {}) {
   const continues = (r) =>
     filled(source[r]).length === 1 && cols.length > 2 && (cols.some((c) => upperCell(r, c)) || (numbered && !source[r][cols[0]]));
 
-  const raw = firstSection ? [{ section: firstSection }] : []; // { section } or { values: [{ text, kind }] }
+  // { section, at } or { values: [{ text, kind }], at }: `at` is the sheet row it starts on.
+  const raw = firstSection ? [{ section: firstSection, at: firstSectionAt }] : [];
   below.forEach((r, i) => {
     if (repeatsHeader(r)) return;
     if (isSectionRow(r, i)) {
-      raw.push({ section: headingText(r) });
+      raw.push({ section: headingText(r), at: r });
       return;
     }
     const last = raw[raw.length - 1];
@@ -116,9 +119,10 @@ export function sheetTable(sheet, { headerRow } = {}) {
       const at = cols.indexOf(filled(source[r])[0]);
       const { text } = source[r][cols[at]];
       last.values[at] = { text: last.values[at] ? `${last.values[at].text}\n${text}` : text, kind: 'text' };
+      (last.more ||= []).push({ r, i: at });
       return;
     }
-    raw.push({ values: cols.map((c) => source[r][c] || upperCell(r, c)) });
+    raw.push({ values: cols.map((c) => source[r][c] || upperCell(r, c)), at: r });
   });
   const kept = raw.slice(0, TABLE_LIMITS.rows);
 
@@ -167,6 +171,9 @@ export function sheetTable(sheet, { headerRow } = {}) {
     madeStatus, // the column that isn't in the sheet
     headerRow: header,
     count: rows.filter((r) => r.cells).length,
+    // Where each row and column is in the sheet, to keep the table and a linked file matched.
+    cols,
+    lines: kept.map((r) => (r.values ? { at: r.at, texts: r.values.map((v) => v?.text ?? ''), ...(r.more ? { more: r.more } : {}) } : { at: r.at, section: r.section })),
     left: raw.length - kept.length,
   };
 }

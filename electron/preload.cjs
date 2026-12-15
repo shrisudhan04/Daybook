@@ -14,6 +14,20 @@ contextBridge.exposeInMainWorld('daybookDesktop', {
   setAlarmSound: (id) => ipcRenderer.invoke('alarm:set-sound', id),
   /** Opens a Documents file in the program Windows uses for it. Resolves with an error message, or '' when it opened. */
   openFile: (name, data) => ipcRenderer.invoke('files:open', String(name), data),
+  /** Excel files linked to tables: chosen once in the Open dialog, then read, watched and written. */
+  excel: {
+    pick: () => ipcRenderer.invoke('excel:pick'),
+    stat: (file) => ipcRenderer.invoke('excel:stat', String(file)),
+    read: (file) => ipcRenderer.invoke('excel:read', String(file)),
+    write: (file, bytes, mtime) => ipcRenderer.invoke('excel:write', String(file), bytes, String(mtime)),
+    backups: (file) => ipcRenderer.invoke('excel:backups', String(file)),
+    watch: (files) => ipcRenderer.invoke('excel:watch', files.map(String)),
+    onChanged(callback) {
+      const handler = (_event, file) => callback(file);
+      ipcRenderer.on('excel:changed', handler);
+      return () => ipcRenderer.removeListener('excel:changed', handler);
+    },
+  },
   /** Calls back when Onedesk is opened from the tray, the desktop or its icon after its window was closed. */
   onOpened(callback) {
     const handler = () => callback();

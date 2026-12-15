@@ -16,6 +16,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createCards, cardFile } = require('./cards.cjs');
 const { createDesktopKey } = require('./desktop-key.cjs');
+const { setUpExcelFiles } = require('./excel-files.cjs');
 
 const APP_ID = 'app.daybook.planner';
 const ROOT = path.join(__dirname, '..');
@@ -296,6 +297,7 @@ app.whenReady().then(() => {
       return `The file couldn't be opened: ${err.message}`;
     }
   });
+  setUpExcelFiles({ app, send: (channel, ...args) => win?.webContents.send(channel, ...args) });
   ipcMain.handle('alarm:sounds', () => ({
     sounds: ALARM_SOUNDS.map(({ id, title }) => ({ id, title })),
     current: alarmSound(state.alarmSound).id,

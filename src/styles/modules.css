@@ -1736,3 +1736,51 @@
   align-self: flex-start;
   margin-bottom: var(--space-2);
 }
+
+/* A table linked to an Excel file on the PC. */
+.excel-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+}
+
+.excel-bar__icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.excel-bar__text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.excel-bar__how {
+  color: var(--text-2);
+}
+
+.excel-bar__problem {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  color: var(--danger, var(--text));
+}
+
+.excel-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.excel-pick__name {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
