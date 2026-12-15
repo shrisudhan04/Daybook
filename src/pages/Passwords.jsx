@@ -463,7 +463,8 @@ export default function Passwords() {
           <span className="docs-row__text">
             <span className="docs-row__name">{l.name}</span>
             <span className="docs-row__meta">
-              {[l.username, site !== l.name.toLowerCase() && site].filter(Boolean).join(' · ') || 'No username'}
+              {/* Only the name on a phone: the username and website show on a computer and in the login itself. */}
+              <span className="pw-who">{[l.username, site !== l.name.toLowerCase() && site].filter(Boolean).join(' · ') || 'No username'}</span>
               {weak.has(l.id) && <span className="pw-pill">Weak</span>}
               {reused.has(l.id) && <span className="pw-pill">Reused</span>}
             </span>
