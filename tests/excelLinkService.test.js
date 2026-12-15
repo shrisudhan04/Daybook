@@ -40,9 +40,9 @@ beforeAll(async () => {
   modules = await import('../src/services/moduleService');
   tables = await import('../src/utils/tables');
   svc = await import('../src/services/excelLinkService');
-});
+}, 60000); // loading the app's database and services can be slow while the whole suite runs at once
 
-afterAll(() => svc.stopExcelLinks());
+afterAll(() => svc?.stopExcelLinks());
 
 describe('the Windows app keeping a table and its Excel file matched', () => {
   it('links, then carries changes both ways, and waits while the file is busy', async () => {

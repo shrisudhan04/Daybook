@@ -39,9 +39,9 @@ beforeAll(async () => {
   modules = await import('../src/services/moduleService');
   tables = await import('../src/utils/tables');
   svc = await import('../src/services/excelLinkService');
-});
+}, 60000); // loading the app's database and services can be slow while the whole suite runs at once
 
-afterAll(() => svc.stopExcelLinks());
+afterAll(() => svc?.stopExcelLinks());
 
 describe('a file with several sheets', () => {
   it('links each chosen sheet as a table of one file, and writes changes in both into the file', async () => {
