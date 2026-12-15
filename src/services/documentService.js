@@ -57,7 +57,7 @@ export async function renameDocument(id, name) {
   if (doc?.kind !== 'document' || doc.deletedAt) throw new Error('This file no longer exists.');
   const base = (name || '').replace(/\s+/g, ' ').trim().slice(0, 190);
   if (!base) throw new Error('Give the file a name.');
-  return updateNote(id, { title: doc.link ? base : base + fileEnding(doc.title) });
+  return updateNote(id, { title: base + fileEnding(doc.title) });
 }
 
 /**
@@ -137,28 +137,6 @@ export function linkName(url) {
   } catch {
     return 'Online file';
   }
-}
-
-/**
- * Lists an online file (OneDrive, SharePoint, Google Drive, Dropbox...) by its link. Nothing is copied: opening it
- * opens the file where it lives, so it is always the latest version, whoever changed it.
- */
-export async function addLink(folderId, { url, name }) {
-  const link = cleanLink(url);
-  const title = (name || '').replace(/\s+/g, ' ').trim().slice(0, 190) || linkName(link);
-  return db.transaction('rw', db.notes, db.activity, async () => {
-    const folder = await db.notes.get(folderId);
-    if (folder?.kind !== 'folder' || folder.deletedAt) throw new Error('This folder no longer exists.');
-    return createNote({ title, kind: 'document', extra: { folderId, link, fileType: linkFileType(link), size: 0 } });
-  });
-}
-
-/** Points a link at another address. */
-export async function changeLink(id, url) {
-  const doc = await db.notes.get(id);
-  if (doc?.kind !== 'document' || !doc.link || doc.deletedAt) throw new Error('This link no longer exists.');
-  const link = cleanLink(url);
-  return updateNote(id, { link, fileType: linkFileType(link) });
 }
 
 /** Keeps the files on this device and lists them in the folder on every device. */
