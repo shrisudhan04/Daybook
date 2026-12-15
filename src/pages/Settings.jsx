@@ -27,6 +27,7 @@ import {
 import { purgeTask, restoreTask } from '../services/taskService';
 import { purgeNote, restoreNote } from '../services/noteService';
 import { purgeEntry, restoreEntry } from '../services/moduleService';
+import { purgeDocumentPart, restoreDocumentPart } from '../services/documentService';
 import { Modal } from '../components/ui/Modal';
 import { REMINDER_PRESETS } from '../utils/taskLogic';
 import { WAKE_PHRASE } from '../utils/voice';
@@ -52,7 +53,8 @@ import { noteTitle } from '../utils/notes';
 import { meetingTitle } from '../utils/meetings';
 import { plural } from '../utils/cx';
 
-const TRASH_KINDS = { task: 'Task', reminder: 'Reminder', note: 'Note', meeting: 'Meeting', module: 'Module', table: 'Table' };
+const TRASH_KINDS = { task: 'Task', reminder: 'Reminder', note: 'Note', meeting: 'Meeting', module: 'Module', table: 'Table', folder: 'Folder', document: 'File' };
+const isDocumentPart = (item) => item.kind === 'folder' || item.kind === 'document';
 const isTaskRow = (item) => item.kind === 'task' || item.kind === 'reminder';
 const isModulePart = (item) => item.kind === 'module' || item.kind === 'table';
 
@@ -288,10 +290,10 @@ export default function Settings() {
   };
 
   const restore = (item) =>
-    (isTaskRow(item) ? restoreTask : isModulePart(item) ? restoreEntry : restoreNote)(item.id)
+    (isTaskRow(item) ? restoreTask : isModulePart(item) ? restoreEntry : isDocumentPart(item) ? restoreDocumentPart : restoreNote)(item.id)
       .then(() => toast.success(`Restored "${item.title}".`))
       .catch((err) => toast.error(err.message));
-  const purge = (item) => (isTaskRow(item) ? purgeTask : isModulePart(item) ? purgeEntry : purgeNote)(item.id).catch((err) => toast.error(err.message));
+  const purge = (item) => (isTaskRow(item) ? purgeTask : isModulePart(item) ? purgeEntry : isDocumentPart(item) ? purgeDocumentPart : purgeNote)(item.id).catch((err) => toast.error(err.message));
   const emptyTrash = async () => {
     try {
       await Promise.all(trash.map(purge));

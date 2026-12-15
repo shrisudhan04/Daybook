@@ -41,8 +41,8 @@ export function PlannerProvider({ children }) {
   const [tasks, reminders] = useMemo(() => (rows ? [rows.filter((r) => !isReminder(r)), rows.filter(isReminder)] : []), [rows]);
   const allNotes = useLiveQuery(() => db.notes.filter((n) => !n.deletedAt).toArray(), []);
   // Meetings, modules and their tables are stored as notes but shown on their own pages.
-  const [notes, meetings, modules, tables] = useMemo(
-    () => (allNotes ? [undefined, 'meeting', 'module', 'table'].map((kind) => allNotes.filter((n) => (n.kind || undefined) === kind)) : []),
+  const [notes, meetings, modules, tables, folders, documents] = useMemo(
+    () => (allNotes ? [undefined, 'meeting', 'module', 'table', 'folder', 'document'].map((kind) => allNotes.filter((n) => (n.kind || undefined) === kind)) : []),
     [allNotes],
   );
   const { todayKey } = useClock();
@@ -117,6 +117,8 @@ export function PlannerProvider({ children }) {
       meetings: meetings ?? [],
       modules: modules ?? [],
       tables: tables ?? [],
+      folders: folders ?? [],
+      documents: documents ?? [],
       loading: tasks === undefined || notes === undefined || !settings.loaded,
       openTaskEditor,
       openReminder,
@@ -126,7 +128,7 @@ export function PlannerProvider({ children }) {
       voice,
       update,
     }),
-    [settings, tasks, reminders, notes, meetings, modules, tables, openTaskEditor, openReminder, closeTaskEditor, openQuickAdd, activeReminders, voice, update],
+    [settings, tasks, reminders, notes, meetings, modules, tables, folders, documents, openTaskEditor, openReminder, closeTaskEditor, openQuickAdd, activeReminders, voice, update],
   );
 
   // A card or notification only knows an id, so what it belongs to decides which editor opens.

@@ -1,0 +1,101 @@
+import 'fake-indexeddb/auto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createDatabase, db as phone } from '../src/db/database';
+import { syncOnce } from '../src/sync/engine';
+import { createNote } from '../src/services/noteService';
+import { exportBackup } from '../src/services/backupService';
+import {
+  addFiles, createFolder, deleteDocumentPart, fileKind, fileOf, fileSize, linkItems, purgeDocumentPart, renameFolder, restoreDocumentPart, unlinkItem,
+} from '../src/services/documentService';
+import { createFakeCloud } from './fakeCloud';
+
+const file = (name, text, type = 'text/plain') => new File([text], name, { type });
+
+beforeEach(async () => {
+  await Promise.all(phone.tables.map((t) => t.clear()));
+});
+
+describe('documents', () => {
+  it('makes folders in folders, as deep as you like', async () => {
+    const work = await createFolder('  Work  ');
+    const khda = await createFolder('KHDA', work.id);
+    const exemption = await createFolder('Exemption', khda.id);
+    const deep = await createFolder('2026', exemption.id);
+    expect(work.title).toBe('Work');
+    expect([khda.parentId, exemption.parentId, deep.parentId]).toEqual([work.id, khda.id, exemption.id]);
+    await expect(createFolder('   ')).rejects.toThrow('Give the folder a name.');
+    await renameFolder(deep.id, 'Year 2026');
+    expect((await phone.notes.get(deep.id)).title).toBe('Year 2026');
+    await deleteDocumentPart(work.id);
+    await expect(createFolder('Inside', work.id)).rejects.toThrow('This folder no longer exists.');
+  });
+
+  it('keeps added files on this device and their names everywhere', async () => {
+    const folder = await createFolder('Specs');
+    const [spec] = await addFiles(folder.id, [file('Spec.pdf', 'pdf text', 'application/pdf')]);
+    expect(spec).toMatchObject({ kind: 'document', folderId: folder.id, title: 'Spec.pdf', size: 8 });
+    expect(await (await fileOf(spec)).text()).toBe('pdf text');
+    expect(fileKind(spec)).toBe('pdf');
+    expect(fileSize(2_500_000)).toBe('2.4 MB');
+    await expect(addFiles(folder.id, [{ name: 'big.zip', size: 26 * 1024 * 1024, arrayBuffer: async () => new ArrayBuffer(0) }])).rejects.toThrow('larger than 25 MB');
+
+    const laptop = createDatabase('daybook-laptop-documents');
+    await Promise.all(laptop.tables.map((t) => t.clear()));
+    const cloud = createFakeCloud();
+    await syncOnce(phone, cloud.transport);
+    await syncOnce(laptop, cloud.transport);
+    expect((await laptop.notes.get(spec.id)).title).toBe('Spec.pdf');
+    expect((await laptop.notes.get(folder.id)).title).toBe('Specs');
+    expect(await laptop.files.count()).toBe(0); // the file itself stays on the phone
+    // and isn't in a backup either
+    expect(Object.keys(await exportBackup())).not.toContain('files');
+    laptop.close();
+  });
+
+  it('lists Daybook items in a folder without moving them', async () => {
+    const folder = await createFolder('Meetings');
+    const note = await createNote({ title: 'Plan' });
+    await linkItems(folder.id, [note.id, note.id]);
+    await linkItems(folder.id, [note.id]);
+    expect((await phone.notes.get(folder.id)).items).toEqual([note.id]);
+    await unlinkItem(folder.id, note.id);
+    expect((await phone.notes.get(folder.id)).items).toEqual([]);
+    expect((await phone.notes.get(note.id)).deletedAt).toBeNull();
+  });
+
+  it('brings a file back with its folders, and deletes a folder with everything in it', async () => {
+    const top = await createFolder('Top');
+    const inner = await createFolder('Inner', top.id);
+    const [doc] = await addFiles(inner.id, [file('a.txt', 'a')]);
+    await deleteDocumentPart(top.id);
+    await deleteDocumentPart(inner.id);
+    await deleteDocumentPart(doc.id);
+    await restoreDocumentPart(doc.id);
+    for (const id of [top.id, inner.id, doc.id]) expect((await phone.notes.get(id)).deletedAt).toBeNull();
+
+    await purgeDocumentPart(top.id);
+    for (const id of [top.id, inner.id, doc.id]) expect(await phone.notes.get(id)).toBeUndefined();
+    expect(await phone.files.get(doc.id)).toBeUndefined();
+    expect(await phone.tombstones.count()).toBe(3);
+  });
+
+  it('never makes a conflicted copy of a folder', async () => {
+    const folder = await createFolder('Shared');
+    const laptop = createDatabase('daybook-laptop-documents-2');
+    await Promise.all(laptop.tables.map((t) => t.clear()));
+    const cloud = createFakeCloud();
+    await syncOnce(phone, cloud.transport);
+    await syncOnce(laptop, cloud.transport);
+    await renameFolder(folder.id, 'From the phone');
+    const there = await laptop.notes.get(folder.id);
+    await laptop.notes.put({ ...there, title: 'From the laptop', updatedAt: new Date().toISOString() });
+    await syncOnce(phone, cloud.transport);
+    await syncOnce(laptop, cloud.transport);
+    await syncOnce(phone, cloud.transport);
+    for (const device of [phone, laptop]) {
+      const all = await device.notes.filter((n) => n.kind === 'folder').toArray();
+      expect(all).toHaveLength(1);
+    }
+    laptop.close();
+  });
+});

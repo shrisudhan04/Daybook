@@ -9,11 +9,24 @@ import { ExportButton } from '../components/modules/ExportButton';
 import { ModuleSearch } from '../components/modules/ModuleSearch';
 import { StatusBar } from '../components/modules/StatusBar';
 import { TableView } from '../components/modules/TableView';
+import { DocumentsView } from '../components/documents/DocumentsView';
 import { Button, IconButton } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/misc';
 import { deleteEntry, restoreEntry } from '../services/moduleService';
 import { moduleProgress, progress } from '../utils/tables';
 import { cx, plural } from '../utils/cx';
+
+/** Modules and Documents, under the page title. */
+const ViewTabs = ({ documents, onPick }) => (
+  <nav className="module-tabs" aria-label="Modules or documents">
+    <button type="button" className={cx('module-tab', !documents && 'is-active')} aria-current={!documents ? 'page' : undefined} onClick={() => onPick(false)}>
+      Modules
+    </button>
+    <button type="button" className={cx('module-tab', documents && 'is-active')} aria-current={documents ? 'page' : undefined} onClick={() => onPick(true)}>
+      Documents
+    </button>
+  </nav>
+);
 
 const byOrder = (a, b) => (a.order || 0) - (b.order || 0) || a.createdAt.localeCompare(b.createdAt);
 
@@ -34,6 +47,19 @@ export default function Modules() {
   const everything = useMemo(() => sorted.map((m) => ({ module: m, tables: tablesOf.get(m.id) })), [sorted, tablesOf]);
 
   if (loading) return <div className="page page--loading" aria-busy="true" />;
+
+  const pickView = (documents) => setParams(documents ? { view: 'documents' } : {});
+  if (params.get('view') === 'documents') {
+    return (
+      <div className="page page--modules">
+        <DocumentsView
+          folderId={params.get('folder')}
+          onOpen={(id) => setParams(id ? { view: 'documents', folder: id } : { view: 'documents' })}
+          tabs={<ViewTabs documents onPick={pickView} />}
+        />
+      </div>
+    );
+  }
 
   const selected = modules.find((m) => m.id === params.get('id'));
   const open = (id, table, row) => setParams(id ? { id, ...(table ? { table } : {}), ...(row ? { row } : {}) } : {});
@@ -56,6 +82,7 @@ export default function Modules() {
             </>
           }
         />
+        <ViewTabs documents={false} onPick={pickView} />
         {modules.length > 0 && <ModuleSearch modules={everything} placeholder="Search modules, tables and rows" onGo={goTo} />}
         {modules.length ? (
           <ul className="module-cards">

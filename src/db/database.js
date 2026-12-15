@@ -73,6 +73,9 @@ export function createDatabase(name) {
       }),
     );
 
+  // Files added under Documents stay on this device: the table never syncs (see services/documentService.js).
+  db.version(4).stores({ files: 'id' });
+
   installSyncTracking(db);
   return db;
 }

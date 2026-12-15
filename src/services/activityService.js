@@ -28,6 +28,14 @@ export const ACTIVITY_LABELS = {
   table_updated: 'Edited table',
   table_deleted: 'Moved table to trash',
   table_restored: 'Restored table',
+  folder_created: 'Added folder',
+  folder_updated: 'Edited folder',
+  folder_deleted: 'Moved folder to trash',
+  folder_restored: 'Restored folder',
+  document_created: 'Added file',
+  document_updated: 'Edited file',
+  document_deleted: 'Moved file to trash',
+  document_restored: 'Restored file',
 };
 
 /** Appends to the history log. Call inside a transaction that includes db.activity. */
