@@ -271,6 +271,31 @@ app.whenReady().then(() => {
     saveState();
     checkAlerts();
   });
+  // A Documents file opens in its own program. It is written to a temporary folder of its own; older
+  // ones are cleared when they can be (a file still open in Excel, say, stays until next time).
+  // Programs and scripts are not started this way: save a copy to run one.
+  const RUNS = /\.(exe|msi|bat|cmd|com|scr|ps1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|pif|cpl|reg|jar)$/i;
+  ipcMain.handle('files:open', async (_event, name, data) => {
+    try {
+      const safe = path.basename(name).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'file';
+      if (RUNS.test(safe)) return 'Daybook does not start programs. Save a copy to open it.';
+      const root = path.join(app.getPath('temp'), 'Daybook files');
+      for (const old of fs.existsSync(root) ? fs.readdirSync(root) : []) {
+        try {
+          fs.rmSync(path.join(root, old), { recursive: true, force: true });
+        } catch {
+          // still open in its program
+        }
+      }
+      const folder = path.join(root, String(Date.now()));
+      fs.mkdirSync(folder, { recursive: true });
+      const file = path.join(folder, safe);
+      fs.writeFileSync(file, Buffer.from(data));
+      return await shell.openPath(file);
+    } catch (err) {
+      return `The file couldn't be opened: ${err.message}`;
+    }
+  });
   ipcMain.handle('alarm:sounds', () => ({
     sounds: ALARM_SOUNDS.map(({ id, title }) => ({ id, title })),
     current: alarmSound(state.alarmSound).id,

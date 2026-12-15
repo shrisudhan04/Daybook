@@ -40,6 +40,43 @@ export async function createFolder(name, parentId = null) {
 
 export const renameFolder = (id, name) => updateNote(id, { title: cleanName(name) });
 
+/** ".pdf" of "Brief.pdf"; '' when the name has no ending. */
+export const fileEnding = (name = '') => {
+  const m = /(\.[a-z0-9]{1,8})$/i.exec(name);
+  return m && m.index > 0 ? m[1] : '';
+};
+
+/** The name to show: "Brief" for "Brief.pdf". The icon says what kind of file it is. */
+export const shownName = (name = '') => name.slice(0, name.length - fileEnding(name).length) || name;
+
+/** Renames a file; its ending (.pdf, .xlsx...) stays, so it still opens in the right program. */
+export async function renameDocument(id, name) {
+  const doc = await db.notes.get(id);
+  if (doc?.kind !== 'document' || doc.deletedAt) throw new Error('This file no longer exists.');
+  const base = (name || '').replace(/\s+/g, ' ').trim().slice(0, 190);
+  if (!base) throw new Error('Give the file a name.');
+  return updateNote(id, { title: base + fileEnding(doc.title) });
+}
+
+/**
+ * Puts another file in place of this one, of any kind. The name you gave stays; its ending changes to
+ * the new file's, and the new file is kept on this device.
+ */
+export async function replaceDocument(id, file) {
+  if (!file) throw new Error('Choose a file first.');
+  if (file.size > FILE_LIMIT) throw new Error(`"${file.name}" is larger than 25 MB.`);
+  const device = await thisDevice();
+  const data = await file.arrayBuffer();
+  return db.transaction('rw', db.notes, db.activity, db.files, async () => {
+    const doc = await db.notes.get(id);
+    if (doc?.kind !== 'document' || doc.deletedAt) throw new Error('This file no longer exists.');
+    const title = shownName(doc.title) + fileEnding(file.name || '');
+    const note = await updateNote(id, { title, fileType: file.type || '', size: file.size, device });
+    await db.files.put({ id, data, type: file.type || '' });
+    return note;
+  });
+}
+
 /** Keeps the files on this device and lists them in the folder on every device. */
 export async function addFiles(folderId, files) {
   const list = [...files];
@@ -68,6 +105,8 @@ export async function addFiles(folderId, files) {
 
 /** The file of a document, as a Blob, or null when it was added on another device. */
 export async function fileOf(document) {
+  // Replaced on another device: the copy here is the old file.
+  if (document.device && document.device !== (await thisDevice())) return null;
   const saved = await db.files.get(document.id);
   return saved ? new Blob([saved.data], { type: saved.type || document.fileType || '' }) : null;
 }

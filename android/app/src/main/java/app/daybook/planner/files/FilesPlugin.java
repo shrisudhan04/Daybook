@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.util.Base64;
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -23,7 +24,7 @@ import java.util.concurrent.Executors;
 
 /**
  * DaybookFiles: saves a file where you choose, with Android's own "save" screen (src/platform/files.js).
- * Browser downloads do nothing inside an Android app.
+ * Browser downloads do nothing inside an Android app. Also opens a file in the app that shows it.
  */
 @CapacitorPlugin(name = "DaybookFiles")
 public class FilesPlugin extends Plugin {
@@ -59,6 +60,42 @@ public class FilesPlugin extends Plugin {
             startActivityForResult(call, intent, "placeChosen");
         } catch (ActivityNotFoundException e) {
             call.reject("This phone has no app for saving files.");
+        }
+    }
+
+    /**
+     * {name, type, data: base64}: opens the file in the phone's app for it (Photos, a PDF viewer, Excel...).
+     * Rejects with code "NO_APP" when no app on the phone opens that kind of file.
+     */
+    @PluginMethod
+    public void open(PluginCall call) {
+        String name = call.getString("name");
+        String data = call.getString("data");
+        String type = call.getString("type", "");
+        if (name == null || data == null) {
+            call.reject("Nothing to open.");
+            return;
+        }
+        File folder = new File(getContext().getCacheDir(), "opened");
+        File[] old = folder.listFiles();
+        if (old != null) for (File f : old) f.delete();
+        folder.mkdirs();
+        File file = new File(folder, new File(name).getName());
+        try (OutputStream out = new FileOutputStream(file)) {
+            out.write(Base64.decode(data, Base64.DEFAULT));
+        } catch (IOException | IllegalArgumentException e) {
+            call.reject("The file couldn't be prepared: " + e.getMessage());
+            return;
+        }
+        Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+        Intent view = new Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, type == null || type.isEmpty() ? "*/*" : type)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getActivity().startActivity(view);
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("No app on this phone opens this kind of file.", "NO_APP");
         }
     }
 

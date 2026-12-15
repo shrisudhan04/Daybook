@@ -5,7 +5,7 @@ import { syncOnce } from '../src/sync/engine';
 import { createNote } from '../src/services/noteService';
 import { exportBackup } from '../src/services/backupService';
 import {
-  addFiles, createFolder, deleteDocumentPart, fileKind, fileOf, fileSize, linkItems, purgeDocumentPart, renameFolder, restoreDocumentPart, unlinkItem,
+  addFiles, createFolder, deleteDocumentPart, fileKind, fileOf, fileSize, linkItems, purgeDocumentPart, renameDocument, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
 } from '../src/services/documentService';
 import { createFakeCloud } from './fakeCloud';
 
@@ -111,5 +111,37 @@ describe('file kinds', () => {
     expect(kind('Shot.png', 'image/png')).toBe('image');
     expect(kind('notes.txt', 'text/plain')).toBe('text');
     expect(kind('thing.bin')).toBe('file');
+  });
+});
+
+describe('renaming and replacing files', () => {
+  it('shows names without the ending and keeps it on rename', async () => {
+    expect(shownName('Brief.pdf')).toBe('Brief');
+    expect(shownName('Old files.tar.gz')).toBe('Old files.tar');
+    expect(shownName('.env')).toBe('.env');
+    expect(shownName('Notes')).toBe('Notes');
+    const folder = await createFolder('Specs');
+    const [spec] = await addFiles(folder.id, [file('Spec.pdf', 'pdf text', 'application/pdf')]);
+    const renamed = await renameDocument(spec.id, '  Exemption   brief ');
+    expect(renamed.title).toBe('Exemption brief.pdf');
+    await expect(renameDocument(spec.id, '   ')).rejects.toThrow('Give the file a name.');
+  });
+
+  it('replaces a file with any kind of file and keeps the name', async () => {
+    const folder = await createFolder('Specs');
+    const [spec] = await addFiles(folder.id, [file('Spec.pdf', 'pdf text', 'application/pdf')]);
+    await renameDocument(spec.id, 'Plan');
+    const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const replaced = await replaceDocument(spec.id, file('numbers.xlsx', 'rows', xlsx));
+    expect(replaced).toMatchObject({ title: 'Plan.xlsx', fileType: xlsx, size: 4 });
+    expect(fileKind(replaced)).toBe('sheet');
+    expect(await (await fileOf(replaced)).text()).toBe('rows');
+    await expect(replaceDocument(spec.id, { name: 'big.zip', size: 26 * 1024 * 1024 })).rejects.toThrow('larger than 25 MB');
+  });
+
+  it('does not open the old copy after another device replaced it', async () => {
+    const folder = await createFolder('Specs');
+    const [spec] = await addFiles(folder.id, [file('Spec.pdf', 'pdf text', 'application/pdf')]);
+    expect(await fileOf({ ...spec, device: 'another-device' })).toBeNull();
   });
 });

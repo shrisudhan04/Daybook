@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ChevronRight, Download, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, FileUp, Folder, FolderPlus, Link2, NotebookPen, Pencil, Search, Table2, Trash2, Users, X,
+  ChevronRight, Download, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, Replace, FileUp, Folder, FolderPlus, Link2, NotebookPen, Pencil, Search, Table2, Trash2, Users, X,
 } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useToast } from '../../context/ToastContext';
@@ -13,9 +13,9 @@ import { Modal } from '../ui/Modal';
 import { FormDialog } from '../modules/FormDialog';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import {
-  addFiles, createFolder, deleteDocumentPart, FILE_KIND_NAMES, fileKind, fileOf, fileSize, FOLDER_NAME_LIMIT, linkItems, renameFolder, restoreDocumentPart, unlinkItem,
+  addFiles, createFolder, deleteDocumentPart, FILE_KIND_NAMES, fileKind, fileOf, fileSize, FOLDER_NAME_LIMIT, linkItems, renameDocument, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
 } from '../../services/documentService';
-import { saveFile, safeFileName } from '../../platform/files';
+import { openFile as openInApp, saveFile, safeFileName } from '../../platform/files';
 import { platform } from '../../platform/alerts';
 import { noteTitle } from '../../utils/notes';
 import { meetingTitle } from '../../utils/meetings';
@@ -27,7 +27,7 @@ const FILE_ICONS = {
 const ITEM_ICONS = { note: NotebookPen, meeting: Users, table: Table2 };
 const byName = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true });
 
-function NameDialog({ title, saveLabel, start = '', onSave, onClose }) {
+function NameDialog({ title, saveLabel, start = '', placeholder = 'Project, service, year…', limit = FOLDER_NAME_LIMIT, onSave, onClose }) {
   const [name, setName] = useState(start);
   return (
     <FormDialog title={title} saveLabel={saveLabel} ready={!!name.trim()} onClose={onClose} onSave={() => onSave(name)}>
@@ -35,8 +35,8 @@ function NameDialog({ title, saveLabel, start = '', onSave, onClose }) {
         <input
           className="input input--title"
           value={name}
-          maxLength={FOLDER_NAME_LIMIT}
-          placeholder="Project, service, year…"
+          maxLength={limit}
+          placeholder={placeholder}
           onChange={(e) => setName(e.target.value)}
           data-autofocus
         />
@@ -112,6 +112,9 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
   const toast = useToast();
   const navigate = useNavigate();
   const fileInput = useRef(null);
+  const replaceInput = useRef(null);
+  const [replacing, setReplacing] = useState(null); // the file a new one goes in place of
+  const [renaming, setRenaming] = useState(null); // the file being renamed
   const [dialog, setDialog] = useState(null); // 'folder' | 'rename' | 'pick'
   const [over, setOver] = useState(false);
   const [query, setQuery] = useState('');
@@ -196,17 +199,24 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
     }
   };
 
+  // A tap opens the file in the app for it; when nothing here opens that kind of file, it is saved instead.
   const openFile = async (doc) => {
     try {
       const blob = await fileOf(doc);
       if (!blob) return toast.push({ message: 'This file was added on another device, so it is only kept there.' });
-      const kind = fileKind(doc);
-      if (platform === 'web' && (kind === 'pdf' || kind === 'image')) {
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener');
-        setTimeout(() => URL.revokeObjectURL(url), 60_000);
-        return undefined;
-      }
+      if (await openInApp(blob, safeFileName(doc.title))) return undefined;
+      const saved = await saveFile(blob, safeFileName(doc.title));
+      if (saved) toast.success('Saved a copy.');
+    } catch (err) {
+      fail(err);
+    }
+    return undefined;
+  };
+
+  const saveCopy = async (doc) => {
+    try {
+      const blob = await fileOf(doc);
+      if (!blob) return toast.push({ message: 'This file was added on another device, so it is only kept there.' });
       const saved = await saveFile(blob, safeFileName(doc.title));
       if (saved) toast.success('Saved a copy.');
     } catch (err) {
@@ -254,20 +264,31 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
             <Icon size={20} aria-hidden />
           </span>
           <span className="docs-row__text">
-            <span className="docs-row__name">{d.title}</span>
+            <span className="docs-row__name">{shownName(d.title)}</span>
             <span className="docs-row__meta">{[FILE_KIND_NAMES[kind], fileSize(d.size), where].filter(Boolean).join(' · ')}</span>
           </span>
         </button>
-        <IconButton tip size={16} icon={Download} label={`Save a copy of ${d.title}`} onClick={() => openFile(d)} />
+        <IconButton tip size={16} icon={Pencil} label={`Rename ${shownName(d.title)}`} onClick={() => setRenaming(d)} />
+        <IconButton
+          tip
+          size={16}
+          icon={Replace}
+          label={`Replace ${shownName(d.title)} with another file`}
+          onClick={() => {
+            setReplacing(d);
+            replaceInput.current.click();
+          }}
+        />
+        <IconButton tip size={16} icon={Download} label={`Save a copy of ${shownName(d.title)}`} onClick={() => saveCopy(d)} />
         <IconButton
           tip
           size={16}
           icon={Trash2}
           tone="danger"
-          label={`Delete ${d.title}`}
+          label={`Delete ${shownName(d.title)}`}
           onClick={() =>
             deleteDocumentPart(d.id)
-              .then(() => withUndo(`Moved "${d.title}" to trash.`, d.id))
+              .then(() => withUndo(`Moved "${shownName(d.title)}" to trash.`, d.id))
               .catch(fail)
           }
         />
@@ -334,6 +355,20 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
         {query && <IconButton size={14} icon={X} label="Clear search" onClick={() => setQuery('')} />}
       </label>
 
+      <input
+        ref={replaceInput}
+        type="file"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files[0];
+          e.target.value = '';
+          if (!file || !replacing) return;
+          replaceDocument(replacing.id, file)
+            .then(() => toast.success(`Replaced "${shownName(replacing.title)}".`))
+            .catch(fail)
+            .finally(() => setReplacing(null));
+        }}
+      />
       <input
         ref={fileInput}
         type="file"
@@ -430,6 +465,17 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           onSave={async (name) => {
             await createFolder(name, here);
           }}
+        />
+      )}
+      {renaming && (
+        <NameDialog
+          title="Rename file"
+          saveLabel="Save"
+          start={shownName(renaming.title)}
+          placeholder="File name"
+          limit={190}
+          onClose={() => setRenaming(null)}
+          onSave={(name) => renameDocument(renaming.id, name)}
         />
       )}
       {dialog === 'rename' && current && (

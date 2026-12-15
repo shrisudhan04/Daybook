@@ -36,3 +36,32 @@ export async function saveFile(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   return null;
 }
+
+const desktop = typeof window !== 'undefined' ? window.daybookDesktop : undefined;
+
+/**
+ * Opens a file in the app that shows it: on a phone the phone's app for it, on Windows the program
+ * Windows uses for that kind of file, in a browser a new tab for what browsers show (pictures, PDFs,
+ * text, video, sound). Returns false when nothing here can open it, so the caller can offer to save it.
+ */
+export async function openFile(blob, name) {
+  if (files) {
+    try {
+      await files.open({ name, type: blob.type, data: await toBase64(blob) });
+      return true;
+    } catch (err) {
+      if (err?.code === 'NO_APP') return false;
+      throw err;
+    }
+  }
+  if (desktop?.openFile) {
+    const problem = await desktop.openFile(name, await blob.arrayBuffer());
+    if (problem) throw new Error(problem);
+    return true;
+  }
+  if (!/^(image|video|audio|text)\//.test(blob.type) && blob.type !== 'application/pdf') return false;
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return true;
+}

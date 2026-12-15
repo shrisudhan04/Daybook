@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('daybookDesktop', {
   /** The Windows alarm sounds to choose from, and the one in use. */
   alarmSounds: () => ipcRenderer.invoke('alarm:sounds'),
   setAlarmSound: (id) => ipcRenderer.invoke('alarm:set-sound', id),
+  /** Opens a Documents file in the program Windows uses for it. Resolves with an error message, or '' when it opened. */
+  openFile: (name, data) => ipcRenderer.invoke('files:open', String(name), data),
   /** Calls back when Daybook is opened from the tray, the desktop or its icon after its window was closed. */
   onOpened(callback) {
     const handler = () => callback();
