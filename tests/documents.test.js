@@ -5,7 +5,7 @@ import { syncOnce } from '../src/sync/engine';
 import { createNote } from '../src/services/noteService';
 import { exportBackup } from '../src/services/backupService';
 import {
-  addFiles, createFolder, deleteDocumentPart, fileKind, fileOf, fileSize, linkItems, purgeDocumentPart, renameDocument, uploadPendingFiles, cloudPath, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
+  addFiles, addLink, changeLink, linkFileType, createFolder, deleteDocumentPart, fileKind, fileOf, fileSize, linkItems, purgeDocumentPart, renameDocument, uploadPendingFiles, cloudPath, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
 } from '../src/services/documentService';
 import { createFakeCloud } from './fakeCloud';
 
@@ -208,5 +208,45 @@ describe('files in the cloud', () => {
     await purgeDocumentPart(folder.id, store);
     expect(store.kept.size).toBe(0);
     expect(await phone.notes.get(spec.id)).toBeUndefined();
+  });
+});
+
+describe('online links', () => {
+  it('knows Excel, Word and slides from their links', () => {
+    expect(fileKind({ fileType: linkFileType('https://contoso.sharepoint.com/:x:/g/personal/a/EaBc?e=1') })).toBe('sheet');
+    expect(fileKind({ fileType: linkFileType('https://1drv.ms/x/s!AbC') })).toBe('sheet');
+    expect(fileKind({ fileType: linkFileType('https://onedrive.live.com/edit.aspx?resid=1&app=Excel') })).toBe('sheet');
+    expect(fileKind({ fileType: linkFileType('https://docs.google.com/spreadsheets/d/abc/edit') })).toBe('sheet');
+    expect(fileKind({ fileType: linkFileType('https://docs.google.com/document/d/abc/edit') })).toBe('word');
+    expect(fileKind({ fileType: linkFileType('https://www.dropbox.com/scl/fi/x/Budget.xlsx?dl=0') })).toBe('sheet');
+    expect(fileKind({ fileType: linkFileType('https://contoso.sharepoint.com/:p:/s/team/Deck') })).toBe('slides');
+  });
+
+  it('keeps only the link, which syncs, and can be renamed and pointed elsewhere', async () => {
+    const folder = await createFolder('Money');
+    await expect(addLink(folder.id, { url: 'javascript:alert(1)' })).rejects.toThrow('https://');
+    await expect(addLink(folder.id, { url: 'not a link' })).rejects.toThrow('https://');
+    const named = await addLink(folder.id, { url: 'https://www.dropbox.com/scl/fi/x/Budget%202027.xlsx?dl=0' });
+    expect(named.title).toBe('Budget 2027');
+    expect(fileKind(named)).toBe('sheet');
+    const sheet = await addLink(folder.id, { url: 'docs.google.com/spreadsheets/d/abc/edit', name: ' Plan v1.2 ' });
+    expect(sheet.link).toBe('https://docs.google.com/spreadsheets/d/abc/edit');
+    expect(sheet.title).toBe('Plan v1.2');
+    expect(await phone.files.count()).toBe(0); // nothing copied
+
+    await renameDocument(sheet.id, 'Plan v2');
+    expect((await phone.notes.get(sheet.id)).title).toBe('Plan v2'); // no ending kept or added
+    await changeLink(sheet.id, 'https://docs.google.com/document/d/xyz/edit');
+    expect(fileKind(await phone.notes.get(sheet.id))).toBe('word');
+
+    const laptop = createDatabase('daybook-laptop-links');
+    await Promise.all(laptop.tables.map((t) => t.clear()));
+    const cloud = createFakeCloud();
+    await syncOnce(phone, cloud.transport);
+    await syncOnce(laptop, cloud.transport);
+    const there = await laptop.notes.get(sheet.id);
+    expect(there.link).toBe('https://docs.google.com/document/d/xyz/edit');
+    expect(there.folderId).toBe(folder.id);
+    laptop.close();
   });
 });

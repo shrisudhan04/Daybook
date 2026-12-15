@@ -57,7 +57,7 @@ export async function renameDocument(id, name) {
   if (doc?.kind !== 'document' || doc.deletedAt) throw new Error('This file no longer exists.');
   const base = (name || '').replace(/\s+/g, ' ').trim().slice(0, 190);
   if (!base) throw new Error('Give the file a name.');
-  return updateNote(id, { title: base + fileEnding(doc.title) });
+  return updateNote(id, { title: doc.link ? base : base + fileEnding(doc.title) });
 }
 
 /**
@@ -78,6 +78,85 @@ export async function replaceDocument(id, file) {
     await db.files.put({ id, data, type: file.type || '', version: fileVersion, uploaded: false });
     return note;
   });
+}
+
+// What an online file is, from its address: a type that fileKind understands.
+const LINK_TYPES = {
+  sheet: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  word: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  slides: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  pdf: 'application/pdf',
+};
+export function linkFileType(url) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return '';
+  }
+  const path = decodeURIComponent(u.pathname + u.search).toLowerCase();
+  const host = u.hostname.toLowerCase();
+  if (host === 'docs.google.com') {
+    if (path.startsWith('/spreadsheets')) return LINK_TYPES.sheet;
+    if (path.startsWith('/document')) return LINK_TYPES.word;
+    if (path.startsWith('/presentation')) return LINK_TYPES.slides;
+  }
+  // SharePoint and OneDrive share links: /:x:/ (1drv.ms/x/ when short) Excel, /:w:/ Word, /:p:/ PowerPoint, /:b:/ PDF.
+  const share = /\/:([xwpb]):\//.exec(path) || (host === '1drv.ms' && /^\/([xwpb])\//.exec(path));
+  if (share) return { x: LINK_TYPES.sheet, w: LINK_TYPES.word, p: LINK_TYPES.slides, b: LINK_TYPES.pdf }[share[1]];
+  if (/\.(xlsx?|xlsm|csv|ods)\b/.test(path) || /app=excel|\/excel\b|ithint=file%2cxlsx|ithint=file,xlsx/.test(path)) return LINK_TYPES.sheet;
+  if (/\.(docx?|odt|rtf)\b/.test(path) || /app=word/.test(path)) return LINK_TYPES.word;
+  if (/\.(pptx?|odp)\b/.test(path) || /app=powerpoint/.test(path)) return LINK_TYPES.slides;
+  if (/\.pdf\b/.test(path)) return LINK_TYPES.pdf;
+  return '';
+}
+
+/** The address as typed, checked: https only, nothing else that could run. */
+function cleanLink(url) {
+  const text = (url || '').trim();
+  let u;
+  try {
+    u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`);
+  } catch {
+    throw new Error('Paste the full link to the file, starting with https://');
+  }
+  if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) throw new Error('Paste the full link to the file, starting with https://');
+  return u.href;
+}
+
+/** A name for a link when none is given: the file's name in the address, or the site. */
+export function linkName(url) {
+  try {
+    const u = new URL(url);
+    const last = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || '');
+    if (/\.[a-z0-9]{2,5}$/i.test(last) && last.length < 120) return last.replace(/\.[a-z0-9]{2,5}$/i, '');
+    if (u.hostname === 'docs.google.com') return 'Google file';
+    return u.hostname.replace(/^www\./, '');
+  } catch {
+    return 'Online file';
+  }
+}
+
+/**
+ * Lists an online file (OneDrive, SharePoint, Google Drive, Dropbox...) by its link. Nothing is copied: opening it
+ * opens the file where it lives, so it is always the latest version, whoever changed it.
+ */
+export async function addLink(folderId, { url, name }) {
+  const link = cleanLink(url);
+  const title = (name || '').replace(/\s+/g, ' ').trim().slice(0, 190) || linkName(link);
+  return db.transaction('rw', db.notes, db.activity, async () => {
+    const folder = await db.notes.get(folderId);
+    if (folder?.kind !== 'folder' || folder.deletedAt) throw new Error('This folder no longer exists.');
+    return createNote({ title, kind: 'document', extra: { folderId, link, fileType: linkFileType(link), size: 0 } });
+  });
+}
+
+/** Points a link at another address. */
+export async function changeLink(id, url) {
+  const doc = await db.notes.get(id);
+  if (doc?.kind !== 'document' || !doc.link || doc.deletedAt) throw new Error('This link no longer exists.');
+  const link = cleanLink(url);
+  return updateNote(id, { link, fileType: linkFileType(link) });
 }
 
 /** Keeps the files on this device and lists them in the folder on every device. */

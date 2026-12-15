@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Check, ChevronRight, Download, ListChecks, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, Replace, FileUp, Folder, FolderPlus, Link2, NotebookPen, Pencil, Search, Table2, Trash2, Users, X,
+  Check, ChevronRight, Copy, Download, Globe, ListChecks, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, Replace, FileUp, Folder, FolderPlus, Link2, NotebookPen, Pencil, Search, Table2, Trash2, Users, X,
 } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useToast } from '../../context/ToastContext';
@@ -15,7 +15,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { RowMenu } from '../modules/TableView';
 import { cloudFiles, getSyncState } from '../../sync/syncService';
 import {
-  addFiles, createFolder, deleteDocumentPart, FILE_KIND_NAMES, fileKind, fileOf, fileSize, FOLDER_NAME_LIMIT, linkItems, renameDocument, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
+  addFiles, addLink, changeLink, createFolder, deleteDocumentPart, FILE_KIND_NAMES, fileKind, fileOf, fileSize, FOLDER_NAME_LIMIT, linkItems, renameDocument, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
 } from '../../services/documentService';
 import { openFile as openInApp, saveFile, safeFileName } from '../../platform/files';
 import { platform } from '../../platform/alerts';
@@ -43,6 +43,36 @@ function NameDialog({ title, saveLabel, start = '', placeholder = 'Project, serv
           data-autofocus
         />
       </Field>
+    </FormDialog>
+  );
+}
+
+/** Adds an online file by its link, or points one at another address. */
+function LinkDialog({ title, saveLabel, start, onSave, onClose }) {
+  const [url, setUrl] = useState(start?.link || '');
+  const [name, setName] = useState('');
+  return (
+    <FormDialog title={title} saveLabel={saveLabel} ready={!!url.trim()} onClose={onClose} onSave={() => onSave({ url, name })}>
+      <p className="hint docs-link-intro">
+        Paste the share link of a file in OneDrive, SharePoint, Google Drive or Dropbox. Onedesk keeps only the link, so
+        it always opens the latest version, with every change made online.
+      </p>
+      <Field label="Link">
+        <input
+          className="input"
+          type="url"
+          inputMode="url"
+          value={url}
+          placeholder="https://…"
+          onChange={(e) => setUrl(e.target.value)}
+          data-autofocus
+        />
+      </Field>
+      {!start && (
+        <Field label="Name" hint="Leave it empty to use the file's name from the link.">
+          <input className="input" value={name} maxLength={190} placeholder="Budget 2027" onChange={(e) => setName(e.target.value)} />
+        </Field>
+      )}
     </FormDialog>
   );
 }
@@ -230,6 +260,20 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
     return undefined;
   };
 
+  // An online file opens where it lives (the Excel app or the browser), so it is always the latest version.
+  const openLink = (doc) => {
+    window.open(doc.link, '_blank', 'noopener');
+  };
+
+  const copyLink = async (doc) => {
+    try {
+      await navigator.clipboard.writeText(doc.link);
+      toast.success('Link copied.');
+    } catch {
+      toast.push({ message: "Couldn't copy the link here." });
+    }
+  };
+
   const saveCopy = async (doc) => {
     try {
       const blob = await getFile(doc);
@@ -273,21 +317,31 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
 
   const fileRow = (d, where) => {
     const kind = fileKind(d);
-    const Icon = FILE_ICONS[kind];
-    const name = shownName(d.title);
+    const Icon = d.link && kind === 'file' ? Globe : FILE_ICONS[kind];
+    const name = d.link ? d.title : shownName(d.title);
     const isPicked = selecting && picked.has(d.id);
     const actions = [
       { icon: Pencil, label: 'Rename', tip: `Rename ${name}`, onClick: () => setRenaming(d) },
-      {
-        icon: Replace,
-        label: 'Replace with another file',
-        tip: `Replace ${name} with another file`,
-        onClick: () => {
-          setReplacing(d);
-          replaceInput.current.click();
-        },
-      },
-      { icon: Download, label: 'Save a copy', tip: `Save a copy of ${name}`, onClick: () => saveCopy(d) },
+      ...(d.link
+        ? [
+            { icon: Globe, label: 'Change link', tip: `Change the link of ${name}`, onClick: () => setDialog({ changeLink: d }) },
+            { icon: Copy, label: 'Copy link', tip: `Copy the link of ${name}`, onClick: () => copyLink(d) },
+          ]
+        : []),
+      ...(d.link
+        ? []
+        : [
+            {
+              icon: Replace,
+              label: 'Replace with another file',
+              tip: `Replace ${name} with another file`,
+              onClick: () => {
+                setReplacing(d);
+                replaceInput.current.click();
+              },
+            },
+            { icon: Download, label: 'Save a copy', tip: `Save a copy of ${name}`, onClick: () => saveCopy(d) },
+          ]),
       {
         icon: Trash2,
         label: 'Delete',
@@ -306,7 +360,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           className="docs-row"
           aria-pressed={selecting ? isPicked : undefined}
           aria-label={selecting ? `Select ${name}` : undefined}
-          onClick={() => (selecting ? pick(d.id) : openFile(d))}
+          onClick={() => (selecting ? pick(d.id) : d.link ? openLink(d) : openFile(d))}
         >
           {selecting && (
             <span className="docs-check" aria-hidden>
@@ -318,7 +372,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           </span>
           <span className="docs-row__text">
             <span className="docs-row__name">{name}</span>
-            <span className="docs-row__meta">{fetching === d.id ? 'Getting it from the cloud…' : [FILE_KIND_NAMES[kind], fileSize(d.size), where].filter(Boolean).join(' · ')}</span>
+            <span className="docs-row__meta">{fetching === d.id ? 'Getting it from the cloud…' : [d.link && kind === 'file' ? 'Online' : FILE_KIND_NAMES[kind], d.link ? 'Online link' : fileSize(d.size), where].filter(Boolean).join(' · ')}</span>
           </span>
         </button>
         {!selecting && (
@@ -406,6 +460,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
             {current && <IconButton tip size={18} icon={Link2} label="Add from Onedesk" onClick={() => setDialog('pick')} />}
             {current && files.length > 0 && <IconButton tip size={18} icon={ListChecks} label="Select files" onClick={startSelecting} />}
             {current && <IconButton tip size={18} icon={FileUp} label="Add files" onClick={() => fileInput.current.click()} />}
+            {current && <IconButton tip size={18} icon={Globe} label="Add an online file by its link" onClick={() => setDialog('link')} />}
             <IconButton tip size={18} icon={FolderPlus} label="New folder" onClick={() => setDialog('folder')} />
           </>
         }
@@ -499,6 +554,11 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
                   </Button>
                 )}
                 {current && (
+                  <Button icon={Globe} onClick={() => setDialog('link')}>
+                    Add link
+                  </Button>
+                )}
+                {current && (
                   <Button icon={Link2} onClick={() => setDialog('pick')}>
                     Add from Onedesk
                   </Button>
@@ -534,7 +594,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           })}
         </ul>
       )}
-      {!q && current && files.some((d) => d.size != null) && (
+      {!q && current && files.some((d) => d.size != null && !d.link) && (
         <p className="hint docs-note">
           {getSyncState().user
             ? 'Files are kept in your cloud too, so your other devices can open them.'
@@ -561,11 +621,25 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           }}
         />
       )}
+      {dialog === 'link' && current && (
+        <LinkDialog
+          title={`Add a link in ${current.title}`}
+          saveLabel="Add link"
+          onClose={() => setDialog(null)}
+          onSave={async (v) => {
+            await addLink(current.id, v);
+            toast.success('Link added. It opens the latest version of the file.');
+          }}
+        />
+      )}
+      {dialog?.changeLink && (
+        <LinkDialog title="Change link" saveLabel="Save" start={dialog.changeLink} onClose={() => setDialog(null)} onSave={({ url }) => changeLink(dialog.changeLink.id, url)} />
+      )}
       {renaming && (
         <NameDialog
           title="Rename file"
           saveLabel="Save"
-          start={shownName(renaming.title)}
+          start={renaming.link ? renaming.title : shownName(renaming.title)}
           placeholder="File name"
           limit={190}
           onClose={() => setRenaming(null)}
