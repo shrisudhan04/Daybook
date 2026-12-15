@@ -135,7 +135,6 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
     };
     return folders.filter((f) => check(f));
   }, [folders]);
-  const liveIds = useMemo(() => new Set(live.map((f) => f.id)), [live]);
 
   const everything = useMemo(() => {
     const moduleName = new Map(modules.map((m) => [m.id, m.title]));
@@ -164,26 +163,18 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
   };
 
   const isEmpty = (f) => !live.some((c) => c.parentId === f.id) && !documents.some((d) => d.folderId === f.id) && !(f.items || []).some((id) => itemById.has(id));
-  const pathOf = (id) => {
-    const names = [];
-    for (let f = live.find((p) => p.id === id); f; f = live.find((p) => p.id === f.parentId)) names.unshift(f.title);
-    return ['Documents', ...names].join(' › ');
-  };
   const open = (id) => {
     setQuery('');
     onOpen(id);
   };
 
-  // Search looks in every folder, not just the open one.
+  // Search looks only in the open folder (at the top: the top folders), by the names as shown.
   const q = query.trim().toLowerCase();
-  const found = useMemo(() => {
-    if (!q) return null;
-    const hit = (t) => (t || '').toLowerCase().includes(q);
-    return {
-      folders: live.filter((f) => hit(f.title)).sort(byName),
-      files: documents.filter((d) => liveIds.has(d.folderId) && hit(d.title)).sort(byName),
-    };
-  }, [q, live, liveIds, documents]);
+  const hit = (name) => !q || (name || '').toLowerCase().includes(q);
+  const shownFolders = subfolders.filter((f) => hit(f.title));
+  const shownFiles = files.filter((d) => hit(shownName(d.title)));
+  const shownItems = items.filter((i) => hit(i.name));
+  const nothingFound = !!q && !shownFolders.length && !shownFiles.length && !shownItems.length;
 
   const fail = (err) => toast.error(err.message);
   const withUndo = (message, id) =>
@@ -347,8 +338,8 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
         <input
           className="input input--bare"
           value={query}
-          placeholder="Search all folders and files"
-          aria-label="Search all folders and files"
+          placeholder={current ? `Search in ${current.title}` : 'Search folders'}
+          aria-label={current ? `Search in ${current.title}` : 'Search folders'}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
         />
@@ -380,19 +371,12 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
         }}
       />
 
-      {found ? (
-        found.folders.length || found.files.length ? (
-          <ul className="docs-list" aria-label="Search results">
-            {found.folders.map((f) => folderRow(f, `${pathOf(f.parentId)} · ${countIn(f)}`))}
-            {found.files.map((d) => fileRow(d, pathOf(d.folderId)))}
-          </ul>
-        ) : (
-          <div className="module-empty">
-            <EmptyState icon={Search} title="Nothing found" compact>
-              No folder or file has "{query.trim()}" in its name.
-            </EmptyState>
-          </div>
-        )
+      {nothingFound ? (
+        <div className="module-empty">
+          <EmptyState icon={Search} title="Nothing found" compact>
+            {current ? `Nothing in this folder has "${query.trim()}" in its name.` : `No folder has "${query.trim()}" in its name.`}
+          </EmptyState>
+        </div>
       ) : empty ? (
         <div className="module-empty">
           <EmptyState
@@ -423,9 +407,9 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
         </div>
       ) : (
         <ul className="docs-list">
-          {subfolders.map((f) => folderRow(f, countIn(f)))}
-          {files.map((d) => fileRow(d))}
-          {items.map((i) => {
+          {shownFolders.map((f) => folderRow(f, countIn(f)))}
+          {shownFiles.map((d) => fileRow(d))}
+          {shownItems.map((i) => {
             const Icon = ITEM_ICONS[i.type];
             return (
               <li key={i.id} className="docs-item">
@@ -444,7 +428,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           })}
         </ul>
       )}
-      {!found && current && files.some((d) => d.size != null) && (
+      {!q && current && files.some((d) => d.size != null) && (
         <p className="hint docs-note">Files are kept on the device they were added on. Your other devices show their names.</p>
       )}
 
