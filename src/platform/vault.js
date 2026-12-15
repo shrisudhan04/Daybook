@@ -82,3 +82,34 @@ export async function copyText(text) {
   if (vault) await vault.copy({ text, sensitive: false });
   else await navigator.clipboard.writeText(text);
 }
+
+// Filling logins in Chrome and other apps on the phone (vault/FillService.java).
+
+/** { supported, enabled, saved }: the phone can fill, Onedesk is its autofill service, logins are kept for it. */
+export async function fillStatus() {
+  if (!vault) return { supported: false, enabled: false, saved: false };
+  try {
+    return await vault.fillStatus();
+  } catch {
+    return { supported: false, enabled: false, saved: false };
+  }
+}
+
+/** Opens Android's choice of autofill service. Resolves 'choice', or 'settings' where the phone has no such page. */
+export async function openFillSettings() {
+  const { opened } = await vault.openFillSettings();
+  return opened;
+}
+
+/** Keeps the logins, scrambled behind the fingerprint, for filling. Replaces the ones kept before. */
+export async function keepLoginsForFilling(logins) {
+  if (!vault) return;
+  await vault.setFillLogins({
+    logins: logins.map((l) => ({ name: l.name || '', url: l.url || '', username: l.username || '', password: l.password || '' })),
+  });
+}
+
+/** Removes the logins kept for filling. */
+export async function stopFilling() {
+  await vault?.clearFillLogins();
+}

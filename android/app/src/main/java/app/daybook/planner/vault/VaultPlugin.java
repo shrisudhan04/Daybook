@@ -2,21 +2,27 @@ package app.daybook.planner.vault;
 
 import android.content.ClipData;
 import android.content.ClipDescription;
+import android.content.ActivityNotFoundException;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.PersistableBundle;
+import android.provider.Settings;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import android.view.WindowManager;
+import android.view.autofill.AutofillManager;
 import androidx.annotation.NonNull;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.FragmentActivity;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -205,6 +211,67 @@ public class VaultPlugin extends Plugin {
                 .build();
             prompt.authenticate(info, new BiometricPrompt.CryptoObject(cipher));
         });
+    }
+
+    // Filling logins in Chrome and other apps (FillService).
+
+    /** {supported, enabled, saved}: whether the phone can, Onedesk is the chosen autofill service, logins are kept. */
+    @PluginMethod
+    public void fillStatus(PluginCall call) {
+        JSObject out = new JSObject();
+        boolean supported = false;
+        boolean enabled = false;
+        try {
+            AutofillManager autofill = getContext().getSystemService(AutofillManager.class);
+            supported = autofill != null && autofill.isAutofillSupported();
+            enabled = supported && autofill.hasEnabledAutofillServices();
+        } catch (Exception ignored) {
+            // treated as not supported
+        }
+        out.put("supported", supported);
+        out.put("enabled", enabled);
+        out.put("saved", FillStore.has(getContext()));
+        call.resolve(out);
+    }
+
+    /** Opens Android's choice of autofill service, with Onedesk offered; the phone's settings where that isn't there. */
+    @PluginMethod
+    public void openFillSettings(PluginCall call) {
+        JSObject out = new JSObject();
+        try {
+            Intent ask = new Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE)
+                .setData(Uri.parse("package:" + getContext().getPackageName()));
+            getActivity().startActivity(ask);
+            out.put("opened", "choice");
+        } catch (ActivityNotFoundException e) {
+            getActivity().startActivity(new Intent(Settings.ACTION_SETTINGS));
+            out.put("opened", "settings");
+        }
+        call.resolve(out);
+    }
+
+    /** {logins: [{name, url, username, password}]}: keeps them scrambled for filling, replacing the ones before. */
+    @PluginMethod
+    public void setFillLogins(PluginCall call) {
+        JSArray logins = call.getArray("logins");
+        if (logins == null) {
+            call.reject("No logins.");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                FillStore.save(getContext(), logins);
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Couldn't keep the logins for filling.", "FAILED", e);
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void clearFillLogins(PluginCall call) {
+        FillStore.clear(getContext());
+        call.resolve();
     }
 
     /** {on}: no screenshots, screen recording or recent-apps preview while on. */

@@ -71,8 +71,12 @@ import {
   canUseFingerprint,
   copySecret,
   copyText,
+  fillStatus,
   fingerprintIsOn,
+  keepLoginsForFilling,
   keyFromFingerprint,
+  openFillSettings,
+  stopFilling,
   turnOffFingerprint,
   turnOnFingerprint,
 } from '../platform/vault';
@@ -104,6 +108,27 @@ function SyncLine() {
   return (
     <p className="hint pw-notice">
       <Cloud size={14} aria-hidden /> Synced, still scrambled, with your other devices.
+    </p>
+  );
+}
+
+/** On the phone: Onedesk filling logins in Chrome and other apps, and how to turn it on. */
+function FillLine({ fill, onTurnOn }) {
+  if (!fill.supported) return null;
+  if (!fill.enabled) {
+    return (
+      <p className="hint pw-notice">
+        <KeyRound size={14} aria-hidden /> Fill your logins in Chrome and other apps.{' '}
+        <button type="button" className="link pw-gate__forgot" onClick={onTurnOn}>
+          Turn on
+        </button>
+      </p>
+    );
+  }
+  return (
+    <p className="hint pw-notice">
+      <KeyRound size={14} aria-hidden /> Fills your logins in Chrome and other apps: tap the username box, then Fill with Onedesk. In
+      Chrome, also turn on Settings → Autofill services → Autofill using another service.
     </p>
   );
 }
@@ -333,6 +358,30 @@ export default function Passwords() {
     fingerprintIsOn().then(setFingerprint);
   }, [vault.unlocked]);
 
+  // Filling logins in other apps (phone): checked again when coming back from Android's settings.
+  const [fill, setFill] = useState({ supported: false, enabled: false, saved: false });
+  useEffect(() => {
+    const check = () => fillStatus().then(setFill);
+    check();
+    const back = () => document.visibilityState === 'visible' && check();
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, []);
+  // Turned off in Android's settings: the logins kept for it go.
+  useEffect(() => {
+    if (fill.supported && !fill.enabled && fill.saved) stopFilling().then(() => setFill((f) => ({ ...f, saved: false })));
+  }, [fill]);
+  const turnOnFilling = async () => {
+    try {
+      const opened = await openFillSettings();
+      if (opened === 'settings') {
+        toast.push({ message: 'In Settings, find Passwords & autofill (or Autofill service) and choose Onedesk.', duration: 9000 });
+      }
+    } catch (err) {
+      toast.error(err.message || "Couldn't open the phone's settings.");
+    }
+  };
+
   // Opened again whenever a login changes here or arrives from another device; forgotten when locked.
   useEffect(() => {
     if (!vault.unlocked) {
@@ -342,12 +391,23 @@ export default function Passwords() {
     }
     let live = true;
     Promise.all([openLogins(), openIds()])
-      .then(([l, i]) => live && setOpened({ logins: l.logins, ids: i.ids, unreadable: l.unreadable + i.unreadable }))
+      .then(([l, i]) => {
+        if (!live) return;
+        setOpened({ logins: l.logins, ids: i.ids, unreadable: l.unreadable + i.unreadable, ready: true });
+      })
       .catch(() => {});
     return () => {
       live = false;
     };
   }, [vault.unlocked, rows]);
+  // The logins, as they are now, kept behind the fingerprint for filling in other apps.
+  useEffect(() => {
+    if (!vault.unlocked || !fill.enabled || !opened.ready) return;
+    keepLoginsForFilling(opened.logins)
+      .then(() => setFill((f) => (f.saved ? f : { ...f, saved: true })))
+      .catch((err) => toast.error(err.message || "Couldn't keep your logins for filling."));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vault.unlocked, fill.enabled, opened]);
 
   const { logins, ids, unreadable } = opened;
   const reused = useMemo(() => reusedIds(logins), [logins]);
@@ -547,6 +607,7 @@ export default function Passwords() {
       />
       <div className="pw-page">
         <SyncLine />
+        <FillLine fill={fill} onTurnOn={turnOnFilling} />
         {unreadable > 0 && (
           <p className="hint pw-notice">
             <TriangleAlert size={14} aria-hidden /> {plural(unreadable, 'item')} came from Passwords set up separately on another
