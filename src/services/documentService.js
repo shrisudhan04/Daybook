@@ -130,6 +130,8 @@ export function linkName(url) {
     const u = new URL(url);
     const last = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || '');
     if (/\.[a-z0-9]{2,5}$/i.test(last) && last.length < 120) return last.replace(/\.[a-z0-9]{2,5}$/i, '');
+    const kind = fileKind({ fileType: linkFileType(url) });
+    if (kind !== 'file') return `${FILE_KIND_NAMES[kind]} file`;
     if (u.hostname === 'docs.google.com') return 'Google file';
     return u.hostname.replace(/^www\./, '');
   } catch {

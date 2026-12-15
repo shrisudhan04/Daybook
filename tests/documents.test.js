@@ -231,6 +231,8 @@ describe('online links', () => {
     expect(fileKind(named)).toBe('sheet');
     const sheet = await addLink(folder.id, { url: 'docs.google.com/spreadsheets/d/abc/edit', name: ' Plan v1.2 ' });
     expect(sheet.link).toBe('https://docs.google.com/spreadsheets/d/abc/edit');
+    const share = await addLink(folder.id, { url: 'https://example-my.sharepoint.com/:x:/g/personal/someone/cQob1h-WPFN?e=1' });
+    expect([share.title, fileKind(share)]).toEqual(['Excel file', 'sheet']);
     expect(sheet.title).toBe('Plan v1.2');
     expect(await phone.files.count()).toBe(0); // nothing copied
 
