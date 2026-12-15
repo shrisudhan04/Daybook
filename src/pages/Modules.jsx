@@ -153,7 +153,6 @@ export default function Modules() {
         <ArrowLeft size={16} aria-hidden /> {current ? 'All tables' : 'All modules'}
       </button>
       <PageHeader
-        showSettingsLink={false}
         title={selected.title}
         subtitle={[selected.subtitle, p.total > 0 && `${p.done} of ${p.total} completed`].filter(Boolean).join(' · ')}
         actions={

@@ -397,7 +397,6 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
       }}
     >
       <PageHeader
-        showSettingsLink={!current}
         title={current ? current.title : 'Modules'}
         subtitle={current ? countIn(current) : live.length ? plural(live.filter((f) => !f.parentId).length, 'folder') : 'Folders for your files and Onedesk items'}
         actions={

@@ -309,7 +309,7 @@ export default function Settings() {
 
   return (
     <div className="page page--settings">
-      <PageHeader title="Settings" showSettingsLink={false} />
+      <PageHeader title="Settings" />
 
       <div className="settings">
         <Panel id="profile" title="Profile" icon={User} tone={1}>
