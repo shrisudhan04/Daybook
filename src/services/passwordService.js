@@ -226,6 +226,63 @@ export async function addLogins(list) {
   return added;
 }
 
+// ID numbers (Aadhaar, PAN, passport...): kept like logins, scrambled with the same vault key.
+const cleanId = (i) => ({
+  name: (i.name || '').trim().slice(0, 200) || 'ID',
+  number: (i.number || '').trim().slice(0, 200),
+  notes: (i.notes || '').slice(0, 10000),
+});
+
+/** Every ID, opened: [{ id, name, number, notes, updatedAt }], by name, and how many this key can't open. */
+export async function openIds() {
+  const k = needKey();
+  const ids = [];
+  let unreadable = 0;
+  for (const r of await db.secrets.filter((row) => row.kind === 'id').toArray()) {
+    const value = await unseal(k, r.box);
+    if (value) ids.push({ ...value, id: r.id });
+    else unreadable += 1;
+  }
+  ids.sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base', numeric: true }));
+  return { ids, unreadable };
+}
+
+/** Adds or changes an ID. Returns its id. */
+export async function saveId(item) {
+  const k = needKey();
+  const value = cleanId(item);
+  if (!value.number) throw new Error('Type the ID number.');
+  const id = item.id || newId();
+  await db.secrets.put({ id, kind: 'id', box: await seal(k, { ...value, updatedAt: new Date().toISOString() }) });
+  return id;
+}
+
+/** Deletes an ID for good, on every device. */
+export const deleteId = deleteLogin;
+
+const sameId = (a, b) => a.name.toLowerCase() === b.name.toLowerCase() && a.number.replace(/\s/g, '') === b.number.replace(/\s/g, '');
+
+/** Adds IDs, skipping the ones already saved. Returns how many were added. */
+async function addIds(list) {
+  const { ids } = await openIds();
+  let added = 0;
+  for (const i of list) {
+    const item = cleanId(i);
+    if (!item.number || ids.some((have) => sameId(have, item))) continue;
+    await saveId(item);
+    ids.push(item);
+    added += 1;
+  }
+  return added;
+}
+
+/** "•••• •••• 4821": only the last four characters show, in the number's own groups. */
+export function hiddenNumber(number = '') {
+  const n = number.trim();
+  let left = n.replace(/\s/g, '').length - 4;
+  return [...n].map((c) => (/\s/.test(c) ? c : left-- > 0 ? '•' : c)).join('');
+}
+
 const EXPORT_APP = 'onedesk-passwords';
 
 /** A file of every login, still scrambled: it opens only with the master password at the time of export. */
@@ -233,7 +290,8 @@ export async function exportVault() {
   needKey();
   const record = await vaultRecord();
   const items = (await db.secrets.filter((r) => r.kind === 'login').toArray()).map((r) => r.box);
-  return JSON.stringify({ app: EXPORT_APP, version: 1, exportedAt: new Date().toISOString(), record, items });
+  const ids = (await db.secrets.filter((r) => r.kind === 'id').toArray()).map((r) => r.box);
+  return JSON.stringify({ app: EXPORT_APP, version: 1, exportedAt: new Date().toISOString(), record, items, ids });
 }
 
 export const isVaultExport = (text) => {
@@ -255,7 +313,12 @@ export async function importVaultExport(text, password) {
     const value = await unseal(fileKey, box);
     if (value) list.push(value);
   }
-  return addLogins(list);
+  const idList = [];
+  for (const box of file.ids || []) {
+    const value = await unseal(fileKey, box);
+    if (value) idList.push(value);
+  }
+  return (await addLogins(list)) + (await addIds(idList));
 }
 
 /** True when other vaults (set up separately on another device) are kept here, whose logins could be moved across. */
@@ -280,12 +343,12 @@ export async function adoptLogins(secret) {
   }
   if (!keys.length) throw new Error("That doesn't open the other device's passwords. Use the master password (or recovery key) you set up there.");
   let moved = 0;
-  for (const r of await db.secrets.filter((row) => row.kind === 'login').toArray()) {
+  for (const r of await db.secrets.filter((row) => row.kind === 'login' || row.kind === 'id').toArray()) {
     if ((await unseal(key, r.box)) !== null) continue;
     for (const k of keys) {
       const value = await unseal(k, r.box);
       if (!value) continue;
-      await saveLogin({ ...value, id: r.id });
+      await (r.kind === 'id' ? saveId : saveLogin)({ ...value, id: r.id });
       moved += 1;
       break;
     }

@@ -6,6 +6,9 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
+  IdCard,
   Fingerprint,
   KeyRound,
   LifeBuoy,
@@ -31,13 +34,16 @@ import { Modal } from '../components/ui/Modal';
 import { Segmented } from '../components/ui/Segmented';
 import { RowMenu } from '../components/modules/TableView';
 import { LoginDialog } from '../components/passwords/LoginDialog';
+import { IdDialog } from '../components/passwords/IdDialog';
 import { AskDialog, PasswordInput, RecoveryKeyDialog, StrengthBar } from '../components/passwords/PasswordParts';
 import {
   addLogins,
   adoptLogins,
   changeMasterPassword,
+  deleteId,
   deleteLogin,
   exportVault,
+  hiddenNumber,
   getVaultState,
   importVaultExport,
   isVaultExport,
@@ -45,9 +51,11 @@ import {
   lock,
   lockMinutes,
   MIN_MASTER_LENGTH,
+  openIds,
   openLogins,
   rawKeyFor,
   recover,
+  saveId,
   saveLogin,
   setLockMinutes,
   setUpVault,
@@ -300,7 +308,10 @@ export default function Passwords() {
   const vault = useVault();
   const rows = useLiveQuery(() => db.secrets.toArray(), []);
   const hasVault = rows?.some((r) => r.kind === 'vault');
-  const [opened, setOpened] = useState({ logins: [], unreadable: 0 });
+  const [opened, setOpened] = useState({ logins: [], ids: [], unreadable: 0 });
+  const [tab, setTab] = useState('logins'); // 'logins' | 'ids'
+  const [editingId, setEditingId] = useState(null);
+  const [showing, setShowing] = useState(() => new Set()); // IDs whose full number is showing
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [editing, setEditing] = useState(null);
@@ -325,19 +336,20 @@ export default function Passwords() {
   // Opened again whenever a login changes here or arrives from another device; forgotten when locked.
   useEffect(() => {
     if (!vault.unlocked) {
-      setOpened({ logins: [], unreadable: 0 });
+      setOpened({ logins: [], ids: [], unreadable: 0 });
+      setShowing(new Set());
       return undefined;
     }
     let live = true;
-    openLogins()
-      .then((o) => live && setOpened(o))
+    Promise.all([openLogins(), openIds()])
+      .then(([l, i]) => live && setOpened({ logins: l.logins, ids: i.ids, unreadable: l.unreadable + i.unreadable }))
       .catch(() => {});
     return () => {
       live = false;
     };
   }, [vault.unlocked, rows]);
 
-  const { logins, unreadable } = opened;
+  const { logins, ids, unreadable } = opened;
   const reused = useMemo(() => reusedIds(logins), [logins]);
   const weak = useMemo(() => new Set(logins.filter((l) => isWeak(l.password)).map((l) => l.id)), [logins]);
   const q = query.trim().toLowerCase();
@@ -361,6 +373,27 @@ export default function Passwords() {
       fail(err);
     }
   };
+
+  const removeId = async (item) => {
+    try {
+      await deleteId(item.id);
+      setEditingId(null);
+      toast.push({ message: `Deleted "${item.name}".`, action: { label: 'Undo', onClick: () => saveId(item).catch(fail) } });
+    } catch (err) {
+      fail(err);
+    }
+  };
+  const copyNumber = (item) =>
+    copySecret(item.number)
+      .then(() => toast.push({ message: `Copied the ${item.name} number. The clipboard clears in 30 seconds.` }))
+      .catch(() => toast.error("Couldn't copy to the clipboard."));
+  const toggleShown = (id) =>
+    setShowing((now) => {
+      const next = new Set(now);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const exportAll = async () => {
     try {
@@ -448,7 +481,44 @@ export default function Passwords() {
     );
   };
 
-  const addButton = (
+  const idRow = (item) => {
+    const open = showing.has(item.id);
+    const actions = [
+      { icon: open ? EyeOff : Eye, label: open ? 'Hide number' : 'Show number', tip: `${open ? 'Hide' : 'Show'} the ${item.name} number`, onClick: () => toggleShown(item.id) },
+      { icon: Copy, label: 'Copy number', tip: `Copy the ${item.name} number`, onClick: () => copyNumber(item) },
+      { icon: Pencil, label: 'Edit', tip: `Edit ${item.name}`, onClick: () => setEditingId(item) },
+      { icon: Trash2, label: 'Delete', tip: `Delete ${item.name}`, danger: true, onClick: () => removeId(item) },
+    ];
+    return (
+      <li key={item.id} className="docs-item">
+        <button type="button" className="docs-row" onClick={() => setEditingId(item)}>
+          <span className="docs-row__icon docs-row__icon--solid pw-tile pw-tile--id" aria-hidden>
+            <IdCard size={20} />
+          </span>
+          <span className="docs-row__text">
+            <span className="docs-row__name">{item.name}</span>
+            <span className="docs-row__meta pw-number">{open ? item.number : hiddenNumber(item.number)}</span>
+          </span>
+        </button>
+        <span className="docs-actions">
+          {actions.map((x) => (
+            <IconButton key={x.label} tip size={16} icon={x.icon} tone={x.danger ? 'danger' : undefined} label={x.tip} onClick={x.onClick} />
+          ))}
+        </span>
+        <span className="docs-menu">
+          <RowMenu label={`Actions for ${item.name}`} items={actions} />
+        </span>
+      </li>
+    );
+  };
+  const shownIds = ids.filter((i) => !q || `${i.name} ${i.notes}`.toLowerCase().includes(q));
+
+  const onIds = tab === 'ids';
+  const addButton = onIds ? (
+    <Button variant="primary" icon={Plus} onClick={() => setEditingId({})}>
+      Add ID
+    </Button>
+  ) : (
     <Button variant="primary" icon={Plus} onClick={() => setEditing({})}>
       Add login
     </Button>
@@ -459,7 +529,7 @@ export default function Passwords() {
     <div className="page page--passwords">
       <PageHeader
         title="Passwords"
-        subtitle={logins.length ? plural(logins.length, 'login') : 'Unlocked'}
+        subtitle={onIds ? (ids.length ? plural(ids.length, 'ID') : 'Unlocked') : logins.length ? plural(logins.length, 'login') : 'Unlocked'}
         actions={
           <>
             <IconButton tip icon={Lock} label="Lock now" onClick={lock} />
@@ -472,14 +542,41 @@ export default function Passwords() {
         <SyncLine />
         {unreadable > 0 && (
           <p className="hint pw-notice">
-            <TriangleAlert size={14} aria-hidden /> {plural(unreadable, 'login')} came from Passwords set up separately on another
+            <TriangleAlert size={14} aria-hidden /> {plural(unreadable, 'item')} came from Passwords set up separately on another
             device, with another master password, and can't be opened here yet.{' '}
             <button type="button" className="link pw-gate__forgot" onClick={() => setDialog('adopt')}>
               Open with that master password
             </button>
           </p>
         )}
-        {!logins.length ? (
+        <Segmented
+          label="Passwords or IDs"
+          className="pw-tabs"
+          value={tab}
+          onChange={(v) => {
+            setTab(v);
+            setQuery('');
+          }}
+          options={[
+            { value: 'logins', label: 'Logins', count: logins.length || null },
+            { value: 'ids', label: 'IDs', count: ids.length || null },
+          ]}
+        />
+        {onIds ? (
+          !ids.length ? (
+            <EmptyState icon={IdCard} title="Add your first ID" action={addButton}>
+              Keep ID numbers like Aadhaar, PAN or your passport here, scrambled with your master password.
+            </EmptyState>
+          ) : (
+            <>
+              <label className="notes-search docs-search">
+                <Search size={16} aria-hidden />
+                <input className="input input--bare" value={query} placeholder="Search IDs" aria-label="Search IDs" onChange={(e) => setQuery(e.target.value)} />
+              </label>
+              {shownIds.length ? <ul className="docs-list">{shownIds.map(idRow)}</ul> : <p className="hint">No IDs match.</p>}
+            </>
+          )
+        ) : !logins.length ? (
           <EmptyState
             icon={ShieldCheck}
             title="Add your first login"
@@ -531,6 +628,7 @@ export default function Passwords() {
       />
       {recoveryDialog}
       {editing && <LoginDialog login={editing} onClose={() => setEditing(null)} onDelete={remove} />}
+      {editingId && <IdDialog item={editingId} onClose={() => setEditingId(null)} onDelete={removeId} />}
       {dialog === 'settings' && (
         <SettingsDialog
           fingerprint={fingerprint}
@@ -599,7 +697,7 @@ export default function Passwords() {
         />
       )}
       <p className="hint docs-note pw-foot">
-        <LifeBuoy size={12} aria-hidden /> Logins are scrambled with your master password before they are saved or synced.
+        <LifeBuoy size={12} aria-hidden /> Logins and IDs are scrambled with your master password before they are saved or synced.
       </p>
     </div>
   );

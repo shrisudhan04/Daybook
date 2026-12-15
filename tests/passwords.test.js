@@ -5,6 +5,10 @@ import { syncOnce } from '../src/sync/engine';
 import { createTask } from '../src/services/taskService';
 import {
   addLogins,
+  deleteId,
+  hiddenNumber,
+  openIds,
+  saveId,
   adoptLogins,
   changeMasterPassword,
   deleteLogin,
@@ -270,5 +274,44 @@ describe('password tools', () => {
     expect([...reusedIds([{ id: 'a', password: 'x' }, { id: 'b', password: 'x' }, { id: 'c', password: 'y' }])]).toEqual(['a', 'b']);
     expect(siteName('https://www.github.com/login')).toBe('github.com');
     expect(siteName('mail.google.com')).toBe('mail.google.com');
+  });
+});
+
+describe('ID numbers', () => {
+  it('keeps IDs scrambled, hides all but the last four, and syncs them', async () => {
+    await setUpVault(MASTER);
+    await expect(saveId({ name: 'Test card', number: '   ' })).rejects.toThrow('ID number');
+    const id = await saveId({ name: 'Test card', number: '9999 0000 1234', notes: 'made-up' });
+    await saveId({ name: 'Another card', number: 'XY00000Z' });
+    const raw = JSON.stringify(await phone.secrets.toArray());
+    expect(raw).not.toContain('9999 0000 1234');
+    expect(raw).not.toContain('Test card');
+    const { ids, unreadable } = await openIds();
+    expect(ids.map((i) => i.name)).toEqual(['Another card', 'Test card']);
+    expect(unreadable).toBe(0);
+    expect((await openLogins()).logins).toEqual([]); // IDs are not logins
+    expect(hiddenNumber('9999 0000 1234')).toBe('•••• •••• 1234');
+    expect(hiddenNumber('XY00000Z')).toBe('••••000Z');
+    expect(hiddenNumber('12')).toBe('12');
+
+    const { transport } = createFakeCloud();
+    await syncOnce(phone, transport);
+    await deleteId(id);
+    expect((await openIds()).ids.map((i) => i.name)).toEqual(['Another card']);
+    await syncOnce(phone, transport);
+    lock();
+    await expect(openIds()).rejects.toThrow('locked');
+  });
+
+  it('go into the scrambled export and come back from it', async () => {
+    await setUpVault(MASTER);
+    await saveId({ name: 'Test card', number: '1111 2222 3333' });
+    const file = await exportVault();
+    expect(file).not.toContain('1111');
+    await freshDevice();
+    await setUpVault('another master pass');
+    expect(await importVaultExport(file, MASTER)).toBe(1);
+    expect(await importVaultExport(file, MASTER)).toBe(0);
+    expect((await openIds()).ids[0].number).toBe('1111 2222 3333');
   });
 });
