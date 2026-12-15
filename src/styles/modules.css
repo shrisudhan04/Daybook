@@ -1709,3 +1709,30 @@
 .docs-item.is-picked .docs-row:hover {
   background: transparent;
 }
+
+/* An online table: the card opens the file; edit and delete sit in its corner. */
+.module-card-wrap {
+  position: relative;
+}
+
+.module-card-wrap .module-card {
+  padding-right: calc(var(--space-5) + 64px);
+}
+
+.module-card__out {
+  vertical-align: -1px;
+  color: var(--text-3);
+}
+
+.module-card__tools {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: flex;
+  gap: 2px;
+}
+
+.table-kind {
+  align-self: flex-start;
+  margin-bottom: var(--space-2);
+}

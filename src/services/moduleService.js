@@ -6,6 +6,7 @@ import {
 import { importRows } from '../utils/importRows';
 import { replaceText } from '../utils/tableView';
 import { createNote, purgeNote, restoreNote, softDeleteNote, updateNote } from './noteService';
+import { cleanLink, linkFileType } from './documentService';
 
 /*
  * Modules and their tables are stored as notes (kinds 'module' and 'table'), so they sync, back up and go to
@@ -36,13 +37,18 @@ export function addTables(moduleId, tables) {
     const others = await db.notes.filter((n) => n.kind === 'table' && n.moduleId === moduleId).toArray();
     let order = Math.max(0, ...others.map((t) => t.order || 0));
     const added = [];
-    for (const { title, subtitle = '', table } of tables) {
+    // Links are checked before anything is written, so a bad one adds nothing.
+    const links = tables.map((t) => (t.link ? cleanLink(t.link) : null));
+    for (const [i, { title, subtitle = '', table }] of tables.entries()) {
       order += 1;
+      // An online table (OneDrive, SharePoint, Google Sheets...) keeps only its link and opens where it lives, so it
+      // always shows the latest changes. Its own empty table keeps everything that reads tables working.
+      const online = links[i] ? { link: links[i], fileType: linkFileType(links[i]) } : {};
       added.push(
         await createNote({
           title: cleanTitle(title),
           kind: 'table',
-          extra: { moduleId, order, subtitle: cleanSubtitle(subtitle), table: table || buildTable(starterColumns(), []) },
+          extra: { moduleId, order, subtitle: cleanSubtitle(subtitle), table: table || buildTable(starterColumns(), []), ...online },
         }),
       );
     }
@@ -50,9 +56,15 @@ export function addTables(moduleId, tables) {
   });
 }
 
-/** Changes the title and subtitle of a module or table. */
-export const renameEntry = async (id, { title, subtitle }) =>
-  updateNote(id, { title: cleanTitle(title), subtitle: cleanSubtitle(subtitle) });
+/** Changes the title and subtitle of a module or table, and the link of an online table. */
+export async function renameEntry(id, { title, subtitle, link }) {
+  const changes = { title: cleanTitle(title), subtitle: cleanSubtitle(subtitle) };
+  if (link !== undefined) {
+    const clean = cleanLink(link);
+    Object.assign(changes, { link: clean, fileType: linkFileType(clean) });
+  }
+  return updateNote(id, changes);
+}
 
 /** Reads the table fresh and writes back a changed copy, so quick edits to different cells never undo each other. */
 function changeTable(id, change) {

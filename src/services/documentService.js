@@ -112,7 +112,7 @@ export function linkFileType(url) {
 }
 
 /** The address as typed, checked: https only, nothing else that could run. */
-function cleanLink(url) {
+export function cleanLink(url) {
   const text = (url || '').trim();
   let u;
   try {

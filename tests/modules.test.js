@@ -562,3 +562,33 @@ describe('trash, backup and sync', () => {
     expect(await phone.notes.get(module.id)).toMatchObject({ title: 'New name', subtitle: 'Sub' });
   });
 });
+
+describe('online tables', () => {
+  it('keeps only the link of an online Excel file, checks it, edits it and syncs it', async () => {
+    const { addTables: add, createModule: make, renameEntry: rename } = await import('../src/services/moduleService');
+    const { fileKind: kindOf } = await import('../src/services/documentService');
+    const { module } = await make({ title: 'Budgets' });
+    await expect(add(module.id, [{ title: 'Bad', link: 'javascript:alert(1)' }])).rejects.toThrow('https://');
+    expect(await phone.notes.filter((n) => n.kind === 'table').count()).toBe(0);
+
+    const [online] = await add(module.id, [
+      { title: 'Budget 2027', link: 'https://example-my.sharepoint.com/:x:/g/personal/someone/cQob1h-WPFN?e=1' },
+    ]);
+    expect(online.link).toContain('sharepoint.com/:x:/');
+    expect(kindOf(online)).toBe('sheet');
+    expect(online.table.rows).toEqual([]);
+
+    await rename(online.id, { title: 'Budget 2028', subtitle: 'Finance', link: 'docs.google.com/spreadsheets/d/abc/edit' });
+    const edited = await phone.notes.get(online.id);
+    expect([edited.title, edited.subtitle, edited.link]).toEqual(['Budget 2028', 'Finance', 'https://docs.google.com/spreadsheets/d/abc/edit']);
+    await expect(rename(online.id, { title: 'x', link: 'nope' })).rejects.toThrow('https://');
+
+    const laptop = createDatabase('daybook-laptop-online-tables');
+    await Promise.all(laptop.tables.map((t) => t.clear()));
+    const cloud = createFakeCloud();
+    await syncOnce(phone, cloud.transport);
+    await syncOnce(laptop, cloud.transport);
+    expect((await laptop.notes.get(online.id)).link).toBe('https://docs.google.com/spreadsheets/d/abc/edit');
+    laptop.close();
+  });
+});

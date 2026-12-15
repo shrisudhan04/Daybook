@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, FileSpreadsheet, FileUp, Pencil, Plus, Table2, Trash2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, FileSpreadsheet, FileUp, Pencil, Plus, Table2, Trash2 } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -14,6 +14,7 @@ import { Button, IconButton } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/misc';
 import { deleteEntry, restoreEntry } from '../services/moduleService';
 import { moduleProgress, progress } from '../utils/tables';
+import { FILE_KIND_NAMES, fileKind } from '../services/documentService';
 import { cx, plural } from '../utils/cx';
 
 /** Modules and Documents, under the page title. */
@@ -44,7 +45,8 @@ export default function Modules() {
   }, [modules, tables]);
   const sorted = useMemo(() => [...modules].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [modules]);
 
-  const everything = useMemo(() => sorted.map((m) => ({ module: m, tables: tablesOf.get(m.id) })), [sorted, tablesOf]);
+  // Online tables only hold a link: searching, exporting and the table tabs are for tables kept in Onedesk.
+  const everything = useMemo(() => sorted.map((m) => ({ module: m, tables: tablesOf.get(m.id).filter((t) => !t.link) })), [sorted, tablesOf]);
 
   if (loading) return <div className="page page--loading" aria-busy="true" />;
 
@@ -75,8 +77,8 @@ export default function Modules() {
           actions={
             <>
               <IconButton tip icon={FileUp} size={18} label="Import Excel files as a new module" onClick={() => setDialog('module')} />
-              {tables.length > 0 && sorted.some((m) => tablesOf.get(m.id).length) && (
-                <ExportButton tables={sorted.flatMap((m) => tablesOf.get(m.id))} name="Onedesk modules" label="Export all modules to Excel" />
+              {everything.some((e) => e.tables.length) && (
+                <ExportButton tables={everything.flatMap((e) => e.tables)} name="Onedesk modules" label="Export all modules to Excel" />
               )}
               <IconButton tip icon={Plus} size={18} label="New module" onClick={() => setDialog('module')} />
             </>
@@ -131,7 +133,8 @@ export default function Modules() {
   }
 
   const own = tablesOf.get(selected.id);
-  const current = own.find((t) => t.id === params.get('table'));
+  const kept = own.filter((t) => !t.link);
+  const current = kept.find((t) => t.id === params.get('table'));
   const p = moduleProgress(own);
 
   const removeModule = async () => {
@@ -147,6 +150,38 @@ export default function Modules() {
     }
   };
 
+  const removeTable = async (t) => {
+    try {
+      await deleteEntry(t.id);
+      toast.push({
+        message: `Moved "${t.title}" to trash.`,
+        action: { label: 'Undo', onClick: () => restoreEntry(t.id).catch((err) => toast.error(err.message)) },
+      });
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  // An online table opens where it lives (the Excel app on a phone, the browser on a computer), always up to date.
+  const linkCard = (t) => {
+    const kind = fileKind(t);
+    return (
+      <li key={t.id} className="module-card-wrap">
+        <button type="button" className="module-card" onClick={() => window.open(t.link, '_blank', 'noopener')}>
+          <span className="module-card__title">
+            {t.title} <ExternalLink size={14} aria-hidden className="module-card__out" />
+          </span>
+          {t.subtitle && <span className="module-card__subtitle">{t.subtitle}</span>}
+          <span className="module-card__facts">{kind === 'file' ? 'Online link' : `Online ${FILE_KIND_NAMES[kind]}`} · opens the latest version</span>
+        </button>
+        <span className="module-card__tools">
+          <IconButton tip size={16} icon={Pencil} label={`Edit ${t.title}`} onClick={() => setDialog({ edit: t })} />
+          <IconButton tip size={16} icon={Trash2} tone="danger" label={`Delete ${t.title}`} onClick={() => removeTable(t)} />
+        </span>
+      </li>
+    );
+  };
+
   return (
     <div className="page page--modules page--module">
       <button type="button" className="module-back" onClick={() => open(current && selected.id)}>
@@ -160,8 +195,8 @@ export default function Modules() {
             <IconButton tip size={18} icon={Pencil} label="Edit module title" onClick={() => setDialog('rename')} />
             <IconButton tip size={18} icon={Trash2} tone="danger" label="Delete module" onClick={removeModule} />
             <IconButton tip size={18} icon={FileUp} label="Import Excel files" onClick={() => setDialog('upload')} />
-            {own.length > 0 && (
-              <ExportButton tables={own} name={selected.title} label="Export all tables to Excel" />
+            {kept.length > 0 && (
+              <ExportButton tables={kept} name={selected.title} label="Export all tables to Excel" />
             )}
             <IconButton tip size={18} icon={Plus} label="New table" onClick={() => setDialog('table')} />
           </>
@@ -178,9 +213,9 @@ export default function Modules() {
         />
       )}
 
-      {current && own.length > 1 && (
+      {current && kept.length > 1 && (
         <nav className="module-tabs" aria-label="Tables">
-          {own.map((t) => (
+          {kept.map((t) => (
             <button key={t.id} type="button" className={cx('module-tab', t === current && 'is-active')} aria-current={t === current ? 'true' : undefined} onClick={() => open(selected.id, t.id)}>
               {t.title}
             </button>
@@ -193,6 +228,7 @@ export default function Modules() {
       ) : own.length ? (
         <ul className="module-cards">
           {own.map((t) => {
+            if (t.link) return linkCard(t);
             const s = progress(t.table);
             return (
               <li key={t.id}>
@@ -234,9 +270,10 @@ export default function Modules() {
         </div>
       )}
 
-      {dialog === 'table' && <NewTableDialog moduleId={selected.id} onClose={close} onAdded={(t) => open(selected.id, t.id)} />}
+      {dialog === 'table' && <NewTableDialog moduleId={selected.id} onClose={close} onAdded={(t) => !t.link && open(selected.id, t.id)} />}
       {dialog === 'upload' && <UploadDialog moduleId={selected.id} onClose={close} onAdded={(t) => open(selected.id, t?.id)} />}
       {dialog === 'rename' && <RenameDialog entry={selected} onClose={close} />}
+      {dialog?.edit && <RenameDialog entry={dialog.edit} onClose={close} />}
     </div>
   );
 }

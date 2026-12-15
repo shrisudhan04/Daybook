@@ -5,6 +5,29 @@ import { plural } from '../../utils/cx';
 import { Field } from '../ui/Field';
 import { ExcelPicker, tableCount, tablesFrom } from './ExcelPicker';
 import { FormDialog } from './FormDialog';
+import { Segmented } from '../ui/Segmented';
+import { linkName } from '../../services/documentService';
+
+const TABLE_KINDS = [
+  { value: 'table', label: 'Table' },
+  { value: 'link', label: 'Online link' },
+];
+
+function LinkField({ value, onChange, autoFocus }) {
+  return (
+    <Field label="Link" hint="The share link of an Excel file in OneDrive or SharePoint, or of a Google Sheet. It opens where it lives, so it always shows the latest changes made online.">
+      <input
+        className="input"
+        type="url"
+        inputMode="url"
+        value={value}
+        placeholder="https://…"
+        onChange={(e) => onChange(e.target.value)}
+        {...(autoFocus ? { 'data-autofocus': true } : {})}
+      />
+    </Field>
+  );
+}
 
 function TitleFields({ value, onChange, example }) {
   return (
@@ -85,16 +108,28 @@ export function UploadDialog({ moduleId, onClose, onAdded }) {
 
 export function NewTableDialog({ moduleId, onClose, onAdded }) {
   const [form, setForm] = useState({ title: '', subtitle: '' });
+  const [kind, setKind] = useState('table');
+  const [link, setLink] = useState('');
+  const online = kind === 'link';
   return (
     <FormDialog
       title="New table"
-      saveLabel="Create table"
-      ready={!!form.title.trim()}
+      saveLabel={online ? 'Add link' : 'Create table'}
+      ready={online ? !!link.trim() : !!form.title.trim()}
       onClose={onClose}
-      onSave={async () => onAdded((await addTables(moduleId, [form]))[0])}
+      onSave={async () => {
+        const entry = online ? { ...form, title: form.title.trim() || linkName(link.trim()), link } : form;
+        onAdded((await addTables(moduleId, [entry]))[0]);
+      }}
     >
-      <TitleFields value={form} onChange={setForm} example="Open points" />
-      <p className="hint">It starts with the columns Item, Status and Remarks. You can change them afterwards.</p>
+      <Segmented label="Kind of table" value={kind} onChange={setKind} options={TABLE_KINDS} className="table-kind" />
+      {online && <LinkField value={link} onChange={setLink} />}
+      <TitleFields value={form} onChange={setForm} example={online ? 'Budget 2027' : 'Open points'} />
+      <p className="hint">
+        {online
+          ? 'Leave the title empty to use the file’s name from the link.'
+          : 'It starts with the columns Item, Status and Remarks. You can change them afterwards.'}
+      </p>
     </FormDialog>
   );
 }
@@ -102,15 +137,17 @@ export function NewTableDialog({ moduleId, onClose, onAdded }) {
 /** Title and subtitle of a module or table that already exists. */
 export function RenameDialog({ entry, onClose }) {
   const [form, setForm] = useState({ title: entry.title, subtitle: entry.subtitle || '' });
+  const [link, setLink] = useState(entry.link || '');
   return (
     <FormDialog
-      title={entry.kind === 'module' ? 'Edit module' : 'Edit table'}
+      title={entry.kind === 'module' ? 'Edit module' : entry.link ? 'Edit online table' : 'Edit table'}
       saveLabel="Save"
-      ready={!!form.title.trim()}
+      ready={!!form.title.trim() && (!entry.link || !!link.trim())}
       onClose={onClose}
-      onSave={() => renameEntry(entry.id, form)}
+      onSave={() => renameEntry(entry.id, entry.link ? { ...form, link } : form)}
     >
       <TitleFields value={form} onChange={setForm} />
+      {entry.link && <LinkField value={link} onChange={setLink} />}
     </FormDialog>
   );
 }
