@@ -475,6 +475,12 @@ export default function Passwords() {
             <IconButton key={x.label} tip size={16} icon={x.icon} tone={x.danger ? 'danger' : undefined} label={x.tip} onClick={x.onClick} />
           ))}
         </span>
+        {/* On a phone, opening the website stays on the row, beside the menu with the rest. */}
+        {l.url && (
+          <span className="pw-open">
+            <IconButton size={18} icon={ExternalLink} label={`Open ${site}`} onClick={() => window.open(siteLink(l.url), '_blank', 'noopener')} />
+          </span>
+        )}
         <span className="docs-menu">
           <RowMenu label={`Actions for ${l.name}`} items={actions} />
         </span>
