@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, Search, X } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { IconButton } from '../ui/Button';
@@ -39,10 +39,24 @@ function useBlobUrl(blob) {
 
 function Picture({ blob, zoom, onZoom, onFail }) {
   const url = useBlobUrl(blob);
+  const [fit, setFit] = useState(null); // the picture's width when it fits the viewer
+  const measure = (img) => {
+    const box = img.closest('.file-viewer__stage');
+    if (!box || !img.naturalWidth) return;
+    const room = { w: box.clientWidth - 24, h: box.clientHeight - 24 };
+    setFit(Math.min(room.w, (room.h * img.naturalWidth) / img.naturalHeight, img.naturalWidth));
+  };
   if (!url) return null;
+  const sized = fit && zoom !== 1;
   return (
-    <div className={cx('viewer-picture', zoom > 1 && 'is-zoomed')} onDoubleClick={() => onZoom(zoom > 1 ? 1 : 2)}>
-      <img src={url} alt="" style={zoom > 1 ? { width: `${zoom * 100}%`, maxWidth: 'none', maxHeight: 'none' } : undefined} onError={onFail} />
+    <div className={cx('viewer-picture', sized && 'is-zoomed')} onDoubleClick={() => onZoom(zoom > 1 ? 1 : 2)}>
+      <img
+        src={url}
+        alt=""
+        style={sized ? { width: `${fit * zoom}px`, maxWidth: 'none', maxHeight: 'none' } : undefined}
+        onLoad={(e) => measure(e.currentTarget)}
+        onError={onFail}
+      />
     </div>
   );
 }
@@ -51,7 +65,7 @@ function Pdf({ blob, zoom, onFail }) {
   const box = useRef(null);
   const [doc, setDoc] = useState(null);
   const [lib, setLib] = useState(null);
-  const [pages, setPages] = useState(0);
+  const [sizes, setSizes] = useState([]); // each page's width and height at 100%
   useEffect(() => {
     let live = true;
     let task = null;
@@ -63,10 +77,16 @@ function Pdf({ blob, zoom, onFail }) {
       if (!live) return;
       task = pdfjs.getDocument({ data });
       const loaded = await task.promise;
+      const count = Math.min(loaded.numPages, MAX_PDF_PAGES);
+      const found = [];
+      for (let n = 1; n <= count && live; n += 1) {
+        const { width, height } = (await loaded.getPage(n)).getViewport({ scale: 1 });
+        found.push({ width, height });
+      }
       if (!live) return;
       setLib(pdfjs);
       setDoc(loaded);
-      setPages(Math.min(loaded.numPages, MAX_PDF_PAGES));
+      setSizes(found);
     })().catch(() => live && onFail());
     return () => {
       live = false;
@@ -78,65 +98,102 @@ function Pdf({ blob, zoom, onFail }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blob]);
 
-  // Each page is the width of the viewer times the zoom. First every page gets its size and its words (an
-  // invisible layer over the picture, so Ctrl+F finds them and they can be selected), then the pictures are drawn.
+  // How big each page is drawn: the viewer's width (not the pages' own, which grow with the zoom) times the zoom.
+  const scales = useRef([]);
+  useLayoutEffect(() => {
+    if (!sizes.length || !box.current) return;
+    const frame = box.current.closest('.file-viewer__stage') || box.current;
+    const width = Math.max(Math.min(frame.clientWidth - 32, 900), 200);
+    const sheets = box.current.querySelectorAll('.viewer-pdf__page');
+    scales.current = sizes.map((size, i) => {
+      const scale = (width / size.width) * zoom;
+      const sheet = sheets[i];
+      if (sheet) {
+        sheet.style.width = `${size.width * scale}px`;
+        sheet.style.height = `${size.height * scale}px`;
+        // The words over the page follow this, so they need no laying out again.
+        sheet.style.setProperty('--total-scale-factor', String(scale));
+      }
+      return scale;
+    });
+  }, [sizes, zoom]);
+
+  // The words of each page, once: an invisible layer over the picture, so Ctrl+F finds them and they can be selected.
   useEffect(() => {
-    if (!doc || !lib || !box.current) return undefined;
+    if (!doc || !lib || !sizes.length || !box.current) return undefined;
     let live = true;
-    const tasks = [];
     const layers = [];
     const sheets = [...box.current.querySelectorAll('.viewer-pdf__page')];
-    // The viewer's width, not the pages' own (which grow with the zoom).
-    const frame = box.current.closest('.file-viewer__stage') || box.current;
-    const width = Math.min(frame.clientWidth - 32, 900);
-    const ratio = window.devicePixelRatio || 1;
     (async () => {
-      const drawn = [];
-      for (let n = 1; n <= pages && live; n += 1) {
+      for (let n = 1; n <= sizes.length && live; n += 1) {
         const page = await doc.getPage(n);
-        const base = page.getViewport({ scale: 1 });
-        const scale = (Math.max(width, 200) / base.width) * zoom;
-        const viewport = page.getViewport({ scale });
-        const sheet = sheets[n - 1];
-        if (!sheet || !live) return;
-        sheet.style.width = `${viewport.width}px`;
-        sheet.style.height = `${viewport.height}px`;
-        sheet.style.setProperty('--total-scale-factor', String(scale));
-        const words = sheet.querySelector('.textLayer');
+        const words = sheets[n - 1]?.querySelector('.textLayer');
+        if (!words || !live) return;
         words.replaceChildren();
-        const layer = new lib.TextLayer({ textContentSource: page.streamTextContent(), container: words, viewport });
+        const layer = new lib.TextLayer({ textContentSource: page.streamTextContent(), container: words, viewport: page.getViewport({ scale: 1 }) });
         layers.push(layer);
-        layer.render().catch(() => {});
-        drawn.push({ page, scale, sheet });
-      }
-      for (const { page, scale, sheet } of drawn) {
-        if (!live) return;
-        const viewport = page.getViewport({ scale: scale * ratio });
-        const canvas = sheet.querySelector('canvas');
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        const task = page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport });
-        tasks.push(task);
-        await task.promise.catch(() => {});
+        await layer.render().catch(() => {});
       }
     })().catch(() => {});
     return () => {
       live = false;
-      tasks.forEach((t) => t.cancel());
       layers.forEach((l) => l.cancel());
     };
-  }, [doc, lib, pages, zoom]);
+  }, [doc, lib, sizes]);
+
+  // The pictures of the pages, sharp at the new size: the pages in sight first. Each is drawn aside and then put in
+  // at once, so the old one, stretched, stays until then instead of the page going blank.
+  useEffect(() => {
+    if (!doc || !sizes.length || !box.current) return undefined;
+    let live = true;
+    let task = null;
+    const sheets = [...box.current.querySelectorAll('.viewer-pdf__page')];
+    const frame = box.current.closest('.file-viewer__stage') || box.current;
+    const ratio = window.devicePixelRatio || 1;
+    const middle = frame.scrollTop + frame.clientHeight / 2;
+    const order = sheets
+      .map((sheet, i) => ({ i, far: Math.abs(sheet.offsetTop + sheet.offsetHeight / 2 - middle) }))
+      .sort((a, b) => a.far - b.far)
+      .map((x) => x.i);
+    const timer = setTimeout(async () => {
+      for (const i of order) {
+        if (!live) return;
+        const page = await doc.getPage(i + 1);
+        const viewport = page.getViewport({ scale: (scales.current[i] || 1) * ratio });
+        const aside = document.createElement('canvas');
+        aside.width = Math.floor(viewport.width);
+        aside.height = Math.floor(viewport.height);
+        task = page.render({ canvas: aside, canvasContext: aside.getContext('2d'), viewport });
+        try {
+          await task.promise;
+        } catch {
+          return;
+        }
+        if (!live) return;
+        const canvas = sheets[i].querySelector('canvas');
+        canvas.width = aside.width;
+        canvas.height = aside.height;
+        canvas.getContext('2d').drawImage(aside, 0, 0);
+      }
+    }, 60);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      task?.cancel();
+    };
+  }, [doc, sizes, zoom]);
 
   return (
     <div ref={box} className="viewer-pdf">
       {!doc && <p className="viewer-note">Opening…</p>}
-      {Array.from({ length: pages }, (_, i) => (
+      {sizes.map((_, i) => (
+        // eslint-disable-next-line react/no-array-index-key
         <div key={i} className="viewer-pdf__page">
           <canvas aria-label={`Page ${i + 1}`} />
           <div className="textLayer" />
         </div>
       ))}
-      {doc && doc.numPages > pages && <p className="viewer-note">Showing the first {pages} pages. Open it in another app to see them all.</p>}
+      {doc && doc.numPages > sizes.length && <p className="viewer-note">Showing the first {sizes.length} pages. Open it in another app to see them all.</p>}
     </div>
   );
 }
@@ -167,7 +224,7 @@ function Word({ blob, zoom, onFail }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blob]);
   // The pages are shrunk to fit the viewer's width (on a phone, say), then zoomed from there.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = box.current;
     if (!drawn || !node) return undefined;
     const fit = () => {
@@ -175,7 +232,8 @@ function Word({ blob, zoom, onFail }) {
       const wrapper = node.querySelector('.viewer-docx-wrapper');
       if (!page || !wrapper) return;
       wrapper.style.zoom = '';
-      const scale = Math.min(1, (node.parentElement.clientWidth - 24) / (page.offsetWidth + 24));
+      const frame = node.closest('.file-viewer__stage') || node.parentElement;
+      const scale = Math.min(1, (frame.clientWidth - 24) / (page.offsetWidth + 24));
       wrapper.style.zoom = String(scale * zoom);
     };
     fit();
@@ -324,24 +382,72 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
   const content = useRef(null);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+  // The spot that stays put while zooming: where it is in the file, and where on the screen.
+  const anchor = useRef(null);
+  const shownZoom = useRef(zoom);
+  useLayoutEffect(() => {
+    const box = stage.current;
+    const before = shownZoom.current;
+    shownZoom.current = zoom;
+    if (!box || before === zoom) return;
+    const at = anchor.current || {
+      x: box.scrollLeft + box.clientWidth / 2,
+      y: box.scrollTop + box.clientHeight / 2,
+      sx: box.clientWidth / 2,
+      sy: box.clientHeight / 2,
+    };
+    anchor.current = null;
+    // Same paint as the new size: the stretched preview is swapped for the real thing without a jump.
+    if (content.current) content.current.style.transform = '';
+    if (at.el?.isConnected) {
+      // The same spot of the same page (or picture) goes back under the fingers.
+      const r = at.el.getBoundingClientRect();
+      const b = box.getBoundingClientRect();
+      box.scrollLeft += r.left + at.fx * r.width - (b.left + at.sx);
+      box.scrollTop += r.top + at.fy * r.height - (b.top + at.sy);
+      return;
+    }
+    const f = zoom / before;
+    box.scrollLeft = at.x * f - at.sx;
+    box.scrollTop = at.y * f - at.sy;
+  }, [zoom]);
   useEffect(() => {
     const box = stage.current;
     if (!box || !zooms) return undefined;
     let scale = 1;
+    let start = null; // where the gesture began
     let pinch = null;
     let timer = null;
     const preview = (next, originX, originY) => {
-      scale = clampZoom(zoomRef.current * next) / zoomRef.current;
       const el = content.current;
       if (!el) return;
-      const r = el.getBoundingClientRect();
-      el.style.transformOrigin = `${originX - r.left}px ${originY - r.top}px`;
+      if (!start) {
+        const r = el.getBoundingClientRect();
+        const b = box.getBoundingClientRect();
+        start = { ox: originX - r.left, oy: originY - r.top, sx: originX - b.left, sy: originY - b.top };
+        start.x = box.scrollLeft + start.sx;
+        start.y = box.scrollTop + start.sy;
+        const hit = document.elementFromPoint(originX, originY);
+        const spot = hit?.closest?.('.viewer-pdf__page, .viewer-picture img, section.viewer-docx');
+        if (spot && el.contains(spot)) {
+          const e = spot.getBoundingClientRect();
+          Object.assign(start, { el: spot, fx: (originX - e.left) / e.width, fy: (originY - e.top) / e.height });
+        }
+        el.style.transformOrigin = `${start.ox}px ${start.oy}px`;
+      }
+      scale = clampZoom(zoomRef.current * next) / zoomRef.current;
       el.style.transform = `scale(${scale})`;
     };
     const commit = () => {
-      if (content.current) content.current.style.transform = '';
-      if (scale !== 1) setZoom(clampZoom(zoomRef.current * scale));
+      const next = clampZoom(zoomRef.current * scale);
+      if (start && next !== zoomRef.current) {
+        anchor.current = start;
+        setZoom(next);
+      } else if (content.current) {
+        content.current.style.transform = '';
+      }
       scale = 1;
+      start = null;
     };
     const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     const onTouchStart = (e) => {
@@ -361,7 +467,7 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
     const onWheel = (e) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
-      preview(scale * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+      preview(scale * Math.exp(-e.deltaY * 0.002), e.clientX, e.clientY);
       clearTimeout(timer);
       timer = setTimeout(commit, 250);
     };
