@@ -6,8 +6,10 @@ import { createNote, purgeNote, restoreNote, softDeleteNote, updateNote } from '
  * Documents: folders in folders, as deep as you like, like on a computer. A folder is a note of kind 'folder'
  * (parentId is the folder it is in, or null at the top); an added file is a note of kind 'document' with the
  * folderId of its folder. These notes sync like everything else, so every device knows the folders and the
- * names of the files. The file itself stays in the `files` table of the device it was added on: that table
- * never syncs and isn't in backups. A folder also lists Onedesk's own notes, meetings and tables by id
+ * names of the files. The file itself is kept in the `files` table of the device it was added on (never synced,
+ * not in backups) and, while signed in to sync, also in the cloud's private file store (see uploadPendingFiles),
+ * from where other devices fetch it the first time it is opened there. Each version of a file has its own
+ * `fileVersion`, so a replaced file is never mixed up with the one before. A folder also lists Onedesk's own notes, meetings and tables by id
  * (`items`), without moving them.
  */
 
@@ -71,8 +73,9 @@ export async function replaceDocument(id, file) {
     const doc = await db.notes.get(id);
     if (doc?.kind !== 'document' || doc.deletedAt) throw new Error('This file no longer exists.');
     const title = shownName(doc.title) + fileEnding(file.name || '');
-    const note = await updateNote(id, { title, fileType: file.type || '', size: file.size, device });
-    await db.files.put({ id, data, type: file.type || '' });
+    const fileVersion = newId();
+    const note = await updateNote(id, { title, fileType: file.type || '', size: file.size, device, fileVersion });
+    await db.files.put({ id, data, type: file.type || '', version: fileVersion, uploaded: false });
     return note;
   });
 }
@@ -94,21 +97,57 @@ export async function addFiles(folderId, files) {
       const note = await createNote({
         title: (file.name || 'File').slice(0, 200),
         kind: 'document',
-        extra: { folderId, fileType: file.type || '', size: file.size, device },
+        extra: { folderId, fileType: file.type || '', size: file.size, device, fileVersion: newId() },
       });
-      await db.files.put({ id: note.id, data, type: file.type || '' });
+      await db.files.put({ id: note.id, data, type: file.type || '', version: note.fileVersion, uploaded: false });
       added.push(note);
     }
     return added;
   });
 }
 
-/** The file of a document, as a Blob, or null when it was added on another device. */
-export async function fileOf(document) {
-  // Replaced on another device: the copy here is the old file.
-  if (document.device && document.device !== (await thisDevice())) return null;
+/** Where a version of a document's file is kept in the cloud, below the account's own folder. */
+export const cloudPath = (document) => `${document.id}/${document.fileVersion || 'first'}`;
+
+/** True when the copy kept here is the document's current file. */
+async function isCurrent(saved, document) {
+  if (!saved) return false;
+  if (document.fileVersion) return saved.version === document.fileVersion;
+  // Files from before versions: only the device they were added on has the right one.
+  return !saved.version && (!document.device || document.device === (await thisDevice()));
+}
+
+/**
+ * The file of a document, as a Blob. Uses the copy on this device, or fetches it from the cloud's file store
+ * (`store`, when signed in to sync) and keeps a copy. Null when neither has it.
+ */
+export async function fileOf(document, store = null) {
   const saved = await db.files.get(document.id);
-  return saved ? new Blob([saved.data], { type: saved.type || document.fileType || '' }) : null;
+  if (await isCurrent(saved, document)) return new Blob([saved.data], { type: saved.type || document.fileType || '' });
+  if (!store) return null;
+  const blob = await store.download(cloudPath(document));
+  if (!blob) return null;
+  const data = await blob.arrayBuffer();
+  const type = document.fileType || blob.type || '';
+  await db.files.put({ id: document.id, data, type, version: document.fileVersion || null, uploaded: true });
+  return new Blob([data], { type });
+}
+
+/**
+ * Sends the files kept on this device that the cloud doesn't have yet. Sync calls this after each run, so a
+ * file added offline goes up later. A file that was replaced or deleted for good meanwhile is skipped.
+ */
+export async function uploadPendingFiles(store) {
+  const pending = await db.files.filter((f) => !f.uploaded).toArray();
+  let sent = 0;
+  for (const saved of pending) {
+    const document = await db.notes.get(saved.id);
+    if (document?.kind !== 'document' || !(await isCurrent(saved, document))) continue;
+    await store.upload(cloudPath(document), new Blob([saved.data], { type: saved.type || '' }));
+    await db.files.update(saved.id, { uploaded: true });
+    sent += 1;
+  }
+  return sent;
 }
 
 /** Lists notes, meetings or tables in a folder; each only once. */
@@ -141,14 +180,19 @@ export async function restoreDocumentPart(id) {
   if (note.deletedAt) await restoreNote(id);
 }
 
-/** Deletes a folder or file for good: a folder takes what is in it, a file its copy on this device. */
-export async function purgeDocumentPart(id) {
+/**
+ * Deletes a folder or file for good: a folder takes what is in it, a file its copy on this device and,
+ * given the cloud's file store, its copies there.
+ */
+export async function purgeDocumentPart(id, store = null) {
   const inside = await db.notes
     .filter((n) => (n.kind === 'folder' && n.parentId === id) || (n.kind === 'document' && n.folderId === id))
     .primaryKeys();
-  for (const child of inside) await purgeDocumentPart(child);
+  for (const child of inside) await purgeDocumentPart(child, store);
+  const note = await db.notes.get(id);
   await purgeNote(id);
   await db.files.delete(id);
+  if (store && note?.kind === 'document') await store.removeAll(id).catch(() => {});
 }
 
 /** What a document's file is, for its picture and its words. */

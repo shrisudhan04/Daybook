@@ -28,6 +28,7 @@ import { purgeTask, restoreTask } from '../services/taskService';
 import { purgeNote, restoreNote } from '../services/noteService';
 import { purgeEntry, restoreEntry } from '../services/moduleService';
 import { purgeDocumentPart, restoreDocumentPart } from '../services/documentService';
+import { cloudFiles } from '../sync/syncService';
 import { Modal } from '../components/ui/Modal';
 import { REMINDER_PRESETS } from '../utils/taskLogic';
 import { WAKE_PHRASE } from '../utils/voice';
@@ -293,7 +294,7 @@ export default function Settings() {
     (isTaskRow(item) ? restoreTask : isModulePart(item) ? restoreEntry : isDocumentPart(item) ? restoreDocumentPart : restoreNote)(item.id)
       .then(() => toast.success(`Restored "${item.title}".`))
       .catch((err) => toast.error(err.message));
-  const purge = (item) => (isTaskRow(item) ? purgeTask : isModulePart(item) ? purgeEntry : isDocumentPart(item) ? purgeDocumentPart : purgeNote)(item.id).catch((err) => toast.error(err.message));
+  const purge = (item) => (isTaskRow(item) ? purgeTask : isModulePart(item) ? purgeEntry : isDocumentPart(item) ? (id) => purgeDocumentPart(id, cloudFiles()) : purgeNote)(item.id).catch((err) => toast.error(err.message));
   const emptyTrash = async () => {
     try {
       await Promise.all(trash.map(purge));

@@ -76,6 +76,11 @@ export function SyncPanel() {
             <p className="hint" aria-live="polite">
               {statusLine(sync)}
             </p>
+            {sync.fileError && (
+              <p className="hint">
+                Documents files couldn't be sent to the cloud: {sync.fileError}. If the file store isn't set up yet, run supabase/schema.sql again in Supabase.
+              </p>
+            )}
           </div>
           <div className="settings-row__actions">
             <Button size="sm" icon={RefreshCw} onClick={() => syncNow()} disabled={sync.status === 'syncing'}>

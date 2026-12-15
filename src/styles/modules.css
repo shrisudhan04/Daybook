@@ -1480,7 +1480,25 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-1);
-  overflow: hidden;
+}
+
+/* No overflow: hidden here, so the buttons' tips can show below the last row; the end rows round themselves. */
+.docs-list > li:first-child,
+.docs-list > li:first-child .docs-row {
+  border-top-left-radius: calc(var(--radius-lg) - 1px);
+}
+
+.docs-list > li:first-child {
+  border-top-right-radius: calc(var(--radius-lg) - 1px);
+}
+
+.docs-list > li:last-child,
+.docs-list > li:last-child .docs-row {
+  border-bottom-left-radius: calc(var(--radius-lg) - 1px);
+}
+
+.docs-list > li:last-child {
+  border-bottom-right-radius: calc(var(--radius-lg) - 1px);
 }
 
 .docs-list > li + li {

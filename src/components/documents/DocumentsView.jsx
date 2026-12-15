@@ -13,6 +13,7 @@ import { Modal } from '../ui/Modal';
 import { FormDialog } from '../modules/FormDialog';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { RowMenu } from '../modules/TableView';
+import { cloudFiles, getSyncState } from '../../sync/syncService';
 import {
   addFiles, createFolder, deleteDocumentPart, FILE_KIND_NAMES, fileKind, fileOf, fileSize, FOLDER_NAME_LIMIT, linkItems, renameDocument, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
 } from '../../services/documentService';
@@ -118,6 +119,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
   const [renaming, setRenaming] = useState(null); // the file being renamed
   const [selectingIn, setSelectingIn] = useState(null); // the folder whose files are being selected
   const [picked, setPicked] = useState(() => new Set());
+  const [fetching, setFetching] = useState(null); // the file being fetched from the cloud
   const [dialog, setDialog] = useState(null); // 'folder' | 'rename' | 'pick'
   const [over, setOver] = useState(false);
   const [query, setQuery] = useState('');
@@ -194,11 +196,31 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
     }
   };
 
+  // The file itself: the copy on this device, or fetched from the cloud when it was added on another one.
+  const getFile = async (doc) => {
+    setFetching(doc.id);
+    try {
+      const blob = await fileOf(doc, cloudFiles());
+      if (blob) return blob;
+      const { status } = getSyncState();
+      toast.push({
+        message:
+          status === 'off' || status === 'signed-out'
+            ? 'This file was added on another device. Sign in to sync in Settings to get it here too.'
+            : "This file isn't in the cloud yet. Open Onedesk on the device it was added on, so it can send it.",
+        duration: 6000,
+      });
+      return null;
+    } finally {
+      setFetching(null);
+    }
+  };
+
   // A tap opens the file in the app for it; when nothing here opens that kind of file, it is saved instead.
   const openFile = async (doc) => {
     try {
-      const blob = await fileOf(doc);
-      if (!blob) return toast.push({ message: 'This file was added on another device, so it is only kept there.' });
+      const blob = await getFile(doc);
+      if (!blob) return undefined;
       if (await openInApp(blob, safeFileName(doc.title))) return undefined;
       const saved = await saveFile(blob, safeFileName(doc.title));
       if (saved) toast.success('Saved a copy.');
@@ -210,8 +232,8 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
 
   const saveCopy = async (doc) => {
     try {
-      const blob = await fileOf(doc);
-      if (!blob) return toast.push({ message: 'This file was added on another device, so it is only kept there.' });
+      const blob = await getFile(doc);
+      if (!blob) return undefined;
       const saved = await saveFile(blob, safeFileName(doc.title));
       if (saved) toast.success('Saved a copy.');
     } catch (err) {
@@ -296,7 +318,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           </span>
           <span className="docs-row__text">
             <span className="docs-row__name">{name}</span>
-            <span className="docs-row__meta">{[FILE_KIND_NAMES[kind], fileSize(d.size), where].filter(Boolean).join(' · ')}</span>
+            <span className="docs-row__meta">{fetching === d.id ? 'Getting it from the cloud…' : [FILE_KIND_NAMES[kind], fileSize(d.size), where].filter(Boolean).join(' · ')}</span>
           </span>
         </button>
         {!selecting && (
@@ -514,7 +536,11 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
         </ul>
       )}
       {!q && current && files.some((d) => d.size != null) && (
-        <p className="hint docs-note">Files are kept on the device they were added on. Your other devices show their names.</p>
+        <p className="hint docs-note">
+          {getSyncState().user
+            ? 'Files are kept in your cloud too, so your other devices can open them.'
+            : 'Files are kept on the device they were added on. Sign in to sync in Settings to open them on your other devices too.'}
+        </p>
       )}
 
       {sure && (

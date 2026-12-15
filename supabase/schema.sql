@@ -89,3 +89,30 @@ begin
   end if;
 end;
 $$;
+
+-- Documents files (Onedesk 1.10.1 and later). Each account keeps its files in a private bucket,
+-- in a folder named by its user id; nobody else can read or change them. Up to 25 MB a file.
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('onedesk-files', 'onedesk-files', false, 26214400)
+on conflict (id) do update set public = false, file_size_limit = 26214400;
+
+drop policy if exists "own files: read" on storage.objects;
+create policy "own files: read" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'onedesk-files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+drop policy if exists "own files: add" on storage.objects;
+create policy "own files: add" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'onedesk-files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+drop policy if exists "own files: change" on storage.objects;
+create policy "own files: change" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'onedesk-files' and (storage.foldername(name))[1] = (select auth.uid())::text)
+  with check (bucket_id = 'onedesk-files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+drop policy if exists "own files: delete" on storage.objects;
+create policy "own files: delete" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'onedesk-files' and (storage.foldername(name))[1] = (select auth.uid())::text);

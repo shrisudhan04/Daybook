@@ -7,7 +7,8 @@
 import { db } from '../db/database';
 import { getMeta, markAllDirty, setMeta, syncOnce } from './engine';
 import { onLocalChange } from './tracking';
-import { signOut as supabaseSignOut, supabase, supabaseTransport, syncConfigured, watchRemoteChanges } from './supabase';
+import { signOut as supabaseSignOut, supabase, supabaseFiles, supabaseTransport, syncConfigured, watchRemoteChanges } from './supabase';
+import { uploadPendingFiles } from '../services/documentService';
 
 const EVERY_MS = 5 * 60 * 1000;
 const AFTER_LOCAL_CHANGE_MS = 2000;
@@ -19,6 +20,7 @@ let state = {
   status: syncConfigured ? 'signed-out' : 'off', // off | signed-out | syncing | synced | offline | error
   lastSyncedAt: null,
   error: null,
+  fileError: null, // why Documents files couldn't be sent to the cloud, if they couldn't
 };
 const subscribers = new Set();
 function set(patch) {
@@ -58,6 +60,13 @@ export async function syncNow() {
   running = (async () => {
     try {
       await syncOnce(db, supabaseTransport);
+      // Files go up after the rows, so other devices already know their names. A problem here doesn't stop sync.
+      try {
+        await uploadPendingFiles(supabaseFiles);
+        if (state.fileError) set({ fileError: null });
+      } catch (err) {
+        set({ fileError: err.message });
+      }
       failures = 0;
       const at = new Date().toISOString();
       await setMeta(db, 'lastSyncedAt', at);
@@ -114,6 +123,9 @@ function stopWatching() {
   clearTimeout(timer);
   while (cleanups.length) cleanups.pop()();
 }
+
+/** The cloud's file store for Documents while signed in to sync; null otherwise. */
+export const cloudFiles = () => (state.user ? supabaseFiles : null);
 
 /** Starts listening for sign-in; call once at app start. */
 export async function startSync() {

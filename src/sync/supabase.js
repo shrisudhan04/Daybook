@@ -65,3 +65,39 @@ export function watchRemoteChanges(userId, onChange) {
     .subscribe();
   return () => supabase().removeChannel(channel);
 }
+
+/**
+ * The private file store for Documents (the onedesk-files bucket, supabase/schema.sql). Each account has its own
+ * folder, named by its user id; the bucket's rules let nobody else read or write it.
+ */
+const BUCKET = 'onedesk-files';
+async function ownFolder() {
+  const { data } = await supabase().auth.getSession();
+  const id = data.session?.user?.id;
+  if (!id) throw new Error('Sign in to sync to keep files in the cloud.');
+  return id;
+}
+export const supabaseFiles = {
+  async upload(path, blob) {
+    const folder = await ownFolder();
+    const { error } = await supabase().storage.from(BUCKET).upload(`${folder}/${path}`, blob, { upsert: true, contentType: blob.type || 'application/octet-stream' });
+    if (error) throw new Error(error.message);
+  },
+  /** The file, or null when the cloud doesn't have it. */
+  async download(path) {
+    const folder = await ownFolder();
+    const { data, error } = await supabase().storage.from(BUCKET).download(`${folder}/${path}`);
+    if (error) {
+      if (/not.?found|404|object not found/i.test(`${error.message} ${error.statusCode || ''}`)) return null;
+      throw new Error(error.message || 'The file could not be fetched from the cloud.');
+    }
+    return data;
+  },
+  /** Removes every version of a document's file. */
+  async removeAll(id) {
+    const folder = await ownFolder();
+    const { data, error } = await supabase().storage.from(BUCKET).list(`${folder}/${id}`);
+    if (error) throw new Error(error.message);
+    if (data?.length) await supabase().storage.from(BUCKET).remove(data.map((f) => `${folder}/${id}/${f.name}`));
+  },
+};

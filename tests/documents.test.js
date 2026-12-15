@@ -5,7 +5,7 @@ import { syncOnce } from '../src/sync/engine';
 import { createNote } from '../src/services/noteService';
 import { exportBackup } from '../src/services/backupService';
 import {
-  addFiles, createFolder, deleteDocumentPart, fileKind, fileOf, fileSize, linkItems, purgeDocumentPart, renameDocument, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
+  addFiles, createFolder, deleteDocumentPart, fileKind, fileOf, fileSize, linkItems, purgeDocumentPart, renameDocument, uploadPendingFiles, cloudPath, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
 } from '../src/services/documentService';
 import { createFakeCloud } from './fakeCloud';
 
@@ -142,6 +142,71 @@ describe('renaming and replacing files', () => {
   it('does not open the old copy after another device replaced it', async () => {
     const folder = await createFolder('Specs');
     const [spec] = await addFiles(folder.id, [file('Spec.pdf', 'pdf text', 'application/pdf')]);
-    expect(await fileOf({ ...spec, device: 'another-device' })).toBeNull();
+    expect(await fileOf({ ...spec, fileVersion: 'replaced-elsewhere' })).toBeNull();
+  });
+});
+
+describe('files in the cloud', () => {
+  // A stand-in for the private file store: paths to blobs.
+  const fakeStore = () => {
+    const kept = new Map();
+    return {
+      kept,
+      async upload(path, blob) {
+        kept.set(path, blob);
+      },
+      async download(path) {
+        return kept.get(path) || null;
+      },
+      async removeAll(id) {
+        for (const path of [...kept.keys()]) if (path.startsWith(`${id}/`)) kept.delete(path);
+      },
+    };
+  };
+  // Another device: its own id and none of this device's file copies.
+  const becomeAnotherDevice = async () => {
+    await phone.meta.put({ key: 'device', value: 'the-laptop' });
+    await phone.files.clear();
+  };
+
+  it('sends files once and lets another device open them', async () => {
+    const store = fakeStore();
+    const folder = await createFolder('Specs');
+    const [spec] = await addFiles(folder.id, [file('Spec.pdf', 'pdf text', 'application/pdf')]);
+    expect(await uploadPendingFiles(store)).toBe(1);
+    expect(await uploadPendingFiles(store)).toBe(0); // already there
+    expect([...store.kept.keys()]).toEqual([cloudPath(spec)]);
+
+    await becomeAnotherDevice();
+    const doc = await phone.notes.get(spec.id);
+    expect(await fileOf(doc)).toBeNull(); // not signed in: nothing to fetch from
+    expect(await (await fileOf(doc, store)).text()).toBe('pdf text');
+    store.kept.clear();
+    expect(await (await fileOf(doc, store)).text()).toBe('pdf text'); // kept here after the first time
+  });
+
+  it('opens the new file after a replace, never the old one', async () => {
+    const store = fakeStore();
+    const folder = await createFolder('Specs');
+    const [spec] = await addFiles(folder.id, [file('Spec.pdf', 'old', 'application/pdf')]);
+    await uploadPendingFiles(store);
+    await becomeAnotherDevice();
+    expect(await (await fileOf(await phone.notes.get(spec.id), store)).text()).toBe('old');
+
+    const replaced = await replaceDocument(spec.id, file('Spec.pdf', 'new', 'application/pdf'));
+    await uploadPendingFiles(store);
+    expect(await (await fileOf(replaced, store)).text()).toBe('new');
+    expect(store.kept.size).toBe(2); // each version has its own place
+  });
+
+  it('deletes the cloud copies with the file', async () => {
+    const store = fakeStore();
+    const folder = await createFolder('Specs');
+    const [spec] = await addFiles(folder.id, [file('Spec.pdf', 'pdf text', 'application/pdf')]);
+    await uploadPendingFiles(store);
+    await deleteDocumentPart(folder.id);
+    await purgeDocumentPart(folder.id, store);
+    expect(store.kept.size).toBe(0);
+    expect(await phone.notes.get(spec.id)).toBeUndefined();
   });
 });
