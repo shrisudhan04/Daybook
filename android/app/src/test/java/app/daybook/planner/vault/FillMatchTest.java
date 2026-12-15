@@ -47,6 +47,15 @@ public class FillMatchTest {
     }
 
     @Test
+    public void fillsOnlyTheEmailWhenTheUsernameHoldsMore() {
+        assertEquals("made.up@example.com", FillMatch.fillUsername("madeup or made.up@example.com"));
+        assertEquals("made.up@example.com", FillMatch.fillUsername("madeup / made.up@example.com"));
+        assertEquals("made.up@example.com", FillMatch.fillUsername("made.up@example.com"));
+        assertEquals("madeup", FillMatch.fillUsername(" madeup "));
+        assertEquals("", FillMatch.fillUsername(null));
+    }
+
+    @Test
     public void chooseOffersMatchesOrEverythingByName() {
         List<FillMatch.Login> all = Arrays.asList(
             login("Zoho", "zoho.com"),

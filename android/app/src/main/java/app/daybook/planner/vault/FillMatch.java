@@ -21,7 +21,7 @@ public final class FillMatch {
         public Login(String name, String url, String username, String password) {
             this.name = name == null ? "" : name;
             this.url = url == null ? "" : url;
-            this.username = username == null ? "" : username;
+            this.username = fillUsername(username);
             this.password = password == null ? "" : password;
         }
     }
@@ -35,8 +35,19 @@ public final class FillMatch {
         Arrays.asList("com", "org", "net", "android", "app", "apps", "mobile", "client", "www", "in", "co")
     );
     private static final int MAX_SHOWN = 40;
+    private static final java.util.regex.Pattern EMAIL = java.util.regex.Pattern.compile(
+        "[^\\s/|,;()<>]+@[^\\s/|,;()<>]+\\.[a-zA-Z]{2,}"
+    );
 
     private FillMatch() {}
+
+    /** What goes in the username box: the saved username, or only the email when it holds more ("shri or shri@mail.com"). */
+    public static String fillUsername(String username) {
+        String u = username == null ? "" : username.trim();
+        java.util.regex.Matcher email = EMAIL.matcher(u);
+        if (email.find() && !email.group().equals(u)) return email.group();
+        return u;
+    }
 
     /** The host of a web address, without www. or m.: "https://www.mail.google.com/x" gives "mail.google.com". */
     public static String host(String url) {

@@ -28,6 +28,27 @@ contextBridge.exposeInMainWorld('daybookDesktop', {
       return () => ipcRenderer.removeListener('excel:changed', handler);
     },
   },
+  /** The Onedesk Fill browser add-on: pairing, and the logins it asks for (electron/browser-fill.cjs). */
+  fill: {
+    newCode: () => ipcRenderer.invoke('fill:new-code'),
+    info: () => ipcRenderer.invoke('fill:info'),
+    unpairAll: () => ipcRenderer.invoke('fill:unpair-all'),
+    showAddOn: () => ipcRenderer.invoke('fill:show-add-on'),
+    show: () => ipcRenderer.send('fill:show'),
+    reply: (id, out) => ipcRenderer.send('fill:reply', id, out),
+    /** callback(id, url, waitMs) for each request; also tells Onedesk the page is listening. */
+    onRequest(callback) {
+      const handler = (_event, id, url, waitMs) => callback(id, url, waitMs);
+      ipcRenderer.on('fill:request', handler);
+      ipcRenderer.send('fill:ready');
+      return () => ipcRenderer.removeListener('fill:request', handler);
+    },
+    onPaired(callback) {
+      const handler = () => callback();
+      ipcRenderer.on('fill:paired', handler);
+      return () => ipcRenderer.removeListener('fill:paired', handler);
+    },
+  },
   /** Calls back when Onedesk is opened from the tray, the desktop or its icon after its window was closed. */
   onOpened(callback) {
     const handler = () => callback();

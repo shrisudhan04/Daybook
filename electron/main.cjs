@@ -17,6 +17,7 @@ const { pathToFileURL } = require('node:url');
 const { createCards, cardFile } = require('./cards.cjs');
 const { createDesktopKey } = require('./desktop-key.cjs');
 const { setUpExcelFiles } = require('./excel-files.cjs');
+const { setUpBrowserFill } = require('./browser-fill.cjs');
 
 const APP_ID = 'app.daybook.planner';
 const ROOT = path.join(__dirname, '..');
@@ -38,6 +39,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 let win = null;
+let browserFill = null;
 let tray = null;
 let cards = null;
 let desktopKey = null;
@@ -146,6 +148,7 @@ function createWindow({ hidden = false } = {}) {
   });
   win.webContents.on('did-navigate', () => {
     pageReady = false;
+    browserFill?.pageGone();
   });
 
   // Links to other sites open in the default browser.
@@ -164,6 +167,7 @@ function createWindow({ hidden = false } = {}) {
   win.on('closed', () => {
     win = null;
     pageReady = false;
+    browserFill?.pageGone();
   });
 
   win.on('close', (event) => {
@@ -298,6 +302,14 @@ app.whenReady().then(() => {
     }
   });
   setUpExcelFiles({ app, send: (channel, ...args) => win?.webContents.send(channel, ...args) });
+  browserFill = setUpBrowserFill({
+    ipcMain,
+    folder: app.getPath('userData'),
+    send: (channel, ...args) => win?.webContents.send(channel, ...args),
+    show: showWindow,
+    addOnFolder: app.isPackaged ? path.join(process.resourcesPath, 'browser-extension') : path.join(ROOT, 'browser-extension'),
+    openFolder: (folder) => shell.openPath(folder),
+  });
   ipcMain.handle('alarm:sounds', () => ({
     sounds: ALARM_SOUNDS.map(({ id, title }) => ({ id, title })),
     current: alarmSound(state.alarmSound).id,

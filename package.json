@@ -86,6 +86,10 @@
         {
           "from": "build/desktop-key.exe",
           "to": "desktop-key.exe"
+        },
+        {
+          "from": "browser-extension",
+          "to": "browser-extension"
         }
       ]
     },

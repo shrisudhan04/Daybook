@@ -133,6 +133,91 @@ function FillLine({ fill, onTurnOn }) {
   );
 }
 
+/** On Windows: the Onedesk Fill add-on for Chrome and Edge. */
+function BrowserFillLine({ onSetUp }) {
+  if (!window.daybookDesktop?.fill) return null;
+  return (
+    <p className="hint pw-notice">
+      <KeyRound size={14} aria-hidden /> Fill your logins in Chrome or Edge.{' '}
+      <button type="button" className="link pw-gate__forgot" onClick={onSetUp}>
+        Fill in your browser
+      </button>
+    </p>
+  );
+}
+
+/** Setting up the Onedesk Fill add-on, pairing it with a code, and unpairing. */
+function BrowserFillDialog({ onClose }) {
+  const toast = useToast();
+  const bridge = window.daybookDesktop.fill;
+  const [info, setInfo] = useState({ paired: [], problem: '' });
+  const [code, setCode] = useState('');
+  const refresh = () => bridge.info().then(setInfo);
+  useEffect(() => {
+    refresh();
+    return bridge.onPaired(() => {
+      setCode('');
+      refresh();
+      toast.success('Your browser is paired with Onedesk.');
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const showFolder = async () => {
+    const problem = await bridge.showAddOn();
+    if (problem) toast.error(problem);
+  };
+  const unpairAll = async () => {
+    await bridge.unpairAll();
+    refresh();
+    toast.push({ message: 'Every browser was unpaired.' });
+  };
+  return (
+    <Modal title="Fill in your browser" onRequestClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
+      <div className="module-form">
+        {info.problem && (
+          <p className="hint pw-notice">
+            <TriangleAlert size={14} aria-hidden /> Filling can't start: {info.problem}
+          </p>
+        )}
+        <p className="hint">The Onedesk Fill add-on puts your logins into login pages in Chrome or Edge. Onedesk has to be running.</p>
+        <ol className="pw-steps">
+          <li>
+            <Button variant="secondary" onClick={showFolder}>
+              Show the add-on folder
+            </Button>
+          </li>
+          <li>
+            In the browser, open <b>chrome://extensions</b> (in Edge, <b>edge://extensions</b>), turn on <b>Developer mode</b>, choose{' '}
+            <b>Load unpacked</b> and pick that folder.
+          </li>
+          <li>
+            Click the Onedesk icon in the browser's toolbar and type this code:{' '}
+            {code ? (
+              <b className="pw-code">{code}</b>
+            ) : (
+              <button type="button" className="link pw-gate__forgot" onClick={() => bridge.newCode().then(setCode)}>
+                Get a code
+              </button>
+            )}
+          </li>
+        </ol>
+        <p className="hint">
+          Then click a username or password box on a login page and choose Fill with Onedesk. When Passwords are locked, Onedesk asks you
+          to unlock them first.
+        </p>
+        {info.paired.length > 0 && (
+          <p className="hint">
+            Paired: {info.paired.map((p) => p.browser).join(', ')}.{' '}
+            <button type="button" className="link pw-gate__forgot" onClick={unpairAll}>
+              Unpair all
+            </button>
+          </p>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 /** First visit: choose a master password. */
 function SetUp({ onRecoveryKey }) {
   const toast = useToast();
@@ -608,6 +693,7 @@ export default function Passwords() {
       <div className="pw-page">
         <SyncLine />
         <FillLine fill={fill} onTurnOn={turnOnFilling} />
+        <BrowserFillLine onSetUp={() => setDialog('browser')} />
         {unreadable > 0 && (
           <p className="hint pw-notice">
             <TriangleAlert size={14} aria-hidden /> {plural(unreadable, 'item')} came from Passwords set up separately on another
@@ -697,6 +783,7 @@ export default function Passwords() {
       {recoveryDialog}
       {editing && <LoginDialog login={editing} onClose={() => setEditing(null)} onDelete={remove} />}
       {editingId && <IdDialog item={editingId} onClose={() => setEditingId(null)} onDelete={removeId} />}
+      {dialog === 'browser' && <BrowserFillDialog onClose={() => setDialog(null)} />}
       {dialog === 'settings' && (
         <SettingsDialog
           fingerprint={fingerprint}

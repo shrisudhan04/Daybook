@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Onedesk Fill</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header><img src="icons/icon-32.png" alt="" width="20" height="20" /> Onedesk Fill</header>
+    <section id="pair" hidden>
+      <p>In Onedesk on this computer, open <b>Passwords</b>, choose <b>Fill in your browser</b>, then <b>Get a code</b>.</p>
+      <form id="pair-form">
+        <label for="code">Code from Onedesk</label>
+        <input id="code" autocomplete="off" spellcheck="false" placeholder="ABCD-EFGH" maxlength="12" />
+        <button type="submit" class="primary">Pair</button>
+      </form>
+      <p id="pair-msg" class="msg" role="status"></p>
+    </section>
+    <section id="fill" hidden>
+      <p id="site" class="site"></p>
+      <div id="list" role="list"></div>
+      <p id="fill-msg" class="msg" role="status"></p>
+      <button id="unpair" type="button" class="link">Unpair</button>
+    </section>
+    <script src="popup.js"></script>
+  </body>
+</html>
