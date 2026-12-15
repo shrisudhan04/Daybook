@@ -1458,9 +1458,11 @@
   border-radius: var(--radius-sm);
 }
 
-.docs-path__part:hover {
-  color: var(--text);
-  background: var(--surface-2);
+@media (hover: hover) {
+  .docs-path__part:hover {
+    color: var(--text);
+    background: var(--surface-2);
+  }
 }
 
 .docs-path__part.is-here {
@@ -1503,15 +1505,11 @@
   text-align: left;
 }
 
-.docs-row:hover {
-  background: var(--surface-2);
-}
-
-/* Grey while pressed, on the computer and the phone alike. */
-.docs-row:active,
-.docs-row:active:not(:disabled) {
-  background: color-mix(in srgb, var(--text) 10%, var(--surface));
-  opacity: 1;
+/* Grey under the mouse only: on a phone a tapped row would stay grey. */
+@media (hover: hover) {
+  .docs-row:hover {
+    background: var(--surface-2);
+  }
 }
 
 .docs-row__icon {
