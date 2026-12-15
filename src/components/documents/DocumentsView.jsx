@@ -11,6 +11,7 @@ import { EmptyState } from '../ui/misc';
 import { Field } from '../ui/Field';
 import { Modal } from '../ui/Modal';
 import { FormDialog } from '../modules/FormDialog';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import {
   addFiles, createFolder, deleteDocumentPart, FILE_KIND_NAMES, fileKind, fileOf, fileSize, FOLDER_NAME_LIMIT, linkItems, renameFolder, restoreDocumentPart, unlinkItem,
 } from '../../services/documentService';
@@ -113,6 +114,8 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
   const fileInput = useRef(null);
   const [dialog, setDialog] = useState(null); // 'folder' | 'rename' | 'pick'
   const [over, setOver] = useState(false);
+  const [query, setQuery] = useState('');
+  const [sure, setSure] = useState(null); // a folder with things in it, waiting for a yes
 
   // A folder in a folder that went to the trash goes with it.
   const live = useMemo(() => {
@@ -157,6 +160,28 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
     return [inner && plural(inner, 'folder'), own && plural(own, 'item')].filter(Boolean).join(', ') || 'Empty';
   };
 
+  const isEmpty = (f) => !live.some((c) => c.parentId === f.id) && !documents.some((d) => d.folderId === f.id) && !(f.items || []).some((id) => itemById.has(id));
+  const pathOf = (id) => {
+    const names = [];
+    for (let f = live.find((p) => p.id === id); f; f = live.find((p) => p.id === f.parentId)) names.unshift(f.title);
+    return ['Documents', ...names].join(' › ');
+  };
+  const open = (id) => {
+    setQuery('');
+    onOpen(id);
+  };
+
+  // Search looks in every folder, not just the open one.
+  const q = query.trim().toLowerCase();
+  const found = useMemo(() => {
+    if (!q) return null;
+    const hit = (t) => (t || '').toLowerCase().includes(q);
+    return {
+      folders: live.filter((f) => hit(f.title)).sort(byName),
+      files: documents.filter((d) => liveIds.has(d.folderId) && hit(d.title)).sort(byName),
+    };
+  }, [q, live, liveIds, documents]);
+
   const fail = (err) => toast.error(err.message);
   const withUndo = (message, id) =>
     toast.push({ message, action: { label: 'Undo', onClick: () => restoreDocumentPart(id).catch(fail) } });
@@ -190,14 +215,64 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
     return undefined;
   };
 
-  const removeFolder = async () => {
+  // An empty folder goes at once; one with things in it asks first. Both can be undone from the toast.
+  const deleteFolder = async (f, asked = false) => {
+    if (!asked && !isEmpty(f)) return setSure(f);
+    setSure(null);
     try {
-      await deleteDocumentPart(current.id);
-      onOpen(current.parentId || null);
-      withUndo(`Moved "${current.title}" and what is in it to trash.`, current.id);
+      await deleteDocumentPart(f.id);
+      if (f.id === here) open(f.parentId || null);
+      withUndo(asked ? `Moved "${f.title}" and what is in it to trash.` : `Moved "${f.title}" to trash.`, f.id);
     } catch (err) {
       fail(err);
     }
+    return undefined;
+  };
+
+  const folderRow = (f, meta) => (
+    <li key={f.id} className="docs-item">
+      <button type="button" className="docs-row" onClick={() => open(f.id)}>
+        <span className="docs-row__icon docs-row__icon--solid docs-row__icon--folder">
+          <Folder size={20} aria-hidden />
+        </span>
+        <span className="docs-row__text">
+          <span className="docs-row__name">{f.title}</span>
+          <span className="docs-row__meta">{meta}</span>
+        </span>
+      </button>
+      <IconButton tip size={16} icon={Trash2} tone="danger" label={`Delete ${f.title}`} onClick={() => deleteFolder(f)} />
+    </li>
+  );
+
+  const fileRow = (d, where) => {
+    const kind = fileKind(d);
+    const Icon = FILE_ICONS[kind];
+    return (
+      <li key={d.id} className="docs-item">
+        <button type="button" className="docs-row" onClick={() => openFile(d)}>
+          <span className={`docs-row__icon docs-row__icon--solid docs-row__icon--${kind}`}>
+            <Icon size={20} aria-hidden />
+          </span>
+          <span className="docs-row__text">
+            <span className="docs-row__name">{d.title}</span>
+            <span className="docs-row__meta">{[FILE_KIND_NAMES[kind], fileSize(d.size), where].filter(Boolean).join(' · ')}</span>
+          </span>
+        </button>
+        <IconButton tip size={16} icon={Download} label={`Save a copy of ${d.title}`} onClick={() => openFile(d)} />
+        <IconButton
+          tip
+          size={16}
+          icon={Trash2}
+          tone="danger"
+          label={`Delete ${d.title}`}
+          onClick={() =>
+            deleteDocumentPart(d.id)
+              .then(() => withUndo(`Moved "${d.title}" to trash.`, d.id))
+              .catch(fail)
+          }
+        />
+      </li>
+    );
   };
 
   const empty = !subfolders.length && !files.length && !items.length;
@@ -225,7 +300,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
         actions={
           <>
             {current && <IconButton tip size={18} icon={Pencil} label="Rename folder" onClick={() => setDialog('rename')} />}
-            {current && <IconButton tip size={18} icon={Trash2} tone="danger" label="Delete folder" onClick={removeFolder} />}
+            {current && <IconButton tip size={18} icon={Trash2} tone="danger" label="Delete folder" onClick={() => deleteFolder(current)} />}
             {current && <IconButton tip size={18} icon={Link2} label="Add from Daybook" onClick={() => setDialog('pick')} />}
             {current && <IconButton tip size={18} icon={FileUp} label="Add files" onClick={() => fileInput.current.click()} />}
             <IconButton tip size={18} icon={FolderPlus} label="New folder" onClick={() => setDialog('folder')} />
@@ -234,18 +309,30 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
       />
       {!current && tabs}
       <nav className="docs-path" aria-label="Folder path">
-        <button type="button" className={cx('docs-path__part', !current && 'is-here')} aria-current={!current ? 'location' : undefined} onClick={() => onOpen(null)}>
+        <button type="button" className={cx('docs-path__part', !current && 'is-here')} aria-current={!current ? 'location' : undefined} onClick={() => open(null)}>
           Documents
         </button>
         {path.map((f) => (
           <span key={f.id} className="docs-path__step">
             <ChevronRight size={14} aria-hidden />
-            <button type="button" className={cx('docs-path__part', f === current && 'is-here')} aria-current={f === current ? 'location' : undefined} onClick={() => onOpen(f.id)}>
+            <button type="button" className={cx('docs-path__part', f === current && 'is-here')} aria-current={f === current ? 'location' : undefined} onClick={() => open(f.id)}>
               {f.title}
             </button>
           </span>
         ))}
       </nav>
+      <label className="notes-search docs-search">
+        <Search size={16} aria-hidden />
+        <input
+          className="input input--bare"
+          value={query}
+          placeholder="Search all folders and files"
+          aria-label="Search all folders and files"
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+        />
+        {query && <IconButton size={14} icon={X} label="Clear search" onClick={() => setQuery('')} />}
+      </label>
 
       <input
         ref={fileInput}
@@ -258,28 +345,40 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
         }}
       />
 
-      {empty ? (
+      {found ? (
+        found.folders.length || found.files.length ? (
+          <ul className="docs-list" aria-label="Search results">
+            {found.folders.map((f) => folderRow(f, `${pathOf(f.parentId)} · ${countIn(f)}`))}
+            {found.files.map((d) => fileRow(d, pathOf(d.folderId)))}
+          </ul>
+        ) : (
+          <div className="module-empty">
+            <EmptyState icon={Search} title="Nothing found" compact>
+              No folder or file has "{query.trim()}" in its name.
+            </EmptyState>
+          </div>
+        )
+      ) : empty ? (
         <div className="module-empty">
           <EmptyState
             icon={Folder}
             title={current ? 'This folder is empty' : 'No folders yet'}
             action={
-              <>
+              <div className="docs-empty-actions">
                 <Button icon={FolderPlus} onClick={() => setDialog('folder')}>
                   New folder
                 </Button>
                 {current && (
-                  <>
-                    {' '}
-                    <Button icon={FileUp} onClick={() => fileInput.current.click()}>
-                      Add files
-                    </Button>{' '}
-                    <Button icon={Link2} onClick={() => setDialog('pick')}>
-                      Add from Daybook
-                    </Button>
-                  </>
+                  <Button icon={FileUp} onClick={() => fileInput.current.click()}>
+                    Add files
+                  </Button>
                 )}
-              </>
+                {current && (
+                  <Button icon={Link2} onClick={() => setDialog('pick')}>
+                    Add from Daybook
+                  </Button>
+                )}
+              </div>
             }
           >
             {current
@@ -289,50 +388,8 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
         </div>
       ) : (
         <ul className="docs-list">
-          {subfolders.map((f) => (
-            <li key={f.id}>
-              <button type="button" className="docs-row" onClick={() => onOpen(f.id)}>
-                <span className="docs-row__icon docs-row__icon--solid docs-row__icon--folder">
-                  <Folder size={20} aria-hidden />
-                </span>
-                <span className="docs-row__text">
-                  <span className="docs-row__name">{f.title}</span>
-                  <span className="docs-row__meta">{countIn(f)}</span>
-                </span>
-                <ChevronRight size={16} className="docs-row__go" aria-hidden />
-              </button>
-            </li>
-          ))}
-          {files.map((d) => {
-            const kind = fileKind(d);
-            const Icon = FILE_ICONS[kind];
-            return (
-              <li key={d.id} className="docs-item">
-                <button type="button" className="docs-row" onClick={() => openFile(d)}>
-                  <span className={`docs-row__icon docs-row__icon--solid docs-row__icon--${kind}`}>
-                    <Icon size={20} aria-hidden />
-                  </span>
-                  <span className="docs-row__text">
-                    <span className="docs-row__name">{d.title}</span>
-                    <span className="docs-row__meta">{FILE_KIND_NAMES[kind]} · {fileSize(d.size)}</span>
-                  </span>
-                </button>
-                <IconButton tip size={16} icon={Download} label={`Save a copy of ${d.title}`} onClick={() => openFile(d)} />
-                <IconButton
-                  tip
-                  size={16}
-                  icon={Trash2}
-                  tone="danger"
-                  label={`Delete ${d.title}`}
-                  onClick={() =>
-                    deleteDocumentPart(d.id)
-                      .then(() => withUndo(`Moved "${d.title}" to trash.`, d.id))
-                      .catch(fail)
-                  }
-                />
-              </li>
-            );
-          })}
+          {subfolders.map((f) => folderRow(f, countIn(f)))}
+          {files.map((d) => fileRow(d))}
           {items.map((i) => {
             const Icon = ITEM_ICONS[i.type];
             return (
@@ -352,10 +409,19 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           })}
         </ul>
       )}
-      {current && files.some((d) => d.size != null) && (
+      {!found && current && files.some((d) => d.size != null) && (
         <p className="hint docs-note">Files are kept on the device they were added on. Your other devices show their names.</p>
       )}
 
+      {sure && (
+        <ConfirmDialog
+          title={`Delete "${sure.title}"?`}
+          message={`It has ${countIn(sure)} in it. Everything in it goes to the trash with the folder, and can be brought back from Settings.`}
+          confirmLabel="Delete folder"
+          onConfirm={() => deleteFolder(sure, true)}
+          onCancel={() => setSure(null)}
+        />
+      )}
       {dialog === 'folder' && (
         <NameDialog
           title={current ? `New folder in ${current.title}` : 'New folder'}
