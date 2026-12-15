@@ -474,14 +474,6 @@ export default function Passwords() {
             <IconButton key={x.label} tip size={16} icon={x.icon} tone={x.danger ? 'danger' : undefined} label={x.tip} onClick={x.onClick} />
           ))}
         </span>
-        {/* On a phone the copy buttons stay on the row, beside the menu with the rest. */}
-        <span className="pw-quick">
-          {actions
-            .filter((x) => x.label === 'Copy username' || x.label === 'Copy password')
-            .map((x) => (
-              <IconButton key={x.label} size={18} icon={x.icon} label={x.tip} onClick={x.onClick} />
-            ))}
-        </span>
         <span className="docs-menu">
           <RowMenu label={`Actions for ${l.name}`} items={actions} />
         </span>
