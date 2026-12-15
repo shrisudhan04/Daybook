@@ -307,7 +307,7 @@
   }
   .mobile-nav {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     position: fixed;
     inset: auto 0 0 0;
     z-index: 30;
@@ -330,34 +330,6 @@
   .mobile-nav__link.is-active {
     color: var(--accent-text);
   }
-  /* Every other page, two at a time; swipe sideways for the rest. The fade says there is more. */
-  .mobile-nav__strip {
-    position: relative; /* the items measure their place from here */
-    display: flex;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-  .mobile-nav__strip.more-right {
-    -webkit-mask-image: linear-gradient(to right, #000 80%, transparent);
-    mask-image: linear-gradient(to right, #000 80%, transparent);
-  }
-  .mobile-nav__strip.more-left {
-    -webkit-mask-image: linear-gradient(to left, #000 80%, transparent);
-    mask-image: linear-gradient(to left, #000 80%, transparent);
-  }
-  .mobile-nav__strip.more-left.more-right {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
-    mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
-  }
-  .mobile-nav__strip::-webkit-scrollbar {
-    display: none;
-  }
-  .mobile-nav__strip .mobile-nav__link {
-    flex: 0 0 44%;
-    scroll-snap-align: start;
-  }
   .mobile-nav__add {
     display: grid;
     place-items: center;
@@ -370,3 +342,47 @@
   }
 }
 
+/* More: the other pages in one row above the bar; swipe it sideways. A fade marks an end with more to see. */
+.more-pages {
+  width: calc(100vw - 16px);
+  padding: var(--space-2);
+}
+
+.more-pages__row {
+  position: relative; /* the pages measure their place from here */
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.more-pages__row::-webkit-scrollbar {
+  display: none;
+}
+
+.more-pages__row.more-right {
+  -webkit-mask-image: linear-gradient(to right, #000 85%, transparent);
+  mask-image: linear-gradient(to right, #000 85%, transparent);
+}
+
+.more-pages__row.more-left {
+  -webkit-mask-image: linear-gradient(to left, #000 85%, transparent);
+  mask-image: linear-gradient(to left, #000 85%, transparent);
+}
+
+.more-pages__row.more-left.more-right {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 15%, #000 85%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 15%, #000 85%, transparent);
+}
+
+.more-pages .mobile-nav__link {
+  flex: 0 0 76px;
+  min-height: 60px;
+  border-radius: var(--radius-sm);
+  scroll-snap-align: start;
+}
+
+.more-pages .mobile-nav__link:focus-visible {
+  outline-offset: -2px;
+}
