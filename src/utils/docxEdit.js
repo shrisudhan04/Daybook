@@ -265,6 +265,8 @@ export function formatRun(run, change) {
     set('szCs', half ? { val: half } : null);
   }
   if ('va' in change) set('vertAlign', change.va ? { val: change.va === 'sub' ? 'subscript' : 'superscript' } : null);
+  if ('box' in change) set('bdr', change.box ? { val: 'single', sz: 4, space: 0, color: change.box } : null);
+  if ('rStyle' in change) set('rStyle', change.rStyle ? { val: change.rStyle } : null);
   if (!pr.childNodes.length) run.removeChild(pr);
 }
 
@@ -519,3 +521,256 @@ export function paragraphStyles(styles) {
 }
 
 export const EMPTY_NUMBERING = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:numbering xmlns:w="${W}"></w:numbering>`;
+
+/** A new, empty paragraph at the start of a body or table cell (after the cell's settings). */
+export function newParagraphAt(container, like) {
+  const doc = container.ownerDocument;
+  const p = doc.createElementNS(W, 'w:p');
+  const pr = like && child(like, 'pPr');
+  if (pr) {
+    const copy = pr.cloneNode(true);
+    [...copy.childNodes].filter((c) => isW(c, 'sectPr')).forEach((c) => copy.removeChild(c));
+    p.appendChild(copy);
+  }
+  const first = [...container.childNodes].find((c) => c.nodeType === 1 && !isW(c, 'tcPr'));
+  container.insertBefore(p, first || null);
+  return p;
+}
+
+/** The style ids a document has, of one kind ("paragraph", "character", "table"). */
+export function styleIds(styles, type) {
+  if (!styles) return new Set();
+  return new Set([...styles.getElementsByTagNameNS(W, 'style')].filter((s) => s.getAttributeNS(W, 'type') === type).map((s) => s.getAttributeNS(W, 'styleId')));
+}
+
+/** The width text can take on a page, in twentieths of a point. */
+export function textWidth(xml) {
+  const sect = [...xml.getElementsByTagNameNS(W, 'sectPr')].pop();
+  const size = sect && child(sect, 'pgSz');
+  const mar = sect && child(sect, 'pgMar');
+  const n = (el, a) => Number(el?.getAttributeNS(W, a)) || 0;
+  const w = n(size, 'w') - n(mar, 'left') - n(mar, 'right');
+  return w > 1000 ? w : 9026;
+}
+
+const make = (doc, name, attrs = {}, kids = []) => {
+  const el = doc.createElementNS(W, `w:${name}`);
+  for (const [k, v] of Object.entries(attrs)) el.setAttributeNS(W, `w:${k}`, String(v));
+  kids.forEach((k) => el.appendChild(k));
+  return el;
+};
+
+/** A new table with the given rows and columns, its cells empty (paragraphs are added after). */
+export function newTable(doc, rows, cols, { width, gridStyle }) {
+  const col = Math.floor(width / cols);
+  const pr = make(doc, 'tblPr');
+  if (gridStyle) pr.appendChild(make(doc, 'tblStyle', { val: gridStyle }));
+  pr.appendChild(make(doc, 'tblW', { w: 0, type: 'auto' }));
+  if (!gridStyle) {
+    const b = (n) => make(doc, n, { val: 'single', sz: 4, space: 0, color: 'auto' });
+    pr.appendChild(make(doc, 'tblBorders', {}, ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(b)));
+  }
+  pr.appendChild(make(doc, 'tblLook', { val: '04A0', firstRow: 1, lastRow: 0, firstColumn: 1, lastColumn: 0, noHBand: 0, noVBand: 1 }));
+  const grid = make(doc, 'tblGrid', {}, Array.from({ length: cols }, () => make(doc, 'gridCol', { w: col })));
+  const tbl = make(doc, 'tbl', {}, [pr, grid]);
+  const cells = [];
+  for (let r = 0; r < rows; r += 1) {
+    const row = [];
+    const tr = make(doc, 'tr');
+    for (let c = 0; c < cols; c += 1) {
+      const tc = make(doc, 'tc', {}, [make(doc, 'tcPr', {}, [make(doc, 'tcW', { w: col, type: 'dxa' })])]);
+      tr.appendChild(tc);
+      row.push(tc);
+    }
+    tbl.appendChild(tr);
+    cells.push(row);
+  }
+  return { tbl, cells };
+}
+
+/** A new row or cell shaped like `like`, with no content. */
+export function emptyLike(like) {
+  const el = like.cloneNode(false);
+  for (const c of like.childNodes) {
+    if (isW(c, 'trPr') || isW(c, 'tblPrEx')) el.appendChild(c.cloneNode(true));
+    if (isW(c, 'tcPr')) {
+      const pr = c.cloneNode(true);
+      [...pr.childNodes].filter((x) => isW(x, 'vMerge') || isW(x, 'gridSpan') || isW(x, 'hMerge')).forEach((x) => pr.removeChild(x));
+      el.appendChild(pr);
+    }
+  }
+  return el;
+}
+
+/** Whether a table's rows and cells are plain enough to be rebuilt (no rows or cells wrapped in other things). */
+export function plainTable(tbl) {
+  const ok = (el, allowed) => [...el.childNodes].every((c) => c.nodeType !== 1 || (c.namespaceURI === W && allowed.includes(c.localName)));
+  return ok(tbl, ['tblPr', 'tblGrid', 'tr']) && [...tbl.childNodes].filter((c) => isW(c, 'tr')).every((tr) => ok(tr, ['trPr', 'tblPrEx', 'tc']));
+}
+
+/** Puts a table's rows (each with its cells) in the given order, and fits the columns to the old width. */
+export function rebuildTable(tbl, rows) {
+  const keep = (el, names) => [...el.childNodes].filter((c) => c.nodeType === 1 && names.includes(c.localName));
+  for (const c of [...tbl.childNodes]) if (isW(c, 'tr')) tbl.removeChild(c);
+  for (const { tr, cells } of rows) {
+    const head = keep(tr, ['trPr', 'tblPrEx']);
+    [...tr.childNodes].forEach((c) => tr.removeChild(c));
+    tr.append(...head, ...cells);
+    tbl.appendChild(tr);
+  }
+  const grid = child(tbl, 'tblGrid');
+  if (!grid) return;
+  const old = [...grid.childNodes].filter((c) => isW(c, 'gridCol')).map((g) => Number(g.getAttributeNS(W, 'w')) || 0);
+  const total = old.reduce((a, b) => a + b, 0) || 9026;
+  const span = (tc) => Number(child(child(tc, 'tcPr') || tc, 'gridSpan')?.getAttributeNS(W, 'val')) || 1;
+  const widthOf = (tc) => {
+    const w = child(child(tc, 'tcPr') || tc, 'tcW');
+    return w && w.getAttributeNS(W, 'type') === 'dxa' ? Number(w.getAttributeNS(W, 'w')) || 0 : 0;
+  };
+  const count = Math.max(1, ...rows.map((r) => r.cells.reduce((a, tc) => a + span(tc), 0)));
+  if (count === old.length) return;
+  // Each column's width from the first row (or an even share), then all scaled to the table's old width.
+  const widths = Array(count).fill(0);
+  let at = 0;
+  for (const tc of rows[0]?.cells || []) {
+    const s = span(tc);
+    for (let i = 0; i < s && at + i < count; i += 1) widths[at + i] = widthOf(tc) / s;
+    at += s;
+  }
+  const even = total / count;
+  for (let i = 0; i < count; i += 1) if (!widths[i]) widths[i] = old[i] || even;
+  const sum = widths.reduce((a, b) => a + b, 0);
+  const fit = widths.map((w) => Math.max(200, Math.round((w * total) / sum)));
+  [...grid.childNodes].forEach((c) => grid.removeChild(c));
+  fit.forEach((w) => grid.appendChild(make(grid.ownerDocument, 'gridCol', { w })));
+  for (const { cells } of rows) {
+    let c = 0;
+    for (const tc of cells) {
+      const s = span(tc);
+      const w = child(child(tc, 'tcPr') || tc, 'tcW');
+      if (w && w.getAttributeNS(W, 'type') === 'dxa') w.setAttributeNS(W, 'w:w', String(fit.slice(c, c + s).reduce((a, b) => a + b, 0)));
+      c += s;
+    }
+  }
+}
+
+/** Every cell must end with a paragraph, or Word won't open the file. */
+export function fillCell(tc) {
+  if (![...tc.childNodes].some((c) => isW(c, 'p'))) tc.appendChild(make(tc.ownerDocument, 'p'));
+  const last = [...tc.childNodes].filter((c) => c.nodeType === 1).pop();
+  if (!isW(last, 'p')) tc.appendChild(make(tc.ownerDocument, 'p'));
+}
+
+/** A link around runs: to a web address (through `rId`) or to a place in the document (`anchor`). */
+export function newLink(doc, { rId, anchor }) {
+  const el = doc.createElementNS(W, 'w:hyperlink');
+  if (rId) el.setAttributeNS(NS.r, 'r:id', rId);
+  if (anchor) el.setAttributeNS(W, 'w:anchor', anchor);
+  el.setAttributeNS(W, 'w:history', '1');
+  return el;
+}
+
+export const commentMark = (doc, kind, id) => make(doc, kind, { id });
+export function commentRefRun(doc, id, style) {
+  const r = make(doc, 'r');
+  if (style) r.appendChild(make(doc, 'rPr', {}, [make(doc, 'rStyle', { val: style })]));
+  r.appendChild(make(doc, 'commentReference', { id }));
+  return r;
+}
+
+export const EMPTY_COMMENTS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:comments xmlns:w="${W}"></w:comments>`;
+
+/** The comments of a document, with the words each is about. */
+export function readComments(comments, xml) {
+  if (!comments) return [];
+  const quotes = new Map();
+  const where = new Map();
+  const open = new Set();
+  const walk = (node) => {
+    for (const c of node.childNodes) {
+      if (c.nodeType !== 1) continue;
+      if (isW(c, 'commentRangeStart')) {
+        const id = c.getAttributeNS(W, 'id');
+        open.add(id);
+        if (!where.has(id)) where.set(id, c);
+      } else if (isW(c, 'commentRangeEnd')) open.delete(c.getAttributeNS(W, 'id'));
+      else if (isW(c, 't')) open.forEach((id) => quotes.set(id, (quotes.get(id) || '') + c.textContent));
+      else walk(c);
+    }
+  };
+  walk(xml.documentElement);
+  return [...comments.getElementsByTagNameNS(W, 'comment')].map((c) => {
+    const id = c.getAttributeNS(W, 'id');
+    let p = where.get(id);
+    while (p && !isW(p, 'p')) p = p.parentNode;
+    if (!p) {
+      const ref = [...xml.getElementsByTagNameNS(W, 'commentReference')].find((r) => r.getAttributeNS(W, 'id') === id);
+      p = ref;
+      while (p && !isW(p, 'p')) p = p.parentNode;
+    }
+    return {
+      id,
+      author: c.getAttributeNS(W, 'author') || '',
+      date: c.getAttributeNS(W, 'date') || '',
+      text: [...c.getElementsByTagNameNS(W, 'p')].map((x) => [...x.getElementsByTagNameNS(W, 't')].map((t) => t.textContent).join('')).join('\n'),
+      quote: quotes.get(id) || '',
+      p: p || null,
+    };
+  });
+}
+
+/** Adds a comment to comments.xml. */
+export function addComment(comments, { id, author, initials, date, text }) {
+  const doc = comments;
+  const c = make(doc, 'comment', { id, author, date, initials });
+  for (const line of String(text).split('\n')) {
+    const r = make(doc, 'r');
+    const t = make(doc, 't');
+    setText(t, line);
+    r.appendChild(t);
+    c.appendChild(make(doc, 'p', {}, [r]));
+  }
+  doc.documentElement.appendChild(c);
+}
+
+const attrLocal = (el, name) => [...el.attributes].find((a) => a.localName === name)?.value;
+
+/** Takes a comment out of the document and of every comments part; returns the paragraph ids it used. */
+export function removeComment(xml, comments, id) {
+  for (const name of ['commentRangeStart', 'commentRangeEnd', 'commentReference']) {
+    for (const el of [...xml.getElementsByTagNameNS(W, name)]) {
+      if (el.getAttributeNS(W, 'id') !== String(id)) continue;
+      const run = el.parentNode;
+      run.removeChild(el);
+      if (isW(run, 'r') && ![...run.childNodes].some((c) => c.nodeType === 1 && !isW(c, 'rPr'))) run.parentNode.removeChild(run);
+    }
+  }
+  const ids = new Set();
+  if (comments) {
+    for (const c of [...comments.getElementsByTagNameNS(W, 'comment')]) {
+      if (c.getAttributeNS(W, 'id') !== String(id)) continue;
+      for (const p of c.getElementsByTagNameNS(W, 'p')) {
+        const pid = attrLocal(p, 'paraId');
+        if (pid) ids.add(pid);
+      }
+      c.parentNode.removeChild(c);
+    }
+  }
+  return ids;
+}
+
+/** Takes out the entries of the newer comment parts (replies, ids) that belonged to removed comments. */
+export function pruneCommentParts({ extended, ids, extensible }, paraIds) {
+  const durable = new Set();
+  const drop = (doc, name, key, set, collect) => {
+    if (!doc) return;
+    for (const el of [...doc.getElementsByTagName('*')].filter((e) => e.localName === name)) {
+      if (!set.has(attrLocal(el, key))) continue;
+      if (collect) durable.add(attrLocal(el, 'durableId'));
+      el.parentNode.removeChild(el);
+    }
+  };
+  drop(extended, 'commentEx', 'paraId', paraIds);
+  drop(ids, 'commentId', 'paraId', paraIds, true);
+  drop(extensible, 'commentExtensible', 'durableId', durable);
+}
