@@ -3,7 +3,7 @@ import { eachDayOfInterval, endOfWeek, format, startOfWeek } from 'date-fns';
 import { Plus } from 'lucide-react';
 import { fromDayKey, toDayKey } from '../../utils/date';
 import { cx } from '../../utils/cx';
-import { CalendarReminder, CalendarTask, dropTarget } from './CalendarItems';
+import { CalendarReminder, CalendarTrip, CalendarTask, dropTarget } from './CalendarItems';
 
 export function WeekView({ cursor, index, now, todayKey, weekStartsOn, onCreate, onOpen, onOpenDay, onDropTask }) {
   const [over, setOver] = useState(null);
@@ -28,13 +28,16 @@ export function WeekView({ cursor, index, now, todayKey, weekStartsOn, onCreate,
               <span className="week__date">{d.getDate()}</span>
             </button>
             <div className="week__items">
+              {(index.trips?.get(key) || []).map((n) => (
+                <CalendarTrip key={`t-${n.id}`} note={n} />
+              ))}
               {tasks.map((t) => (
                 <CalendarTask key={t.id} task={t} now={now} onOpen={onOpen} />
               ))}
               {reminders.map((r) => (
                 <CalendarReminder key={`r-${r.task.id}`} item={r} onOpen={onOpen} />
               ))}
-              {!tasks.length && !reminders.length && <span className="week__empty">Free</span>}
+              {!tasks.length && !reminders.length && !index.trips?.get(key)?.length && <span className="week__empty">Free</span>}
             </div>
             <button type="button" className="week__add" onClick={() => onCreate(key)} aria-label={`Add task on ${format(d, 'MMMM d')}`}>
               <Plus size={14} aria-hidden />

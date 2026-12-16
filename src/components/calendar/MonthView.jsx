@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react';
 import { fromDayKey, toDayKey } from '../../utils/date';
 import { isOverdue } from '../../utils/taskLogic';
 import { cx } from '../../utils/cx';
-import { CalendarReminder, CalendarTask, dropTarget } from './CalendarItems';
+import { CalendarReminder, CalendarTrip, CalendarTask, dropTarget } from './CalendarItems';
 
 const MAX_VISIBLE = 3;
 
@@ -31,7 +31,9 @@ export function MonthView({ cursor, index, now, todayKey, weekStartsOn, selected
           const key = toDayKey(date);
           const tasks = index.byDay.get(key) || [];
           const reminders = index.reminders.get(key) || [];
-          const items = tasks.length + reminders.length;
+          const trips = index.trips?.get(key) || [];
+          const items = trips.length + tasks.length + reminders.length;
+          const room = Math.max(0, MAX_VISIBLE - trips.length);
           const hasOverdue = tasks.some((t) => isOverdue(t, now));
           const hasHigh = tasks.some((t) => t.priority === 'high' && t.status !== 'done');
           return (
@@ -72,11 +74,14 @@ export function MonthView({ cursor, index, now, todayKey, weekStartsOn, selected
                 </button>
               </div>
               <div className="month__items">
-                {tasks.slice(0, MAX_VISIBLE).map((t) => (
+                {trips.slice(0, MAX_VISIBLE).map((n) => (
+                  <CalendarTrip key={`t-${n.id}`} note={n} />
+                ))}
+                {tasks.slice(0, room).map((t) => (
                   <CalendarTask key={t.id} task={t} now={now} onOpen={onOpen} />
                 ))}
-                {tasks.length < MAX_VISIBLE &&
-                  reminders.slice(0, MAX_VISIBLE - tasks.length).map((r) => <CalendarReminder key={`r-${r.task.id}`} item={r} onOpen={onOpen} />)}
+                {tasks.length < room &&
+                  reminders.slice(0, room - tasks.length).map((r) => <CalendarReminder key={`r-${r.task.id}`} item={r} onOpen={onOpen} />)}
                 {items > MAX_VISIBLE && (
                   <button
                     type="button"

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { format } from 'date-fns';
 import { Plus } from 'lucide-react';
 import { cx } from '../../utils/cx';
-import { CalendarReminder, CalendarTask, dropTarget } from './CalendarItems';
+import { CalendarReminder, CalendarTrip, CalendarTask, dropTarget } from './CalendarItems';
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const pad = (n) => String(n).padStart(2, '0');
@@ -13,6 +13,8 @@ export function DayView({ dayKey, index, now, todayKey, onCreate, onOpen, onDrop
   const scrollRef = useRef(null);
   const tasks = index.byDay.get(dayKey) || [];
   const reminders = index.reminders.get(dayKey) || [];
+  const trips = index.trips?.get(dayKey) || [];
+  const tripsByHour = (h) => trips.filter((n) => n.ticket.time && Number(n.ticket.time.slice(0, 2)) === h);
   const untimed = tasks.filter((t) => !t.dueTime);
   const byHour = (h) => tasks.filter((t) => t.dueTime && Number(t.dueTime.slice(0, 2)) === h);
   const remindersByHour = (h) => reminders.filter((r) => r.at.getHours() === h);
@@ -34,10 +36,13 @@ export function DayView({ dayKey, index, now, todayKey, onCreate, onOpen, onDrop
       <section className={cx('day__allday', over === 'allday' && 'is-drop')} aria-label="No set time" {...dropTarget(dropOnHour, setOver, 'allday')}>
         <span className="day__allday-label">Any time</span>
         <div className="day__allday-items">
+          {trips.filter((n) => !n.ticket.time).map((n) => (
+            <CalendarTrip key={`t-${n.id}`} note={n} />
+          ))}
           {untimed.map((t) => (
             <CalendarTask key={t.id} task={t} now={now} onOpen={onOpen} />
           ))}
-          {!untimed.length && <span className="week__empty">No untimed tasks</span>}
+          {!untimed.length && !trips.some((n) => !n.ticket.time) && <span className="week__empty">No untimed tasks</span>}
         </div>
         <button type="button" className="btn btn--ghost btn--sm" onClick={() => onCreate(dayKey, null)}>
           <Plus size={14} aria-hidden />
@@ -59,6 +64,9 @@ export function DayView({ dayKey, index, now, todayKey, onCreate, onOpen, onDrop
               <span className="day__hour-label">{format(new Date(2000, 0, 1, h), 'h a')}</span>
               <div className="day__hour-slot">
                 {nowHere && <span className="day__now" style={{ top: `${(now.getMinutes() / 60) * 100}%` }} aria-label={`Now, ${format(now, 'h:mm a')}`} />}
+                {tripsByHour(h).map((n) => (
+                  <CalendarTrip key={`t-${n.id}`} note={n} />
+                ))}
                 {items.map((t) => (
                   <CalendarTask key={t.id} task={t} now={now} onOpen={onOpen} />
                 ))}

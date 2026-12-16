@@ -651,3 +651,43 @@
 .page--calendar {
   overflow-x: clip;
 }
+
+/* A ticket's trip: plain text with the ticket's colour, not a task */
+.cal-trip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 22px;
+  padding: 1px 4px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--trip, var(--accent-text));
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.cal-trip > svg {
+  flex: none;
+}
+
+.cal-trip .cal-task__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-trip.is-bus { --trip: #d85a30; }
+.cal-trip.is-train { --trip: #3b7d18; }
+.cal-trip.is-flight { --trip: #185fa5; }
+.cal-trip.is-other { --trip: #7066d6; }
+
+:root[data-theme='dark'] .cal-trip.is-bus { --trip: #f0997b; }
+:root[data-theme='dark'] .cal-trip.is-train { --trip: #97c459; }
+:root[data-theme='dark'] .cal-trip.is-flight { --trip: #85b7eb; }
+:root[data-theme='dark'] .cal-trip.is-other { --trip: #afa9ec; }
+
+.agenda__trips {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

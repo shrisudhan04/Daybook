@@ -1,4 +1,4 @@
-import { Bell, Repeat } from 'lucide-react';
+import { Bell, Bus, Plane, Repeat, Ticket, TrainFront } from 'lucide-react';
 import { formatTime, toDayKey } from '../../utils/date';
 import { isOpen, isOverdue, nextReminderAt, reminderTarget } from '../../utils/taskLogic';
 import { ringsAt } from '../../utils/reminders';
@@ -10,9 +10,19 @@ export const DRAG_TYPE = 'application/x-daybook-task';
  * Indexes tasks by due day, and reminders by the day they go off when that differs from the due day. Reminders of
  * their own (the Reminders page, tickets) show as reminders only: on the day they ring next, or rang.
  */
-export function indexByDay(tasks, ownReminders = []) {
+export function indexByDay(tasks, ownReminders = [], tickets = []) {
   const byDay = new Map();
   const reminders = new Map();
+  // Tickets show as plain text on the day they leave; their own reminder rings but isn't shown twice.
+  const trips = new Map();
+  const ticketReminders = new Set();
+  for (const n of tickets) {
+    if (n.deletedAt || !n.ticket?.date) continue;
+    if (n.reminderId) ticketReminders.add(n.reminderId);
+    if (!trips.has(n.ticket.date)) trips.set(n.ticket.date, []);
+    trips.get(n.ticket.date).push(n);
+  }
+  for (const list of trips.values()) list.sort((a, b) => (a.ticket.time || '').localeCompare(b.ticket.time || ''));
   for (const t of tasks) {
     if (t.dueDate) {
       if (!byDay.has(t.dueDate)) byDay.set(t.dueDate, []);
@@ -28,7 +38,7 @@ export function indexByDay(tasks, ownReminders = []) {
     }
   }
   for (const r of ownReminders) {
-    if (r.deletedAt || !r.dueDate || !r.dueTime) continue;
+    if (r.deletedAt || !r.dueDate || !r.dueTime || ticketReminders.has(r.id)) continue;
     const at = nextReminderAt(r) || ringsAt(r);
     const day = toDayKey(at);
     if (!reminders.has(day)) reminders.set(day, []);
@@ -38,7 +48,7 @@ export function indexByDay(tasks, ownReminders = []) {
   for (const list of byDay.values()) {
     list.sort((a, b) => Number(!isOpen(a)) - Number(!isOpen(b)) || (a.dueTime || '99').localeCompare(b.dueTime || '99'));
   }
-  return { byDay, reminders };
+  return { byDay, reminders, trips };
 }
 
 export function CalendarTask({ task, now, onOpen, showTime = true, draggable = true }) {
@@ -103,4 +113,20 @@ export function dropTarget(onDropTask, setOver, key) {
       }
     },
   };
+}
+
+const TRIP_ICONS = { bus: Bus, train: TrainFront, flight: Plane };
+
+/** A ticket's trip, as plain text: the kind of ticket, the time it leaves and the route. Not a task. */
+export function CalendarTrip({ note, showTime = true }) {
+  const t = note.ticket;
+  const Icon = TRIP_ICONS[t.mode] || Ticket;
+  const route = [t.from, t.to].filter(Boolean).join(' → ');
+  return (
+    <span className={`cal-trip is-${t.mode || 'other'}`} title={`${route}${t.time ? ` at ${formatTime(t.time)}` : ''}`}>
+      <Icon size={12} aria-hidden />
+      {showTime && t.time && <span className="cal-task__time">{formatTime(t.time).replace(':00', '')}</span>}
+      <span className="cal-task__title">{route}</span>
+    </span>
+  );
 }

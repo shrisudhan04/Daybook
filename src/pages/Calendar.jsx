@@ -8,7 +8,9 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { MonthView } from '../components/calendar/MonthView';
 import { WeekView } from '../components/calendar/WeekView';
 import { DayView } from '../components/calendar/DayView';
-import { CalendarReminder, indexByDay } from '../components/calendar/CalendarItems';
+import { CalendarReminder, CalendarTrip, indexByDay } from '../components/calendar/CalendarItems';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db/database';
 import { TaskRow } from '../components/tasks/TaskRow';
 import { Segmented } from '../components/ui/Segmented';
 import { Button, IconButton } from '../components/ui/Button';
@@ -43,7 +45,8 @@ export default function Calendar() {
   const [selected, setSelected] = useState(todayKey);
   const weekStartsOn = settings.weekStartsOn;
 
-  const index = useMemo(() => indexByDay(tasks, reminders), [tasks, reminders]);
+  const tickets = useLiveQuery(() => db.notes.filter((n) => n.kind === 'ticket' && !n.deletedAt).toArray(), []);
+  const index = useMemo(() => indexByDay(tasks, reminders, tickets || []), [tasks, reminders, tickets]);
 
   const setView = (v) => {
     setViewState(v);
@@ -101,6 +104,7 @@ export default function Calendar() {
 
   const agendaTasks = index.byDay.get(selected) || [];
   const agendaReminders = index.reminders.get(selected) || [];
+  const agendaTrips = index.trips.get(selected) || [];
 
   return (
     <div className="page page--calendar">
@@ -163,6 +167,13 @@ export default function Calendar() {
                 Add
               </Button>
             </header>
+            {agendaTrips.length > 0 && (
+              <div className="agenda__trips">
+                {agendaTrips.map((n) => (
+                  <CalendarTrip key={n.id} note={n} />
+                ))}
+              </div>
+            )}
             {agendaTasks.length ? (
               <ul className="task-list">
                 {agendaTasks.map((t) => (

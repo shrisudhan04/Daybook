@@ -34,6 +34,11 @@ describe('tickets', () => {
     const index = indexByDay([], [reminder]);
     expect(index.byDay.size).toBe(0);
     expect(index.reminders.get(day).map((r) => r.task.id)).toEqual([reminder.id]);
+    // With its ticket, the Calendar shows the trip as text and not the reminder again.
+    const withTicket = indexByDay([], [reminder], [await db.notes.get(note.id)]);
+    expect(withTicket.trips.get(day).map((n) => n.id)).toEqual([note.id]);
+    expect(withTicket.reminders.get(day)).toBeUndefined();
+    expect(withTicket.byDay.size).toBe(0);
 
     // A changed time moves the same reminder.
     await saveTicket(note.id, { ...note.ticket, time: '22:15' });
