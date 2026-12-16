@@ -6,3 +6,4 @@ dist
 .env.*.local
 release
 build/desktop-key.exe
+dist-addin

@@ -22,7 +22,7 @@ export default function ClaimData({ claim }) {
   return (
     <main className="sign-in">
       <section className="sign-in__card" aria-labelledby="claim-title">
-        <img className="sign-in__logo" src="/icon-192.png" alt="" width="48" height="48" />
+        <img className="sign-in__logo" src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" width="48" height="48" />
         <h1 id="claim-title" className="sign-in__title sign-in__title--sm">
           Is this your data?
         </h1>

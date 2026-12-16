@@ -4,48 +4,25 @@ import { TABLE_LIMITS } from '../../utils/tables';
 import { plural } from '../../utils/cx';
 import { Field } from '../ui/Field';
 import { ExcelPicker, tableCount, tablesFrom } from './ExcelPicker';
+import { SheetSwitches } from './SheetSwitches';
 import { FormDialog } from './FormDialog';
 import { Segmented } from '../ui/Segmented';
 import { Button } from '../ui/Button';
 import { FileSpreadsheet } from 'lucide-react';
 import { canLinkExcel, chooseExcelFile, createLinkedTables } from '../../services/excelLinkService';
-import { cx } from '../../utils/cx';
 import { linkName } from '../../services/documentService';
 import { createOnlineTables, openOnlineFile } from '../../services/onlineExcelService';
 import { REDIRECTS, microsoftAccount, microsoftAppId, signInMicrosoft } from '../../platform/microsoft';
 import { updateSettings } from '../../services/settingsService';
 import { platform } from '../../platform/alerts';
+import { openLink } from '../../platform/files';
+import { EXCEL_PANEL_URL } from './ExcelLinkBar';
 
 const TABLE_KINDS = [
   { value: 'table', label: 'Table' },
   { value: 'link', label: 'Online link' },
   { value: 'online', label: 'Excel online' },
 ];
-
-/** Switches to choose which sheets of a file become tables. */
-function SheetSwitches({ file, value, onChange }) {
-  return (
-    <Field label="Sheets to link">
-      <ul className="excel-sheets">
-        {file.sheets.map((s) => {
-          const on = value.includes(s.name);
-          const flip = () => onChange(on ? value.filter((n) => n !== s.name) : file.sheets.map((x) => x.name).filter((n) => n === s.name || value.includes(n)));
-          return (
-            <li key={s.name} className={cx('excel-sheets__row', !on && 'is-off')}>
-              <span className="excel-sheets__name">
-                {s.name}
-                <span className="excel-sheets__facts"> · {plural(s.found.lines.filter((l) => !('section' in l)).length, 'row')}</span>
-              </span>
-              <button type="button" role="switch" className="switch" aria-checked={on} aria-label={`Link ${s.name}`} onClick={flip}>
-                <span className="switch__thumb" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </Field>
-  );
-}
 
 /** The steps for a Microsoft app ID, which Onedesk needs to reach Excel files online. */
 function AppIdSteps() {
@@ -119,6 +96,13 @@ function OnlineFilePicker({ file, onFile, sheets, onSheets, onTitle }) {
   if (appId === null) return null;
   return (
     <>
+      <p className="hint">
+        No Microsoft app ID? Use the{' '}
+        <button type="button" className="link-button" onClick={() => openLink(EXCEL_PANEL_URL)}>
+          Onedesk panel in Excel
+        </button>{' '}
+        instead: it links the workbook from inside Excel, with nothing to set up at Microsoft.
+      </p>
       {!appId && (
         <Field label="Microsoft app ID" hint="Needed once, for all your devices: it lets Onedesk ask Microsoft for your files.">
           <input className="input" value={typedId} placeholder="1a2b3c4d-…" onChange={(e) => setTypedId(e.target.value)} />

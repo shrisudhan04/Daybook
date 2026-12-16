@@ -16,7 +16,8 @@
     "android:apk": "npm run android:sync && cd android && gradlew assembleDebug",
     "android:open": "cap open android",
     "ios:sync": "vite build && cap sync ios",
-    "ios:open": "cap open ios"
+    "ios:open": "cap open ios",
+    "addin:build": "vite build --config vite.addin.config.js"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",

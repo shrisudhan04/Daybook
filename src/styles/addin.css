@@ -1,0 +1,58 @@
+/* The Onedesk panel inside Excel (addin/): a narrow column, so the sign-in card fills it. */
+.addin {
+  min-height: 100vh;
+  padding: var(--space-3);
+  align-items: flex-start;
+}
+.addin__card {
+  width: 100%;
+  max-width: 420px;
+  padding: var(--space-4);
+}
+.addin__steps {
+  list-style: decimal;
+  padding-left: 1.25rem;
+  margin: 0 0 var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+  text-align: left;
+}
+.addin__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  text-align: left;
+}
+.addin__tables {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  text-align: left;
+}
+.addin__table {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+.addin__table > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent);
+}
+.addin__table .excel-bar__problem {
+  display: block;
+}
+.addin__row {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+.addin__who {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+}

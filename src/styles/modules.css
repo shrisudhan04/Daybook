@@ -3180,3 +3180,13 @@ body.has-full-view {
   font-size: 0.8125rem;
   word-break: break-all;
 }
+/* A link-looking button in a hint (New table → Excel online → the Onedesk panel) */
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--accent-text);
+  text-decoration: underline;
+  cursor: pointer;
+}

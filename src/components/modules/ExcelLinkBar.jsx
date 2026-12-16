@@ -4,6 +4,7 @@ import { IconButton } from '../ui/Button';
 import { check as checkOnline, unlinkOnline } from '../../services/onlineExcelService';
 import { microsoftAccount, signInMicrosoft } from '../../platform/microsoft';
 import { openLink } from '../../platform/files';
+import { updateNote } from '../../services/noteService';
 import { useToast } from '../../context/ToastContext';
 import { thisDevice } from '../../services/documentService';
 import { check, unlinkExcel } from '../../services/excelLinkService';
@@ -69,8 +70,46 @@ function OnlineBar({ entry }) {
   );
 }
 
+/** The Onedesk panel's page: how to add it to Excel. */
+export const EXCEL_PANEL_URL = 'https://shrisudhan04.github.io/Daybook/excel/';
+
+/** Above a table linked through the Onedesk panel in Excel. Only the panel writes the file, so here it can only be unlinked. */
+function PanelBar({ entry }) {
+  const toast = useToast();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 30000);
+    return () => clearInterval(t);
+  }, []);
+  const { name, sheet, problem, syncedAt } = entry.excel;
+  const unlink = () =>
+    updateNote(entry.id, { excel: null })
+      .then(() => toast.push({ message: `"${entry.title}" is no longer linked to ${name}. The table stays as it is.` }))
+      .catch((err) => toast.error(err.message));
+  return (
+    <div className="excel-bar">
+      <FileSpreadsheet size={16} aria-hidden className="excel-bar__icon" />
+      <p className="excel-bar__text">
+        <strong>{name}</strong>
+        {sheet && <span> · {sheet}</span>}
+        <span className="excel-bar__how">
+          {' · Through the Onedesk panel in Excel: changes go both ways while the workbook is open with the panel'}
+          {syncedAt && ` · Matched ${since(syncedAt)}`}
+        </span>
+        {problem && (
+          <span className="excel-bar__problem">
+            <TriangleAlert size={14} aria-hidden /> {problem}
+          </span>
+        )}
+      </p>
+      <IconButton tip size={16} icon={Unlink} label="Unlink from the Excel file" onClick={unlink} />
+    </div>
+  );
+}
+
 /** Above a table linked to an Excel file: which file, whether they match, and a way to unlink. */
 export function ExcelLinkBar({ entry }) {
+  if (entry.excel.addin) return <PanelBar entry={entry} />;
   return entry.excel.online ? <OnlineBar entry={entry} /> : <PcBar entry={entry} />;
 }
 

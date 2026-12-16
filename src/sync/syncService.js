@@ -34,6 +34,12 @@ function set(patch) {
   subscribers.forEach((fn) => fn());
 }
 export const getSyncState = () => state;
+
+let homePage = '/';
+/** Where Onedesk goes after signing out and emptying the device: its start, or the Excel panel's page. */
+export const setHomePage = (url) => {
+  homePage = url;
+};
 export function subscribeSync(fn) {
   subscribers.add(fn);
   return () => subscribers.delete(fn);
@@ -248,7 +254,7 @@ export async function signOutAndClear({ force = false } = {}) {
   await clearLocalData();
   claiming = null;
   set({ user: null, claim: null, status: 'signed-out', error: null, lastSyncedAt: null });
-  window.location.replace('/');
+  window.location.replace(homePage);
 }
 
 /** Signs out on this device without emptying it (kept for tests and tools; the app uses signOutAndClear). */

@@ -7,6 +7,7 @@ const file = {
   cTag: 1,
   modified: '2026-12-16T10:00:00.000Z',
   writes: [],
+  batches: 0,
   sheets: [
     {
       name: 'Points',
@@ -31,6 +32,16 @@ const shown = (v) => (typeof v === 'string' && v.startsWith('=') ? String(eval(v
 async function graph(url, init = {}) {
   const u = decodeURIComponent(new URL(url).pathname);
   const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+  if (u === '/v1.0/$batch') {
+    file.batches += 1;
+    const { requests } = JSON.parse(init.body);
+    const responses = [];
+    for (const r of requests) {
+      const res = await graph(`https://graph.microsoft.com/v1.0${r.url}`, { method: r.method, body: JSON.stringify(r.body) });
+      responses.push({ id: r.id, status: res.status, body: await res.json() });
+    }
+    return json({ responses });
+  }
   if (u.startsWith('/v1.0/shares/')) return json({ id: 'i1', name: 'Made-up plan.xlsx', parentReference: { driveId: 'd1' }, file: {} });
   if (u === '/v1.0/drives/d1/items/i1') return json({ cTag: `c${file.cTag}`, name: 'Made-up plan.xlsx', lastModifiedDateTime: file.modified });
   if (u.endsWith('/workbook/worksheets')) return json({ value: file.sheets.map((s, i) => ({ name: s.name, visibility: s.visibility, position: i })) });
@@ -121,7 +132,7 @@ describe('a table linked to an Excel file online', () => {
     expect(cellOf((await db.notes.get(id)).table, 'Made-up point one', 'Owner')).toBe('Chitra');
   });
 
-  it('writes changes made in Onedesk into the file, in one request, leaving formulas alone', async () => {
+  it('writes changes made in Onedesk into the file, in one batch, leaving formulas alone', async () => {
     const note = await db.notes.get(id);
     const owner = note.table.columns.find((c) => c.name === 'Owner');
     const total = note.table.columns.find((c) => c.name === 'Total');
@@ -133,9 +144,11 @@ describe('a table linked to an Excel file online', () => {
     rows.push({ id: 'made-up-new-row', order: rows.length, cells: { [item.id]: 'Made-up point three', [owner.id]: '12 May' }, updatedAt: now });
     await notes.updateNote(id, { table: { ...note.table, rows } });
     file.writes = [];
+    file.batches = 0;
     await wait(1200);
     await svc.check();
-    expect(file.writes.length).toBe(1);
+    expect(file.batches).toBe(1);
+    expect(file.writes).toEqual(["range(address='B3:B3')", "range(address='A4:B4')"]);
     expect(file.sheets[0].rows[2]).toEqual(['Made-up point two', 'Dev', '=2+2']);
     expect(file.sheets[0].rows[3].slice(0, 2)).toEqual(['Made-up point three', '12 May']);
     // The next round finds them agreeing: nothing more is written, and the formula's value comes back.

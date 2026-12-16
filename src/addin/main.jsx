@@ -1,0 +1,16 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/fraunces';
+import '@fontsource-variable/onest';
+import '../styles/index.css';
+import '../styles/addin.css';
+import Panel from './Panel';
+import { ToastProvider } from '../context/ToastContext';
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <ToastProvider>
+      <Panel />
+    </ToastProvider>
+  </StrictMode>,
+);
