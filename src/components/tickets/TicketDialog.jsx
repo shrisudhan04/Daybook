@@ -8,6 +8,7 @@ import { Segmented } from '../ui/Segmented';
 import { useToast } from '../../context/ToastContext';
 import { addTicket, readTicketFile, saveTicket } from '../../services/ticketService';
 import { TICKET_MODES, emptyTicket } from '../../utils/tickets';
+import { AttendeeInput } from '../meetings/People';
 
 export const MODE_ICONS = { bus: Bus, train: TrainFront, flight: Plane, other: Ticket };
 export const TICKET_ACCEPT = 'application/pdf,image/*,.pdf,.txt,.html,.htm,.eml';
@@ -16,7 +17,7 @@ export const TICKET_ACCEPT = 'application/pdf,image/*,.pdf,.txt,.html,.htm,.eml'
  * Adds a ticket from its file (`file`, with the details read from it in `read`), or shows and changes one (`item`).
  * `read.found` is false when nothing could be read, so the details are typed in.
  */
-export function TicketDialog({ item, file: firstFile, read, onClose, onDelete }) {
+export function TicketDialog({ item, file: firstFile, read, people = [], onClose, onDelete }) {
   const toast = useToast();
   const isNew = !item;
   const [file, setFile] = useState(firstFile || null);
@@ -36,7 +37,7 @@ export function TicketDialog({ item, file: firstFile, read, onClose, onDelete })
       const got = await readTicketFile(f);
       setFile(f);
       setFound(got.found);
-      if (got.found) setForm((old) => ({ ...old, ...Object.fromEntries(Object.entries(got.ticket).filter(([k, v]) => v && (k !== 'mode' || v !== 'other'))) }));
+      if (got.found) setForm((old) => ({ ...old, ...Object.fromEntries(Object.entries(got.ticket).filter(([k, v]) => (Array.isArray(v) ? v.length : v) && (k !== 'mode' || v !== 'other'))) }));
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -130,8 +131,16 @@ export function TicketDialog({ item, file: firstFile, read, onClose, onDelete })
             <DateInput type="time" value={form.endTime} clearable onChange={(endTime) => set({ endTime })} />
           </Field>
         </div>
-        <Field label={form.mode === 'train' ? 'Train' : form.mode === 'flight' ? 'Airline' : 'Operator'}>
-          <input className="input" value={form.operator} maxLength={200} onChange={(e) => set({ operator: e.target.value })} />
+        <Field label={form.mode === 'train' || form.mode === 'flight' ? 'Passengers' : 'Travellers'}>
+          <AttendeeInput
+            attendees={form.travellers || []}
+            people={people}
+            onChange={(travellers) => set({ travellers })}
+            placeholder="Who is travelling? Type a name, then Enter"
+            addLabel="Add someone"
+            inputLabel="Add a traveller"
+            picksLabel="People who travelled before"
+          />
         </Field>
         <div className="ticket-form__pair">
           <Field label="Seat">

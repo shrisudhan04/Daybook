@@ -34,7 +34,8 @@ async function syncReminder(note) {
 }
 
 const KEYS = Object.keys(emptyTicket());
-const clean = (t) => Object.fromEntries(KEYS.map((k) => [k, String(t?.[k] ?? '').trim().slice(0, 200)]));
+const cleanNames = (list) => [...new Set((Array.isArray(list) ? list : []).map((n) => String(n).replace(/\s+/g, ' ').trim().slice(0, 80)).filter(Boolean))].slice(0, 20);
+const clean = (t) => Object.fromEntries(KEYS.map((k) => [k, k === 'travellers' ? cleanNames(t?.travellers) : String(t?.[k] ?? '').trim().slice(0, 200)]));
 
 function check(ticket) {
   const t = clean(ticket);

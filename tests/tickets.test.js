@@ -69,3 +69,19 @@ describe('ticket order', () => {
     expect(ticketsByMonth(list, 'asc').map((g) => g.label)).toEqual(['December 2026', 'January 2027']);
   });
 });
+
+describe('travellers', () => {
+  it('reads passengers from a train ticket and a bus ticket', async () => {
+    const { findTravellers, readTicket: read } = await import('../src/utils/tickets');
+    const train = `PNR 4521873390\nPassenger Details\n# Name Age Gender Booking Status\n1. RAVI KUMAR 34 M CNF/S4/32/LOWER\n2. ANITHA RAVI 31 F CNF/S4/33/MIDDLE\nTransaction ID: 100005551234`;
+    expect(read(train).travellers).toEqual(['Ravi Kumar', 'Anitha Ravi']);
+    expect(findTravellers('Passenger Name: Mr. Arun Prakash  Age: 29')).toEqual(['Arun Prakash']);
+    expect(findTravellers('Name Age Gender Seat\nPriya S 27 Female L7')).toEqual(['Priya S']);
+    expect(findTravellers('Seat No: L7\nTicket No: TT8YZ12345')).toEqual([]);
+  });
+
+  it('lists every traveller once', async () => {
+    const { travellersOf } = await import('../src/utils/tickets');
+    expect(travellersOf([{ ticket: { travellers: ['Ravi', 'Anu'] } }, { ticket: { travellers: ['ravi'] } }, { ticket: {} }])).toEqual(['Anu', 'Ravi']);
+  });
+});

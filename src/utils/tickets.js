@@ -10,7 +10,7 @@ export const TICKET_MODES = [
   { value: 'other', label: 'Other' },
 ];
 
-export const emptyTicket = () => ({ mode: 'bus', from: '', to: '', date: '', time: '', endDate: '', endTime: '', operator: '', seat: '', pnr: '' });
+export const emptyTicket = () => ({ mode: 'bus', from: '', to: '', date: '', time: '', endDate: '', endTime: '', operator: '', seat: '', pnr: '', travellers: [] });
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MONTH = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?';
@@ -182,7 +182,27 @@ export function readTicket(raw) {
   else if (t.mode === 'train' && trainName) t.operator = titleCase(trainName[1]);
   else if (t.mode === 'flight' && airline) t.operator = titleCase(airline[1]);
   else if (operator) t.operator = cleanOperator(operator[1]);
+  t.travellers = findTravellers(text);
   return t;
+}
+
+/**
+ * Who travels, from the ticket: an IRCTC passenger table ("1 RAVI KUMAR 34 M CNF/S4/32"), a "Passenger name:" line,
+ * or a row of name, age and gender (bus and flight tickets). Up to 12 names, each once.
+ */
+export function findTravellers(text) {
+  const names = [];
+  const add = (raw) => {
+    const v = raw.replace(/^(mr|mrs|ms|miss|master|dr)\.?\s+/i, '').replace(/\s+/g, ' ').trim();
+    if (v.length < 2 || v.length > 40 || /\d/.test(v) || /^(name|passenger|traveller|age|gender|sex|seat|status|booking|current)\b/i.test(v)) return;
+    const name = v === v.toUpperCase() || v === v.toLowerCase() ? titleCase(v) : v;
+    if (!names.some((n) => n.toLowerCase() === name.toLowerCase())) names.push(name);
+  };
+  const row = /^\s*(?:\d{1,2}[.)]?\s+)?((?:mr|mrs|ms|miss|master|dr)\.?\s+)?([A-Za-z][A-Za-z.']*(?: [A-Za-z][A-Za-z.']*){0,3})\s+(\d{1,3})\s*(?:yrs?|years?)?\s*[,/|]?\s*(m|f|t|male|female|transgender)\b/gim;
+  for (let m = row.exec(text); m; m = row.exec(text)) add(m[2]);
+  const labelled = /\b(?:passenger|traveller|traveler)(?:'s)?\s*(?:name)?\s*(?:\d{1,2})?\s*[:\-]\s*([A-Za-z][A-Za-z .']{1,40})/gi;
+  for (let m = labelled.exec(text); m; m = labelled.exec(text)) add(m[1].split(/\s{2,}|\s+(?:age|gender|seat)\b/i)[0]);
+  return names.slice(0, 12);
 }
 
 const cleanOperator = (s) => {
@@ -194,6 +214,13 @@ function nextDay(key) {
   const d = new Date(`${key}T12:00:00`);
   d.setDate(d.getDate() + 1);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Every traveller named on these tickets, by name, each once. */
+export function travellersOf(tickets) {
+  const names = new Map();
+  for (const n of tickets) for (const name of n.ticket?.travellers || []) if (!names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+  return [...names.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 }
 
 /** "Chennai → Bengaluru", or what there is of it. */

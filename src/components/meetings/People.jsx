@@ -36,7 +36,7 @@ export function AvatarStack({ names, max = 4, size = 'sm' }) {
  * Attendees: Enter or comma adds a name, Backspace on an empty field removes the
  * last, and people you meet often can be added with one tap.
  */
-export function AttendeeInput({ attendees, people, onChange, quickPicks = 4 }) {
+export function AttendeeInput({ attendees, people, onChange, quickPicks = 4, placeholder = 'Who is attending?', addLabel = 'Add someone', inputLabel = 'Add an attendee', picksLabel = 'People you meet with' }) {
   const [value, setValue] = useState('');
   const has = (name) => attendees.some((a) => a.toLowerCase() === name.toLowerCase());
   const add = (raw) => {
@@ -74,12 +74,12 @@ export function AttendeeInput({ attendees, people, onChange, quickPicks = 4 }) {
             }
           }}
           onBlur={() => value && add(value)}
-          placeholder={attendees.length ? 'Add someone' : 'Who is attending?'}
-          aria-label="Add an attendee"
+          placeholder={attendees.length ? addLabel : placeholder}
+          aria-label={inputLabel}
         />
       </div>
       {picks.length > 0 && (
-        <div className="attendees__picks" role="group" aria-label="People you meet with">
+        <div className="attendees__picks" role="group" aria-label={picksLabel}>
           {picks.map((p) => (
             // Keep focus in the field, so its half-typed text isn't added as a name first.
             <button key={p} type="button" className="person-pick" onMouseDown={(e) => e.preventDefault()} onClick={() => add(p)}>

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowDownWideNarrow, ArrowRight, ArrowUpNarrowWide, Pencil, Plus, Ticket } from 'lucide-react';
+import { ArrowDownWideNarrow, ArrowRight, ArrowUpNarrowWide, Pencil, Plus, Ticket, Users } from 'lucide-react';
 import { db } from '../db/database';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -14,7 +14,8 @@ import { fileOf } from '../services/documentService';
 import { deleteTicket, readTicketFile, restoreTicketWithReminder } from '../services/ticketService';
 import { cloudFiles, getSyncState } from '../sync/syncService';
 import { openFile as openInApp, saveFile, safeFileName } from '../platform/files';
-import { TICKET_MODES, shortDay, ticketTitle, ticketsByMonth } from '../utils/tickets';
+import { TICKET_MODES, shortDay, ticketTitle, ticketsByMonth, travellersOf } from '../utils/tickets';
+import { Select } from '../components/ui/Select';
 import { formatTime } from '../utils/date';
 import { differenceInCalendarDays, format } from 'date-fns';
 import { cx } from '../utils/cx';
@@ -28,7 +29,7 @@ function TicketRow({ note, past, onOpen, onEdit }) {
   const mode = TICKET_MODES.find((m) => m.value === t.mode)?.label || 'Ticket';
   const twoDays = t.endDate && t.endDate !== t.date;
   const times = [t.time, t.endTime].filter(Boolean).map(formatTime).join(' – ');
-  const facts = [t.operator, t.seat, t.pnr && `PNR ${t.pnr}`].filter(Boolean).join(' · ');
+  const facts = [t.travellers?.length && t.travellers.join(', '), t.seat, t.pnr && `PNR ${t.pnr}`].filter(Boolean).join(' · ');
   return (
     <li className={cx('ticket-row', past && 'is-past')}>
       <button type="button" className="ticket-row__open" onClick={() => onOpen(note)}>
@@ -130,7 +131,14 @@ export default function Tickets() {
   const [over, setOver] = useState(false);
   const input = useRef(null);
 
-  const shown = useMemo(() => (tickets || []).filter((n) => mode === 'all' || (n.ticket?.mode || 'other') === mode), [tickets, mode]);
+  const [who, setWho] = useState(''); // '' for everyone, or one traveller's name
+  const people = useMemo(() => travellersOf(tickets || []), [tickets]);
+  const travelling = (n) => !who || (n.ticket?.travellers || []).some((p) => p.toLowerCase() === who.toLowerCase());
+  const shown = useMemo(
+    () => (tickets || []).filter((n) => (mode === 'all' || (n.ticket?.mode || 'other') === mode) && travelling(n)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tickets, mode, who],
+  );
   const groups = useMemo(() => ticketsByMonth(shown, order), [shown, order]);
   if (!tickets) return <div className="page page--loading" aria-busy="true" />;
 
@@ -237,16 +245,29 @@ export default function Tickets() {
         </EmptyState>
       ) : (
         <div className="tickets-layout">
-        <TripFlow tickets={tickets.filter((n) => n.ticket?.date)} todayKey={todayKey} onOpen={open} />
+        <TripFlow tickets={tickets.filter((n) => n.ticket?.date && travelling(n))} todayKey={todayKey} onOpen={open} />
         <div className="tickets">
           <div className="tickets__bar">
             <Segmented label="Show" value={mode} onChange={setMode} options={filters} size="sm" />
+            <span className="tickets__tools">
+            {people.length > 0 && (
+              <span className="tickets__who">
+                <Users size={15} aria-hidden />
+                <Select
+                  value={who}
+                  onChange={setWho}
+                  aria-label="Traveller"
+                  options={[{ value: '', label: 'Everyone' }, ...people.map((p) => ({ value: p, label: p }))]}
+                />
+              </span>
+            )}
             <button type="button" className="tickets__sort" onClick={flipOrder} title="Change the date order" aria-label={`Date: ${order === 'asc' ? 'earliest' : 'latest'} first. Change the order`}>
               {order === 'asc' ? <ArrowUpNarrowWide size={15} aria-hidden /> : <ArrowDownWideNarrow size={15} aria-hidden />}
               {order === 'asc' ? 'Earliest first' : 'Latest first'}
             </button>
+            </span>
           </div>
-          {!groups.length && <p className="tickets__none">No {TICKET_MODES.find((m) => m.value === mode)?.label.toLowerCase()} tickets yet.</p>}
+          {!groups.length && <p className="tickets__none">No {mode === 'all' ? '' : `${TICKET_MODES.find((m) => m.value === mode)?.label.toLowerCase()} `}tickets{who ? ` for ${who}` : ''} yet.</p>}
           {groups.map((g) => (
             <section key={g.month} className="tickets__month" aria-label={g.label}>
               <h2 className="tickets__label">{g.label}</h2>
@@ -260,7 +281,7 @@ export default function Tickets() {
         </div>
         </div>
       )}
-      {dialog && <TicketDialog key={dialog.item?.id || 'new'} item={dialog.item} file={dialog.file} read={dialog.read} onClose={() => setDialog(null)} onDelete={remove} />}
+      {dialog && <TicketDialog key={dialog.item?.id || 'new'} item={dialog.item} file={dialog.file} read={dialog.read} people={people} onClose={() => setDialog(null)} onDelete={remove} />}
       {viewing && (
         <FileViewer
           doc={viewing}

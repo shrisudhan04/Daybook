@@ -375,3 +375,8 @@
   background: var(--surface); color: var(--text-2); font: inherit; font-size: var(--text-sm); cursor: pointer;
 }
 .tickets__sort:hover { color: var(--text); border-color: var(--accent); }
+.tickets__tools { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tickets__who { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
+.tickets__who .select { min-width: 140px; }
+/* Travellers in the ticket pop-up: the attendee field, full width like the other fields. */
+.ticket-form .attendees { align-self: stretch; flex: none; }
