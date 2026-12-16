@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { AlarmClock, AlarmClockOff, Bell, BellOff, BellRing, Plus, Route, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -18,8 +19,62 @@ import { isOpen, nextReminderAt } from '../utils/taskLogic';
 import { cx } from '../utils/cx';
 import { tripOver } from '../utils/tickets';
 
+/**
+ * Delete shows on a long press (phone) or a right click (computer), and hides again on a tap anywhere else.
+ * The tap that ends a long press doesn't open the reminder.
+ */
+function useHoldToShow() {
+  const [shown, setShown] = useState(false);
+  const row = useRef(null);
+  const timer = useRef(null);
+  const held = useRef(false);
+  useEffect(() => {
+    if (!shown) return undefined;
+    const away = (e) => !row.current?.contains(e.target) && setShown(false);
+    const esc = (e) => e.key === 'Escape' && setShown(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [shown]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const stop = () => clearTimeout(timer.current);
+  return {
+    shown,
+    rowProps: {
+      ref: row,
+      onContextMenu: (e) => {
+        e.preventDefault();
+        setShown(true);
+      },
+      onPointerDown: (e) => {
+        if (e.pointerType === 'mouse') return;
+        held.current = false;
+        stop();
+        timer.current = setTimeout(() => {
+          held.current = true;
+          setShown(true);
+          navigator.vibrate?.(15);
+        }, 500);
+      },
+      onPointerUp: stop,
+      onPointerMove: stop,
+      onPointerCancel: stop,
+      onClickCapture: (e) => {
+        if (!held.current) return;
+        held.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+      },
+    },
+  };
+}
+
 function ReminderRow({ row }) {
   const { openReminder } = usePlanner();
+  const hold = useHoldToShow();
   const { now, todayKey } = useClock();
   const toast = useToast();
   const on = isOpen(row);
@@ -43,7 +98,7 @@ function ReminderRow({ row }) {
   if (repeats(row)) when += ` · ${repeatLabel(row)}`;
 
   return (
-    <li className={cx('alarm-row', !on && 'is-off', ringing && 'is-ringing')}>
+    <li className={cx('alarm-row', !on && 'is-off', ringing && 'is-ringing', hold.shown && 'is-holding')} {...hold.rowProps}>
       <button type="button" className="alarm-row__open" onClick={() => openReminder(row.id)}>
         <span className="alarm-row__time">{formatTime(row.dueTime)}</span>
         <span className="alarm-row__text">
@@ -54,7 +109,7 @@ function ReminderRow({ row }) {
           </span>
         </span>
       </button>
-      {!on && <IconButton icon={Trash2} label={`Delete "${row.title}"`} tone="danger" onClick={() => deleteReminder(row, toast)} />}
+      {hold.shown && <IconButton icon={Trash2} label={`Delete "${row.title}"`} tone="danger" className="alarm-row__delete" onClick={() => deleteReminder(row, toast)} />}
       <button type="button" role="switch" className="switch" aria-checked={on} aria-label={`${row.title}, ${formatTime(row.dueTime)}`} onClick={toggle}>
         <span className="switch__thumb" />
       </button>
