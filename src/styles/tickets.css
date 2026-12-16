@@ -203,7 +203,7 @@
     display: none;
   }
 
-  /* On a phone each ticket is one compact line: a small tile, the route, and the day and time on the right. */
+  /* On a phone each ticket is two short lines beside a small tile: the route, then the days and times. */
   .ticket-list {
     padding: 2px var(--space-2);
   }
@@ -213,9 +213,17 @@
   }
 
   .ticket-row__open {
-    gap: var(--space-2);
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    grid-template-areas: 'icon text' 'icon when';
+    column-gap: var(--space-2);
+    row-gap: 1px;
+    align-items: center;
     padding: 8px 2px;
   }
+
+  .ticket-row__icon { grid-area: icon; }
+  .ticket-row__text { grid-area: text; }
 
   .ticket-row__icon {
     width: 30px;
@@ -232,8 +240,9 @@
     display: block;
     font-size: var(--text-sm);
     line-height: 1.3;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .ticket-row__route svg {
@@ -245,9 +254,17 @@
   }
 
   .ticket-row__when {
+    grid-area: when;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: 6px;
     font-size: var(--text-xs);
-    gap: 1px;
+    color: var(--text-2);
   }
+
+  .ticket-row__when .ticket-row__day { font-weight: 600; color: var(--text); }
+  .ticket-row__when .ticket-row__time::before { content: '·'; margin-right: 6px; color: var(--text-3); }
 
   .ticket-row__day svg {
     width: 10px;
