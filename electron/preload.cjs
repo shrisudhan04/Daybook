@@ -28,6 +28,11 @@ contextBridge.exposeInMainWorld('daybookDesktop', {
       return () => ipcRenderer.removeListener('excel:changed', handler);
     },
   },
+  /** Microsoft sign-in for Excel files online (electron/microsoft.cjs): resolve with tokens, or { error }. */
+  microsoft: {
+    signIn: (clientId, scope) => ipcRenderer.invoke('ms:sign-in', String(clientId), String(scope)),
+    refresh: (clientId, scope, token) => ipcRenderer.invoke('ms:refresh', String(clientId), String(scope), String(token)),
+  },
   /** The Onedesk Fill browser add-on: pairing, and the logins it asks for (electron/browser-fill.cjs). */
   fill: {
     newCode: () => ipcRenderer.invoke('fill:new-code'),

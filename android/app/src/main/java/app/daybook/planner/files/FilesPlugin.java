@@ -67,6 +67,22 @@ public class FilesPlugin extends Plugin {
      * {name, type, data: base64}: opens the file in the phone's app for it (Photos, a PDF viewer, Excel...).
      * Rejects with code "NO_APP" when no app on the phone opens that kind of file.
      */
+    /** Opens a web address in the phone's browser (the Microsoft sign-in page). */
+    @PluginMethod
+    public void openLink(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null || !url.startsWith("https://")) {
+            call.reject("Not a web address.");
+            return;
+        }
+        try {
+            getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("No browser on this phone opens it.", "NO_APP");
+        }
+    }
+
     @PluginMethod
     public void open(PluginCall call) {
         String name = call.getString("name");

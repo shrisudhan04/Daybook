@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
-import { FileSpreadsheet, RefreshCw, TriangleAlert, Unlink } from 'lucide-react';
+import { ExternalLink, FileSpreadsheet, LogIn, RefreshCw, TriangleAlert, Unlink } from 'lucide-react';
 import { IconButton } from '../ui/Button';
+import { check as checkOnline, unlinkOnline } from '../../services/onlineExcelService';
+import { microsoftAccount, signInMicrosoft } from '../../platform/microsoft';
+import { openLink } from '../../platform/files';
 import { useToast } from '../../context/ToastContext';
 import { thisDevice } from '../../services/documentService';
 import { check, unlinkExcel } from '../../services/excelLinkService';
@@ -14,8 +17,64 @@ const since = (iso) => {
   return h < 24 ? `${h} h ago` : new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 };
 
+/** Above a table linked to an Excel file online: which file, which device keeps it up to date, sign-in when needed. */
+function OnlineBar({ entry }) {
+  const toast = useToast();
+  const [here, setHere] = useState(false);
+  const [account, setAccount] = useState(undefined);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    thisDevice().then((id) => setHere(id === entry.excel.device));
+    microsoftAccount().then(setAccount);
+    const t = setInterval(() => tick((n) => n + 1), 30000);
+    return () => clearInterval(t);
+  }, [entry.excel.device]);
+  const { name, sheet, problem, syncedAt, online } = entry.excel;
+  const signIn = () =>
+    signInMicrosoft()
+      .then((who) => {
+        setAccount(who);
+        checkOnline();
+      })
+      .catch((err) => toast.error(err.message));
+  const unlink = () =>
+    unlinkOnline(entry.id)
+      .then(() => toast.push({ message: `"${entry.title}" is no longer linked to ${name}. The table stays as it is.` }))
+      .catch((err) => toast.error(err.message));
+  return (
+    <div className="excel-bar">
+      <FileSpreadsheet size={16} aria-hidden className="excel-bar__icon" />
+      <p className="excel-bar__text">
+        <strong>{name}</strong>
+        {sheet && <span> · {sheet}</span>}
+        <span className="excel-bar__how">
+          {account === null
+            ? ' · Online. Sign in with Microsoft to keep it up to date from this device too'
+            : here
+              ? ' · Online. Changes go both ways while Onedesk is open here'
+              : ' · Online. Kept up to date by your other device; this one takes over when that one is closed'}
+          {syncedAt && ` · Matched ${since(syncedAt)}`}
+        </span>
+        {problem && (
+          <span className="excel-bar__problem">
+            <TriangleAlert size={14} aria-hidden /> {problem}
+          </span>
+        )}
+      </p>
+      {account === null && <IconButton tip size={16} icon={LogIn} label="Sign in with Microsoft" onClick={signIn} />}
+      {here && account && <IconButton tip size={16} icon={RefreshCw} label="Check the file now" onClick={() => checkOnline()} />}
+      <IconButton tip size={16} icon={ExternalLink} label="Open in Excel" onClick={() => openLink(online.url)} />
+      <IconButton tip size={16} icon={Unlink} label="Unlink from the Excel file" onClick={unlink} />
+    </div>
+  );
+}
+
 /** Above a table linked to an Excel file: which file, whether they match, and a way to unlink. */
 export function ExcelLinkBar({ entry }) {
+  return entry.excel.online ? <OnlineBar entry={entry} /> : <PcBar entry={entry} />;
+}
+
+function PcBar({ entry }) {
   const toast = useToast();
   const [here, setHere] = useState(false);
   const [, tick] = useState(0);

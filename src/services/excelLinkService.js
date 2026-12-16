@@ -271,7 +271,7 @@ async function scanSheets(sheetOne, group) {
 export async function check() {
   if (!desktop) return;
   const device = await thisDevice();
-  const mine = tables.filter((t) => t.excel?.device === device);
+  const mine = tables.filter((t) => t.excel?.device === device && !t.excel.online);
   // The sheets of one file go one after another, so each write starts from the file the one before wrote.
   const files = new Map();
   for (const t of mine) files.set(t.excel.group || t.id, [...(files.get(t.excel.group || t.id) || []), t]);
@@ -289,7 +289,7 @@ let stops = [];
 export function startExcelLinks() {
   if (!desktop || started) return;
   started = true;
-  const watching = liveQuery(() => db.notes.filter((n) => n.kind === 'table' && !!n.excel && !n.deletedAt).toArray()).subscribe({
+  const watching = liveQuery(() => db.notes.filter((n) => n.kind === 'table' && !!n.excel && !n.excel.online && !n.deletedAt).toArray()).subscribe({
     next: async (list) => {
       tables = list;
       const paths = [];

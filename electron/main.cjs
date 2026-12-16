@@ -18,6 +18,7 @@ const { createCards, cardFile } = require('./cards.cjs');
 const { createDesktopKey } = require('./desktop-key.cjs');
 const { setUpExcelFiles } = require('./excel-files.cjs');
 const { setUpBrowserFill } = require('./browser-fill.cjs');
+const { setUpMicrosoft } = require('./microsoft.cjs');
 
 const APP_ID = 'app.daybook.planner';
 const ROOT = path.join(__dirname, '..');
@@ -302,6 +303,7 @@ app.whenReady().then(() => {
     }
   });
   setUpExcelFiles({ app, send: (channel, ...args) => win?.webContents.send(channel, ...args) });
+  setUpMicrosoft({ ipcMain, shell });
   browserFill = setUpBrowserFill({
     ipcMain,
     folder: app.getPath('userData'),

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Onedesk</title>
+  </head>
+  <body style="font: 16px system-ui; padding: 48px; text-align: center">
+    <p>You can close this window and go back to Onedesk.</p>
+    <script>
+      // Back from the Microsoft sign-in (platform/microsoft.js): hands the code to Onedesk and closes.
+      if (window.opener) {
+        window.opener.postMessage({ type: 'onedesk-ms-auth', search: window.location.search }, window.location.origin);
+        window.close();
+      }
+    </script>
+  </body>
+</html>

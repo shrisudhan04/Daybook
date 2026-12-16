@@ -65,3 +65,10 @@ export async function openFile(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
   return true;
 }
+
+/** Opens a web address in the browser: on Android the phone's own, elsewhere a new tab or the default browser. */
+export async function openLink(url) {
+  if (files) return files.openLink({ url });
+  window.open(url, '_blank', 'noopener');
+  return undefined;
+}

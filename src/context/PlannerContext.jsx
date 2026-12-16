@@ -11,6 +11,7 @@ import { useReminderEngine } from '../hooks/useReminderEngine';
 import { useVoiceAssistant } from '../hooks/useVoiceAssistant';
 import { useAlertScheduler } from '../hooks/useAlertScheduler';
 import { startExcelLinks } from '../services/excelLinkService';
+import { startOnlineExcel } from '../services/onlineExcelService';
 import { useHomeScreen } from '../hooks/useHomeScreen';
 import { useOpenOnNewNote } from '../hooks/useOpenOnNewNote';
 import { useBrowserFill } from '../hooks/useBrowserFill';
@@ -63,6 +64,7 @@ export function PlannerProvider({ children }) {
   useEffect(() => {
     startSync().catch((err) => toast.error(`Couldn't start sync: ${err.message}`));
     startExcelLinks();
+    startOnlineExcel();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

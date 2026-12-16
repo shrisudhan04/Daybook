@@ -71,10 +71,16 @@ export function columnLetter(index) {
 
 const isDateId = (id) => (id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) || (id >= 50 && id <= 58);
 
+/** 'date', 'percent' or 'number', from a number format such as "d/m/yyyy" or "0.0%". */
+function formatOfCode(raw) {
+  const code = (raw || '').split(';')[0].replace(/"[^"]*"|\\.|_.|\*.|\[[^\]]*\]/g, '');
+  if (code && !/general/i.test(code) && /[ymdhs]/i.test(code)) return 'date';
+  return code.includes('%') ? 'percent' : 'number';
+}
+
 function formatOf(id, custom) {
-  const code = (custom.get(id) || '').split(';')[0].replace(/"[^"]*"|\\.|_.|\*.|\[[^\]]*\]/g, '');
-  if (isDateId(id) || (code && !/general/i.test(code) && /[ymdhs]/i.test(code))) return 'date';
-  return id === 9 || id === 10 || code.includes('%') ? 'percent' : 'number';
+  if (isDateId(id)) return 'date';
+  return id === 9 || id === 10 ? 'percent' : formatOfCode(custom.get(id));
 }
 
 function readStyles(root) {
@@ -196,4 +202,16 @@ export function readWorkbook(bytes) {
     if (!root) return [];
     return [{ name: s.attrs.name || 'Sheet', hidden: !!s.attrs.state && s.attrs.state !== 'visible', ...readSheet(root, context) }];
   });
+}
+
+/**
+ * A cell as readWorkbook gives it ({ text, kind, bold }, or null when empty), from what Excel online's API gives for
+ * it: its value and number format. Excel online doesn't say what is bold, so nothing is.
+ */
+export function cellFromValue(value, numberFormat) {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'boolean') return { text: value ? 'Yes' : 'No', kind: 'text', bold: false };
+  if (typeof value === 'number') return { ...readNumber(value, formatOfCode(numberFormat), false), bold: false };
+  const text = String(value).trim();
+  return text ? { text, kind: 'text', bold: false } : null;
 }

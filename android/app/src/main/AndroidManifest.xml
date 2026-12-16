@@ -24,6 +24,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- Back from the Microsoft sign-in, for Excel files online (platform/microsoft.js) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="app.daybook.planner" android:host="ms-auth" />
+            </intent-filter>
         </activity>
 
         <!-- "Add to Daybook" in the menu that appears when text is selected -->
