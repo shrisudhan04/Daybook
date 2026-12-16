@@ -879,9 +879,9 @@
 
 .focus-question__text {
   font-family: var(--font-display);
-  font-size: clamp(1.625rem, 3.4vw, 2.5rem);
+  font-size: clamp(1.125rem, 1.7vw, 1.5rem);
   font-weight: 540;
-  line-height: 1.18;
+  line-height: 1.35;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
