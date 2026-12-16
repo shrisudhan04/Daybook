@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Download, FileSpreadsheet, FileUp, Loader, MessageCircleQuestion, NotebookPen, Pin, PinOff, Play, Plus, RotateCcw, Trash2,
+  ArrowLeft, CalendarPlus, Check, CircleAlert, Copy, Download, FileSpreadsheet, FileUp, Loader, Maximize2, MessageCircleQuestion, Minimize2, NotebookPen, Pin, PinOff, Play, Plus, RotateCcw, Trash2,
   Users, X,
 } from 'lucide-react';
 import { useClock } from '../../context/ClockContext';
@@ -98,7 +98,7 @@ function AttendeeInput({ attendees, suggestions, onChange }) {
  * Edits one meeting: details, questions with their answers, action items and minutes.
  * With `running` it also shows the meeting full screen.
  */
-export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, onRun, onClose, onOpenMeeting }) {
+export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, onRun, onClose, onOpenMeeting, full = false, onFull }) {
   const { now, todayKey } = useClock();
   const { tasks } = usePlanner();
   const toast = useToast();
@@ -319,6 +319,7 @@ export function MeetingEditor({ meeting: m, meetings, focusQuestionId, running, 
           {status === 'error' && error ? `: ${error}` : ''}
         </span>
         <span className="note-editor__bar-actions">
+          {onFull && <IconButton tip icon={full ? Minimize2 : Maximize2} label={full ? 'Leave full screen (Esc)' : 'Full screen'} onClick={() => onFull(!full)} />}
           <IconButton tip icon={FileUp} label="Import Word" onClick={() => setImporting('word')} />
           <IconButton icon={Copy} label="Copy as text" onClick={copy} />
           <IconButton

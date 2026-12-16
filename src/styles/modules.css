@@ -3155,6 +3155,6 @@
     animation: none;
   }
 }
-body.has-full-table {
+body.has-full-view {
   overflow: hidden;
 }

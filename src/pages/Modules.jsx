@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink, FileSpreadsheet, FileUp, Pencil, Plus, Table2, Trash2 } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
+import { useFullScreen } from '../hooks/useFullScreen';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
 import { NewModuleDialog, NewTableDialog, RenameDialog, UploadDialog } from '../components/modules/ModuleDialogs';
@@ -38,28 +39,8 @@ export default function Modules() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const [dialog, setDialog] = useState(null); // 'module' | 'table' | 'upload' | 'rename'
-  // A table can fill the whole window; it stays so while moving between its sheets and tables. Esc leaves it.
-  const [full, setFull] = useState(false);
-  const tableOpen = !!params.get('table');
-  useEffect(() => {
-    if (!tableOpen) setFull(false);
-  }, [tableOpen]);
-  useEffect(() => {
-    if (!full) return undefined;
-    const onKey = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (document.querySelector('.modal-backdrop, .popup-layer, .menu')) return;
-      const t = e.target;
-      if (t.closest?.('input, textarea, select, [contenteditable="true"]')) return;
-      setFull(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.body.classList.add('has-full-table');
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.classList.remove('has-full-table');
-    };
-  }, [full]);
+  // A table can fill the whole window; it stays so while moving between its sheets and tables.
+  const [full, setFull] = useFullScreen(!!params.get('table'));
 
   const tablesOf = useMemo(() => {
     const map = new Map(modules.map((m) => [m.id, []]));

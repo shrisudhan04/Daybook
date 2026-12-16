@@ -20,6 +20,7 @@ import {
   questionsAsText, splitMeetings, waitingPeople,
 } from '../utils/meetings';
 import { cx, plural } from '../utils/cx';
+import { useFullScreen } from '../hooks/useFullScreen';
 
 export default function Meetings() {
   const { meetings, loading } = usePlanner();
@@ -27,6 +28,8 @@ export default function Meetings() {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const selectedId = params.get('id');
+  // The open meeting can fill the whole window; Esc leaves it.
+  const [full, setFull] = useFullScreen(!!selectedId);
   const focusQuestionId = params.get('q');
 
   const [query, setQuery] = useState('');
@@ -281,9 +284,11 @@ export default function Meetings() {
           </aside>
 
           {selectedId && (
-            <section className="note-pane">
+            <section className={cx('note-pane', full && 'is-full')}>
               {selected ? (
                 <MeetingEditor
+                  full={full}
+                  onFull={setFull}
                   key={selected.id}
                   meeting={selected}
                   meetings={meetings}

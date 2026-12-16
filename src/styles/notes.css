@@ -598,3 +598,21 @@
     font-size: var(--text-xl);
   }
 }
+/* The open meeting filling the whole window, over the menu and the list. */
+.note-pane.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 38;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  min-height: 0;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  animation: table-full-in 0.18s var(--ease, ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-pane.is-full {
+    animation: none;
+  }
+}
