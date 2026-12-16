@@ -1,4 +1,8 @@
-import { AlarmClock, AlarmClockOff, Bell, BellRing, Plus, Trash2 } from 'lucide-react';
+import { AlarmClock, AlarmClockOff, Bell, BellOff, BellRing, Plus, Route, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db/database';
+import { CalendarTrip } from '../components/calendar/CalendarItems';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -9,7 +13,7 @@ import { deleteReminder } from '../components/reminders/ReminderEditor';
 import { Button, IconButton } from '../components/ui/Button';
 import { EmptyState, Panel } from '../components/ui/misc';
 import { setReminderOn } from '../services/reminderService';
-import { formatMoment, formatTime, relativeDay, toDayKey } from '../utils/date';
+import { formatMoment, formatTime, relativeDay, relativeDayInline, toDayKey } from '../utils/date';
 import { repeatLabel, repeats, ringsAt, timeUntil } from '../utils/reminders';
 import { isOpen, nextReminderAt } from '../utils/taskLogic';
 import { cx } from '../utils/cx';
@@ -59,12 +63,58 @@ function ReminderRow({ row }) {
   );
 }
 
+/** A ticket's trip: its time, the trip as a badge, the day, and the switch of its reminder when it has one. */
+function TripRow({ note, reminder }) {
+  const { todayKey } = useClock();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const t = note.ticket;
+  const on = !!reminder && isOpen(reminder);
+  const route = [t.from, t.to].filter(Boolean).join(' → ');
+  const toggle = async () => {
+    try {
+      await setReminderOn(reminder.id, !on);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+  const day = relativeDay(t.date, todayKey);
+  return (
+    <li className="alarm-row">
+      <button type="button" className="alarm-row__open" onClick={() => navigate('/tickets')}>
+        <span className="alarm-row__time">{t.time ? formatTime(t.time) : '–'}</span>
+        <span className="alarm-row__text">
+          <CalendarTrip note={note} showTime={false} />
+          <span className="alarm-row__when">
+            {on ? <Bell size={12} aria-hidden /> : <BellOff size={12} aria-hidden />}
+            {day}
+            {t.endDate && t.endDate !== t.date ? `, arrives ${relativeDayInline(t.endDate, todayKey)}${t.endTime ? ` ${formatTime(t.endTime)}` : ''}` : ''}
+            {on ? '' : ' · no reminder'}
+          </span>
+        </span>
+      </button>
+      {reminder && (
+        <button type="button" role="switch" className="switch" aria-checked={on} aria-label={`Remind me of ${route}`} onClick={toggle}>
+          <span className="switch__thumb" />
+        </button>
+      )}
+    </li>
+  );
+}
+
 /** Reminders of their own, like the alarms in a clock app. Those of tasks stay with their tasks. */
 export default function Reminders() {
-  const { reminders, loading, openReminder } = usePlanner();
-  const { now } = useClock();
-  if (loading) return <div className="page page--loading" aria-busy="true" />;
+  const { reminders: all, loading, openReminder } = usePlanner();
+  const { now, todayKey } = useClock();
+  const tickets = useLiveQuery(() => db.notes.filter((n) => n.kind === 'ticket' && !n.deletedAt).toArray(), []);
+  if (loading || !tickets) return <div className="page page--loading" aria-busy="true" />;
 
+  // Tickets show under Trips, with the switch of their reminder; their reminders aren't listed again below.
+  const trips = tickets
+    .filter((n) => n.ticket?.date && (n.ticket.endDate || n.ticket.date) >= todayKey)
+    .sort((a, b) => `${a.ticket.date}T${a.ticket.time}`.localeCompare(`${b.ticket.date}T${b.ticket.time}`));
+  const ofTicket = new Set(tickets.map((n) => n.reminderId).filter(Boolean));
+  const reminders = all.filter((r) => !ofTicket.has(r.id));
   const on = reminders.filter(isOpen).sort((a, b) => nextReminderAt(a) - nextReminderAt(b));
   const off = reminders.filter((r) => !isOpen(r)).sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
   const next = on.find((r) => nextReminderAt(r) > now);
@@ -86,11 +136,20 @@ export default function Reminders() {
       <PageHeader
         title="Reminders"
         subtitle={next ? `Next one in ${timeUntil(nextReminderAt(next), now)}` : 'Set an alarm for anything you want to remember'}
-        actions={reminders.length > 0 && add}
+        actions={(reminders.length > 0 || trips.length > 0) && add}
       />
       <div className="reminders">
         <AlarmNotice />
-        {!reminders.length && (
+        {trips.length > 0 && (
+          <Panel id="reminders-trips" title="Trips" icon={Route} tone={2}>
+            <ul className="alarm-list">
+              {trips.map((n) => (
+                <TripRow key={n.id} note={n} reminder={all.find((r) => r.id === n.reminderId)} />
+              ))}
+            </ul>
+          </Panel>
+        )}
+        {!reminders.length && !trips.length && (
           <EmptyState icon={AlarmClock} title="No reminders yet" action={add}>
             Pick a time and Onedesk rings like an alarm clock.
           </EmptyState>

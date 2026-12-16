@@ -128,3 +128,9 @@
     padding-inline: 0;
   }
 }
+
+/* A ticket on the Reminders page: its badge sits at the start of the row */
+.alarm-row__text .cal-trip {
+  justify-self: start;
+  font-size: var(--text-sm);
+}
