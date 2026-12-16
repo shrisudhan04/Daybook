@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowRight, Pencil, Plus, Ticket } from 'lucide-react';
+import { ArrowRight, MapPin, Pencil, Plus, Route, Ticket } from 'lucide-react';
 import { db } from '../db/database';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -16,6 +16,7 @@ import { cloudFiles, getSyncState } from '../sync/syncService';
 import { openFile as openInApp, saveFile, safeFileName } from '../platform/files';
 import { TICKET_MODES, shortDay, ticketTitle, ticketsByMonth } from '../utils/tickets';
 import { formatTime } from '../utils/date';
+import { differenceInCalendarDays, format } from 'date-fns';
 import { cx } from '../utils/cx';
 
 // The viewer names a file by its title; a ticket's title is its route, so it is shown under the file's own name.
@@ -57,6 +58,63 @@ function TicketRow({ note, past, onOpen, onEdit }) {
       </button>
       <IconButton icon={Pencil} label={`Edit ${ticketTitle(t)}`} onClick={() => onEdit(note)} />
     </li>
+  );
+}
+
+/** How far a day is from today: "today", "in 14 days", "3 days ago". */
+function howFar(key, todayKey) {
+  const n = differenceInCalendarDays(new Date(`${key}T12:00:00`), new Date(`${todayKey}T12:00:00`));
+  if (n === 0) return 'today';
+  if (n === 1) return 'tomorrow';
+  if (n === -1) return 'yesterday';
+  return n > 0 ? `in ${n} days` : `${-n} days ago`;
+}
+
+/** The trips in date order down a line, with today marked among them. */
+function TripFlow({ tickets, todayKey, onOpen }) {
+  const sorted = [...tickets].sort((a, b) => `${a.ticket.date}T${a.ticket.time}`.localeCompare(`${b.ticket.date}T${b.ticket.time}`));
+  const at = sorted.findIndex((n) => (n.ticket.endDate || n.ticket.date) >= todayKey);
+  const steps = sorted.map((n) => ({ note: n }));
+  steps.splice(at === -1 ? steps.length : at, 0, { today: true });
+  return (
+    <aside className="trip-flow" aria-label="Your trips by date">
+      <h2 className="trip-flow__title">
+        <Route size={16} aria-hidden />
+        Your trips
+      </h2>
+      <ol className="trip-flow__steps">
+        {steps.map((step) => {
+          if (step.today)
+            return (
+              <li key="today" className="trip-flow__step is-today">
+                <span className="trip-flow__dot" aria-hidden>
+                  <MapPin size={11} />
+                </span>
+                <p className="trip-flow__date">Today · {format(new Date(`${todayKey}T12:00:00`), 'MMM d')}</p>
+              </li>
+            );
+          const n = step.note;
+          const t = n.ticket;
+          const Icon = MODE_ICONS[t.mode] || Ticket;
+          const past = (t.endDate || t.date) < todayKey;
+          const arrives = t.endDate && t.endDate !== t.date ? `arrives ${format(new Date(`${t.endDate}T12:00:00`), 'MMM d')}${t.endTime ? ` ${formatTime(t.endTime)}` : ''}` : t.endTime ? `arrives ${formatTime(t.endTime)}` : '';
+          return (
+            <li key={n.id} className={cx('trip-flow__step', past && 'is-past')}>
+              <span className={cx('trip-flow__dot', `is-${t.mode || 'other'}`)} aria-hidden>
+                <Icon size={11} />
+              </span>
+              <button type="button" className="trip-flow__open" onClick={() => onOpen(n)}>
+                <span className="trip-flow__date">
+                  {format(new Date(`${t.date}T12:00:00`), 'EEE, MMM d')} · {howFar(t.date, todayKey)}
+                </span>
+                <span className="trip-flow__route">{ticketTitle(t)}</span>
+                <span className="trip-flow__time">{[t.time && formatTime(t.time), arrives].filter(Boolean).join(', ')}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </aside>
   );
 }
 
@@ -178,6 +236,8 @@ export default function Tickets() {
           Upload the ticket file, a PDF or a picture. Onedesk reads the details and adds a reminder to your Calendar.
         </EmptyState>
       ) : (
+        <div className="tickets-layout">
+        <TripFlow tickets={tickets.filter((n) => n.ticket?.date)} todayKey={todayKey} onOpen={open} />
         <div className="tickets">
           <Segmented label="Show" value={mode} onChange={setMode} options={filters} size="sm" />
           {!groups.length && <p className="tickets__none">No {TICKET_MODES.find((m) => m.value === mode)?.label.toLowerCase()} tickets yet.</p>}
@@ -191,6 +251,7 @@ export default function Tickets() {
               </ul>
             </section>
           ))}
+        </div>
         </div>
       )}
       {dialog && <TicketDialog key={dialog.item?.id || 'new'} item={dialog.item} file={dialog.file} read={dialog.read} onClose={() => setDialog(null)} onDelete={remove} />}
