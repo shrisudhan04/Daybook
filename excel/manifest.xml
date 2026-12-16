@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
+  <Id>2e105849-a7f3-46df-816d-a573c93ca313</Id>
+  <Version>1.24.0.0</Version>
+  <ProviderName>Onedesk</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="Onedesk"/>
+  <Description DefaultValue="Keeps sheets of this workbook and your Onedesk tables the same, both ways."/>
+  <IconUrl DefaultValue="https://shrisudhan04.github.io/Daybook/excel/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://shrisudhan04.github.io/Daybook/excel/icon-64.png"/>
+  <SupportUrl DefaultValue="https://github.com/shrisudhan04/Daybook"/>
+  <AppDomains><AppDomain>https://shrisudhan04.github.io</AppDomain></AppDomains>
+  <Hosts><Host Name="Workbook"/></Hosts>
+  <Requirements><Sets DefaultMinVersion="1.1"><Set Name="ExcelApi" MinVersion="1.7"/></Sets></Requirements>
+  <DefaultSettings><SourceLocation DefaultValue="https://shrisudhan04.github.io/Daybook/excel/index.html"/></DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Workbook">
+        <DesktopFormFactor>
+          <FunctionFile resid="Taskpane.Url"/>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="Onedesk.Group">
+                <Label resid="Onedesk.Label"/>
+                <Icon><bt:Image size="16" resid="Icon.16"/><bt:Image size="32" resid="Icon.32"/><bt:Image size="80" resid="Icon.80"/></Icon>
+                <Control xsi:type="Button" id="Onedesk.Open">
+                  <Label resid="Onedesk.Label"/>
+                  <Supertip><Title resid="Onedesk.Label"/><Description resid="Onedesk.Tip"/></Supertip>
+                  <Icon><bt:Image size="16" resid="Icon.16"/><bt:Image size="32" resid="Icon.32"/><bt:Image size="80" resid="Icon.80"/></Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>Office.AutoShowTaskpaneWithDocument</TaskpaneId>
+                    <SourceLocation resid="Taskpane.Url"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images><bt:Image id="Icon.16" DefaultValue="https://shrisudhan04.github.io/Daybook/excel/icon-16.png"/><bt:Image id="Icon.32" DefaultValue="https://shrisudhan04.github.io/Daybook/excel/icon-32.png"/><bt:Image id="Icon.80" DefaultValue="https://shrisudhan04.github.io/Daybook/excel/icon-80.png"/></bt:Images>
+      <bt:Urls><bt:Url id="Taskpane.Url" DefaultValue="https://shrisudhan04.github.io/Daybook/excel/index.html"/></bt:Urls>
+      <bt:ShortStrings><bt:String id="Onedesk.Label" DefaultValue="Onedesk"/></bt:ShortStrings>
+      <bt:LongStrings><bt:String id="Onedesk.Tip" DefaultValue="Open the Onedesk panel: sheets of this workbook and your Onedesk tables change together."/></bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>
