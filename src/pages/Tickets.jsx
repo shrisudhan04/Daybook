@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowRight, Pencil, Plus, Ticket } from 'lucide-react';
+import { ArrowDownWideNarrow, ArrowRight, ArrowUpNarrowWide, Pencil, Plus, Ticket } from 'lucide-react';
 import { db } from '../db/database';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -110,11 +110,20 @@ function TripFlow({ tickets, todayKey, onOpen }) {
 }
 
 /** Bus and train tickets: added from the ticket's file, listed by the month they travel in, the latest first. */
+const ORDER_KEY = 'onedesk-tickets-order';
+
 export default function Tickets() {
   const toast = useToast();
   const { todayKey } = useClock();
   const tickets = useLiveQuery(() => db.notes.filter((n) => n.kind === 'ticket' && !n.deletedAt).toArray(), []);
   const [mode, setMode] = useState('all');
+  // Latest or earliest trip first, kept for next time.
+  const [order, setOrder] = useState(() => (globalThis.localStorage?.getItem(ORDER_KEY) === 'asc' ? 'asc' : 'desc'));
+  const flipOrder = () => {
+    const next = order === 'asc' ? 'desc' : 'asc';
+    setOrder(next);
+    globalThis.localStorage?.setItem(ORDER_KEY, next);
+  };
   const [dialog, setDialog] = useState(null); // { item } or { file, read }
   const [viewing, setViewing] = useState(null);
   const [reading, setReading] = useState(false);
@@ -122,7 +131,7 @@ export default function Tickets() {
   const input = useRef(null);
 
   const shown = useMemo(() => (tickets || []).filter((n) => mode === 'all' || (n.ticket?.mode || 'other') === mode), [tickets, mode]);
-  const groups = useMemo(() => ticketsByMonth(shown), [shown]);
+  const groups = useMemo(() => ticketsByMonth(shown, order), [shown, order]);
   if (!tickets) return <div className="page page--loading" aria-busy="true" />;
 
   const used = TICKET_MODES.filter((m) => tickets.some((n) => (n.ticket?.mode || 'other') === m.value));
@@ -230,7 +239,13 @@ export default function Tickets() {
         <div className="tickets-layout">
         <TripFlow tickets={tickets.filter((n) => n.ticket?.date)} todayKey={todayKey} onOpen={open} />
         <div className="tickets">
-          <Segmented label="Show" value={mode} onChange={setMode} options={filters} size="sm" />
+          <div className="tickets__bar">
+            <Segmented label="Show" value={mode} onChange={setMode} options={filters} size="sm" />
+            <button type="button" className="tickets__sort" onClick={flipOrder} title="Change the date order" aria-label={`Date: ${order === 'asc' ? 'earliest' : 'latest'} first. Change the order`}>
+              {order === 'asc' ? <ArrowUpNarrowWide size={15} aria-hidden /> : <ArrowDownWideNarrow size={15} aria-hidden />}
+              {order === 'asc' ? 'Earliest first' : 'Latest first'}
+            </button>
+          </div>
           {!groups.length && <p className="tickets__none">No {TICKET_MODES.find((m) => m.value === mode)?.label.toLowerCase()} tickets yet.</p>}
           {groups.map((g) => (
             <section key={g.month} className="tickets__month" aria-label={g.label}>

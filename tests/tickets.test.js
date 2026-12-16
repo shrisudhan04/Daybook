@@ -58,3 +58,14 @@ describe('the list', () => {
     expect(ticketTitle({ from: 'Chennai', to: 'Bengaluru' })).toBe('Chennai → Bengaluru');
   });
 });
+
+describe('ticket order', () => {
+  it('sorts by date both ways', async () => {
+    const { ticketsByMonth } = await import('../src/utils/tickets');
+    const t = (date) => ({ createdAt: '2026-01-01T00:00:00Z', ticket: { date, time: '10:00' } });
+    const list = [t('2026-12-30'), t('2027-01-11'), t('2026-12-16')];
+    expect(ticketsByMonth(list).flatMap((g) => g.tickets.map((n) => n.ticket.date))).toEqual(['2027-01-11', '2026-12-30', '2026-12-16']);
+    expect(ticketsByMonth(list, 'asc').flatMap((g) => g.tickets.map((n) => n.ticket.date))).toEqual(['2026-12-16', '2026-12-30', '2027-01-11']);
+    expect(ticketsByMonth(list, 'asc').map((g) => g.label)).toEqual(['December 2026', 'January 2027']);
+  });
+});

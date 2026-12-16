@@ -200,9 +200,10 @@ function nextDay(key) {
 export const ticketTitle = (t) => [t?.from, t?.to].filter(Boolean).join(' → ') || 'Ticket';
 
 /** Groups tickets by the month they travel in, the latest month first and the latest ticket first in each. */
-export function ticketsByMonth(tickets) {
+/** Tickets in month groups by travel date: latest first ('desc', the default) or earliest first ('asc'). */
+export function ticketsByMonth(tickets, order = 'desc') {
   const key = (n) => `${n.ticket?.date || n.createdAt.slice(0, 10)}T${n.ticket?.time || '00:00'}`;
-  const sorted = [...tickets].sort((a, b) => key(b).localeCompare(key(a)));
+  const sorted = [...tickets].sort((a, b) => (order === 'asc' ? key(a).localeCompare(key(b)) : key(b).localeCompare(key(a))));
   const groups = [];
   for (const n of sorted) {
     const month = key(n).slice(0, 7);
