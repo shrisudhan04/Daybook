@@ -8,6 +8,7 @@ import { AppLayout } from './components/layout/AppLayout';
 import Dashboard from './pages/Dashboard';
 import Tasks from './pages/Tasks';
 import SignIn from './pages/SignIn';
+import ClaimData from './pages/ClaimData';
 import { useSyncState } from './components/sync/SyncPanel';
 
 // The dashboard and task list load first; the rest (including the rich-text editor) load on demand.
@@ -27,6 +28,7 @@ function AccountGate({ children }) {
   const sync = useSyncState();
   if (!sync.configured) return children;
   if (!sync.ready) return loading;
+  if (sync.claim) return <ClaimData claim={sync.claim} />;
   return sync.user ? children : <SignIn />;
 }
 

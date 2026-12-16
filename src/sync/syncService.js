@@ -20,6 +20,7 @@ const AFTER_REMOTE_CHANGE_MS = 500;
 let state = {
   configured: syncConfigured,
   ready: !syncConfigured, // false until the saved sign-in (if any) has been read
+  claim: null, // { email, count }: first sign-in on a device that already has data, waiting for "keep it or not"
   user: null, // { id, email }
   status: syncConfigured ? 'signed-out' : 'off', // off | signed-out | syncing | synced | offline | error
   lastSyncedAt: null,
@@ -104,10 +105,49 @@ async function begin(user) {
     await clearLocalData();
     await setMeta(db, 'accountId', user.id);
   } else if (previous !== user.id) {
-    // The first sign-in on this device: what was here before accounts is sent to this account.
-    await markAllDirty(db);
+    // The first sign-in on this device. Data from before accounts may be someone else's: ask before it joins.
+    const count = await localItemCount();
+    if (count) {
+      claiming = user;
+      set({ claim: { email: user.email, count } });
+      return;
+    }
     await setMeta(db, 'accountId', user.id);
   }
+  connect(user);
+}
+
+let claiming = null;
+/** Tasks, notes, meetings, tables and logins on this device. */
+async function localItemCount() {
+  const live = (row) => !row.deletedAt;
+  return (await db.tasks.filter(live).count()) + (await db.notes.filter(live).count()) + (await db.secrets.count());
+}
+
+/**
+ * The answer to the first-sign-in question: 'keep' sends what is on this device to the account that signed in,
+ * 'remove' empties the device first, so it shows only that account's data.
+ */
+export async function resolveClaim(choice) {
+  const user = claiming;
+  if (!user) return;
+  claiming = null;
+  if (choice === 'remove') await clearLocalData();
+  else await markAllDirty(db);
+  await setMeta(db, 'accountId', user.id);
+  set({ claim: null });
+  connect(user);
+}
+
+/** Leaves the first-sign-in question unanswered: signs out and keeps this device's data as it is. */
+export async function cancelClaim() {
+  claiming = null;
+  activeUserId = null;
+  await supabaseSignOut().catch(() => {});
+  set({ claim: null, user: null, status: 'signed-out' });
+}
+
+async function connect(user) {
   set({ user: { id: user.id, email: user.email }, lastSyncedAt: await getMeta(db, 'lastSyncedAt') });
 
   const soon = (ms) => () => schedule(ms);
@@ -148,6 +188,8 @@ export async function startSync() {
       if (session?.user) begin(session.user);
       else if (activeUserId) {
         activeUserId = null;
+        claiming = null;
+        if (state.claim) set({ claim: null });
         stopWatching();
         set({ user: null, status: 'signed-out', error: null });
       }
@@ -204,6 +246,8 @@ export async function signOutAndClear({ force = false } = {}) {
   await turnOffFingerprint().catch(() => {});
   await supabaseSignOut().catch(() => {});
   await clearLocalData();
+  claiming = null;
+  set({ user: null, claim: null, status: 'signed-out', error: null, lastSyncedAt: null });
   window.location.replace('/');
 }
 

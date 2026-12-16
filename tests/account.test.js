@@ -81,8 +81,11 @@ describe('Onedesk with accounts', () => {
     await sync.startSync();
     expect(sync.getSyncState()).toMatchObject({ ready: true, user: null });
 
-    // First sign-in: the task already here goes up to the account.
+    // First sign-in on a device with data: Onedesk asks before it joins the account. Here it's theirs.
     signIn('account-a', 'a@example.com');
+    await until(() => !!sync.getSyncState().claim);
+    expect(sync.getSyncState()).toMatchObject({ user: null, claim: { email: 'a@example.com', count: 1 } });
+    await sync.resolveClaim('keep');
     await until(async () => sync.getSyncState().status === 'synced' && !(await sync.unsentCount()));
     expect(await sync.unsentCount()).toBe(0);
 
@@ -125,5 +128,78 @@ describe('Onedesk with accounts', () => {
     // Nothing of A's reached B's account, and A's rows are still in A's.
     expect((await cloudOf('account-b').transport.pull(null, 100)).filter((r) => r.kind === 'task').length).toBe(0);
     expect((await cloudOf('account-a').transport.pull(null, 100)).filter((r) => r.kind === 'task').length).toBe(2);
+  });
+
+  it('user 1 and user 2 on one device each see only their own tasks', async () => {
+    const titles = async () => (await db.tasks.toArray()).filter((t) => !t.deletedAt).map((t) => t.title).sort();
+    const settle = (id) => until(async () => sync.getSyncState().user?.id === id && sync.getSyncState().status === 'synced' && !(await sync.unsentCount()));
+    const cloudTasks = async (id) => (await cloudOf(id).transport.pull(null, 500)).filter((r) => r.kind === 'task').map((r) => r.data.title).sort();
+
+    // Start clean, signed out.
+    await sync.signOutAndClear({ force: true });
+    auth.listener('SIGNED_OUT', null);
+    await wait(20);
+
+    // 1. User 1 signs in and makes task 1.
+    signIn('user-1', 'one@example.com');
+    await settle('user-1');
+    await tasks.createTask({ title: 'Made-up task 1' });
+    await settle('user-1');
+    expect(await titles()).toEqual(['Made-up task 1']);
+    await sync.signOutAndClear();
+    auth.listener('SIGNED_OUT', null);
+    await wait(20);
+    expect(await titles()).toEqual([]);
+
+    // 2. User 2 signs in on the same device: sees nothing of user 1's, makes task 2.
+    signIn('user-2', 'two@example.com');
+    await settle('user-2');
+    expect(await titles()).toEqual([]);
+    await tasks.createTask({ title: 'Made-up task 2' });
+    await settle('user-2');
+    expect(await titles()).toEqual(['Made-up task 2']);
+    expect(await cloudTasks('user-2')).toEqual(['Made-up task 2']);
+    expect(await cloudTasks('user-1')).toEqual(['Made-up task 1']);
+    await sync.signOutAndClear();
+    auth.listener('SIGNED_OUT', null);
+    await wait(20);
+
+    // User 1 again: only task 1.
+    signIn('user-1', 'one@example.com');
+    await until(async () => (await titles()).length > 0);
+    await settle('user-1');
+    expect(await titles()).toEqual(['Made-up task 1']);
+  });
+
+  it("asks at a first sign-in, and leaves someone else's data out of the account", async () => {
+    await sync.signOutAndClear({ force: true });
+    auth.listener('SIGNED_OUT', null);
+    await wait(20);
+    // Data from before accounts, as on a device nobody signed in on yet.
+    await tasks.createTask({ title: "Made-up task of the device's owner" });
+    await db.meta.clear();
+
+    signIn('user-3', 'three@example.com');
+    await until(() => !!sync.getSyncState().claim);
+    expect(sync.getSyncState().user).toBe(null); // the app stays closed until it's answered
+    await sync.resolveClaim('remove');
+    await until(async () => sync.getSyncState().user?.id === 'user-3' && sync.getSyncState().status === 'synced');
+    expect(await db.tasks.count()).toBe(0);
+    expect((await cloudOf('user-3').transport.pull(null, 100)).filter((r) => r.kind === 'task')).toEqual([]);
+  });
+
+  it('cancelling the question signs out and keeps the data where it is', async () => {
+    await sync.signOutAndClear({ force: true });
+    auth.listener('SIGNED_OUT', null);
+    await wait(20);
+    await tasks.createTask({ title: 'Made-up task kept on the device' });
+    await db.meta.clear();
+    signIn('user-4', 'four@example.com');
+    await until(() => !!sync.getSyncState().claim);
+    await sync.cancelClaim();
+    expect(sync.getSyncState()).toMatchObject({ user: null, claim: null });
+    expect(await db.tasks.count()).toBe(1);
+    expect(cloudOf('user-4').transport.online).toBe(true);
+    expect((await cloudOf('user-4').transport.pull(null, 100)).length).toBe(0);
   });
 });
