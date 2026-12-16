@@ -1,7 +1,7 @@
 {
   "name": "daily-planner",
   "private": true,
-  "version": "1.24.0",
+  "version": "1.25.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,7 +17,8 @@
     "android:open": "cap open android",
     "ios:sync": "vite build && cap sync ios",
     "ios:open": "cap open ios",
-    "addin:build": "vite build --config vite.addin.config.js"
+    "addin:build": "vite build --config vite.addin.config.js",
+    "addin:publish": "node scripts/publish-addin.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",
