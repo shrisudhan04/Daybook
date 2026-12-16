@@ -203,25 +203,69 @@
     display: none;
   }
 
-  /* On a phone the dates go under the route, so the route has the whole width. */
-  .ticket-row__open {
-    flex-wrap: wrap;
-    row-gap: 4px;
+  /* On a phone each ticket is one compact line: a small tile, the route, and the day and time on the right. */
+  .ticket-list {
+    padding: 2px var(--space-2);
   }
 
-  .ticket-row__text {
-    flex: 1 1 calc(100% - 56px);
+  .ticket-row {
+    gap: 2px;
+  }
+
+  .ticket-row__open {
+    gap: var(--space-2);
+    padding: 8px 2px;
+  }
+
+  .ticket-row__icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+
+  .ticket-row__icon svg {
+    width: 16px;
+    height: 16px;
   }
 
   .ticket-row__route {
+    display: block;
+    font-size: var(--text-sm);
+    line-height: 1.3;
     white-space: normal;
-    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .ticket-row__route svg {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    vertical-align: -1px;
+    margin: 0 3px;
   }
 
   .ticket-row__when {
-    flex: 1 1 100%;
-    justify-items: start;
-    padding-left: 52px;
+    font-size: var(--text-xs);
+    gap: 1px;
+  }
+
+  .ticket-row__day svg {
+    width: 10px;
+    height: 10px;
+  }
+
+  .ticket-row .icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .tickets__month {
+    gap: 4px;
+    margin-top: var(--space-3);
+  }
+
+  .tickets__label {
+    font-size: var(--text-xs);
   }
 }
 
@@ -380,3 +424,9 @@
 .tickets__who .select { min-width: 140px; }
 /* Travellers in the ticket pop-up: the attendee field, full width like the other fields. */
 .ticket-form .attendees { align-self: stretch; flex: none; }
+
+/* Phones: a smaller traveller picker. */
+@media (max-width: 560px) {
+  .tickets__who .select { min-width: 0; }
+  .tickets__who .select > button, .tickets__who button.select { min-height: 32px; padding-block: 4px; font-size: var(--text-sm); }
+}

@@ -144,6 +144,25 @@ export async function clearPastTripReminders(now = new Date()) {
   return removed;
 }
 
+/**
+ * Removes a ticket's reminder (to the trash) and keeps the ticket, set to No reminder so saving it again doesn't
+ * bring the reminder back. Returns what undoReminderDelete needs.
+ */
+export async function deleteTicketReminder(note) {
+  const before = note.ticket?.remindBefore ?? '';
+  if (note.reminderId && (await db.tasks.get(note.reminderId))) await softDeleteTask(note.reminderId);
+  await db.notes.update(note.id, { ticket: { ...note.ticket, remindBefore: 'none' }, updatedAt: new Date().toISOString() });
+  return { id: note.id, reminderId: note.reminderId, before };
+}
+
+/** Puts back a ticket reminder removed with deleteTicketReminder. */
+export async function undoTicketReminderDelete({ id, reminderId, before }) {
+  const note = await db.notes.get(id);
+  if (!note) return;
+  await db.notes.update(id, { ticket: { ...note.ticket, remindBefore: before }, updatedAt: new Date().toISOString() });
+  if (reminderId && (await db.tasks.get(reminderId))?.deletedAt) await restoreTask(reminderId);
+}
+
 /** Moves the ticket, and its reminder, to the trash. */
 export async function deleteTicket(note) {
   await softDeleteNote(note.id);

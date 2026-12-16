@@ -134,3 +134,21 @@ describe('reminders of finished trips', () => {
     expect(tripOver({ date: later(1) })).toBe(false);
   });
 });
+
+describe('deleting a ticket reminder', () => {
+  it('trashes the reminder, keeps the ticket on No reminder, and Undo brings both back', async () => {
+    const { deleteTicketReminder, undoTicketReminderDelete } = await import('../src/services/ticketService');
+    const note = await addTicket(file('t.pdf', 'x', 'application/pdf'), { mode: 'bus', from: 'A', to: 'B', date: later(5), time: '09:00', remindBefore: '60' });
+    const undo = await deleteTicketReminder(note);
+    expect((await db.tasks.get(note.reminderId)).deletedAt).toBeTruthy();
+    const kept = await db.notes.get(note.id);
+    expect(kept.deletedAt).toBeNull();
+    expect(kept.ticket.remindBefore).toBe('none');
+    // Saving the ticket again doesn't bring the reminder back.
+    await saveTicket(note.id, kept.ticket);
+    expect(await db.tasks.filter((t) => t.kind === 'reminder' && !t.deletedAt).count()).toBe(0);
+    await undoTicketReminderDelete(undo);
+    expect((await db.tasks.get(note.reminderId)).deletedAt).toBeNull();
+    expect((await db.notes.get(note.id)).ticket.remindBefore).toBe('60');
+  });
+});

@@ -18,6 +18,7 @@ import { repeatLabel, repeats, ringsAt, timeUntil } from '../utils/reminders';
 import { isOpen, nextReminderAt } from '../utils/taskLogic';
 import { cx } from '../utils/cx';
 import { tripOver } from '../utils/tickets';
+import { deleteTicketReminder, undoTicketReminderDelete } from '../services/ticketService';
 
 /**
  * Delete shows on a long press (phone) or a right click (computer), and hides again on a tap anywhere else.
@@ -125,6 +126,18 @@ function TripRow({ note, reminder }) {
   const { todayKey } = useClock();
   const navigate = useNavigate();
   const toast = useToast();
+  const hold = useHoldToShow();
+  const removeReminder = async () => {
+    try {
+      const undo = await deleteTicketReminder(note);
+      toast.push({
+        message: `Reminder for ${[note.ticket.from, note.ticket.to].filter(Boolean).join(' → ')} moved to trash. The ticket stays.`,
+        action: { label: 'Undo', onClick: () => undoTicketReminderDelete(undo).catch((err) => toast.error(err.message)) },
+      });
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
   const t = note.ticket;
   const on = !!reminder && isOpen(reminder);
   const route = [t.from, t.to].filter(Boolean).join(' → ');
@@ -139,7 +152,7 @@ function TripRow({ note, reminder }) {
   const [, month, date] = t.date.split('-');
   const arrives = t.endDate && t.endDate !== t.date ? `arrives ${relativeDayInline(t.endDate, todayKey)}${t.endTime ? ` ${formatTime(t.endTime)}` : ''}` : t.endTime ? `arrives ${formatTime(t.endTime)}` : '';
   return (
-    <li className={cx('alarm-row', !on && 'is-off')}>
+    <li className={cx('alarm-row', !on && 'is-off', hold.shown && reminder && 'is-holding')} {...hold.rowProps}>
       <button type="button" className="alarm-row__open" onClick={() => navigate('/tickets')}>
         <span className="alarm-row__time">{t.time ? formatTime(t.time) : `${MONTHS[Number(month) - 1]} ${Number(date)}`}</span>
         <span className="alarm-row__text">
@@ -153,6 +166,7 @@ function TripRow({ note, reminder }) {
           </span>
         </span>
       </button>
+      {hold.shown && reminder && <IconButton icon={Trash2} label={`Delete the reminder for ${route}`} tone="danger" className="alarm-row__delete" onClick={removeReminder} />}
       {reminder && (
         <button type="button" role="switch" className="switch" aria-checked={on} aria-label={`Remind me of ${route}`} onClick={toggle}>
           <span className="switch__thumb" />
