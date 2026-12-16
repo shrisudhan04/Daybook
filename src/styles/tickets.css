@@ -232,7 +232,7 @@
 
 .tickets-layout {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   gap: var(--space-6);
   align-items: start;
 }
@@ -247,16 +247,12 @@
 }
 
 .trip-flow__title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-  font-size: var(--text-base, 1rem);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-xs);
   font-weight: 600;
-}
-
-.trip-flow__title svg {
-  color: var(--accent);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
 }
 
 .trip-flow__steps {
@@ -267,18 +263,17 @@
 
 .trip-flow__step {
   position: relative;
-  padding: 0 0 var(--space-4) 30px;
+  padding: 0 0 var(--space-3) 20px;
 }
 
-/* The line to the next step */
+/* A thin line from each dot to the next */
 .trip-flow__step::before {
   content: '';
   position: absolute;
-  left: 9px;
-  top: 22px;
-  bottom: 2px;
-  width: 2px;
-  border-radius: 1px;
+  left: 3.5px;
+  top: 14px;
+  bottom: -2px;
+  width: 1px;
   background: var(--border-strong);
 }
 
@@ -293,14 +288,11 @@
 .trip-flow__dot {
   position: absolute;
   left: 0;
-  top: 1px;
-  width: 20px;
-  height: 20px;
+  top: 5px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  background: var(--accent);
+  background: var(--text-3);
 }
 
 .trip-flow__dot.is-bus { background: #d85a30; }
@@ -311,9 +303,9 @@
 .trip-flow__open {
   display: grid;
   gap: 1px;
-  width: 100%;
-  margin: -3px -6px;
-  padding: 3px 6px;
+  width: calc(100% + 12px);
+  margin: -2px -6px;
+  padding: 2px 6px;
   border-radius: var(--radius);
   text-align: left;
 }
@@ -322,23 +314,40 @@
   background: var(--surface-2);
 }
 
-.trip-flow__date {
+.trip-flow__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
   font-size: var(--text-xs);
+}
+
+.trip-flow__date {
   font-weight: 600;
-  color: var(--accent-text);
+  color: var(--text);
+}
+
+.trip-flow__far {
+  color: var(--text-3);
 }
 
 .trip-flow__route {
-  font-weight: 600;
-}
-
-.trip-flow__time {
   font-size: var(--text-sm);
   color: var(--text-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Today: an open ring in the accent colour */
+.trip-flow__step.is-today .trip-flow__dot {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .trip-flow__step.is-today .trip-flow__date {
-  padding-top: 2px;
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--accent-text);
 }
 
 .trip-flow__step.is-past :is(.trip-flow__date, .trip-flow__route) {
@@ -346,7 +355,7 @@
 }
 
 .trip-flow__step.is-past .trip-flow__dot {
-  opacity: 0.55;
+  opacity: 0.45;
 }
 
 @media (max-width: 900px) {

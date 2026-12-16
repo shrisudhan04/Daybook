@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowRight, MapPin, Pencil, Plus, Route, Ticket } from 'lucide-react';
+import { ArrowRight, Pencil, Plus, Ticket } from 'lucide-react';
 import { db } from '../db/database';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -70,7 +70,7 @@ function howFar(key, todayKey) {
   return n > 0 ? `in ${n} days` : `${-n} days ago`;
 }
 
-/** The trips in date order down a line, with today marked among them. */
+/** The trips in date order down a line, with today marked among them: dots, dates and routes only. */
 function TripFlow({ tickets, todayKey, onOpen }) {
   const sorted = [...tickets].sort((a, b) => `${a.ticket.date}T${a.ticket.time}`.localeCompare(`${b.ticket.date}T${b.ticket.time}`));
   const at = sorted.findIndex((n) => (n.ticket.endDate || n.ticket.date) >= todayKey);
@@ -78,37 +78,28 @@ function TripFlow({ tickets, todayKey, onOpen }) {
   steps.splice(at === -1 ? steps.length : at, 0, { today: true });
   return (
     <aside className="trip-flow" aria-label="Your trips by date">
-      <h2 className="trip-flow__title">
-        <Route size={16} aria-hidden />
-        Your trips
-      </h2>
+      <h2 className="trip-flow__title">Trips</h2>
       <ol className="trip-flow__steps">
         {steps.map((step) => {
           if (step.today)
             return (
               <li key="today" className="trip-flow__step is-today">
-                <span className="trip-flow__dot" aria-hidden>
-                  <MapPin size={11} />
-                </span>
-                <p className="trip-flow__date">Today · {format(new Date(`${todayKey}T12:00:00`), 'MMM d')}</p>
+                <span className="trip-flow__dot" aria-hidden />
+                <span className="trip-flow__date">Today</span>
               </li>
             );
           const n = step.note;
           const t = n.ticket;
-          const Icon = MODE_ICONS[t.mode] || Ticket;
           const past = (t.endDate || t.date) < todayKey;
-          const arrives = t.endDate && t.endDate !== t.date ? `arrives ${format(new Date(`${t.endDate}T12:00:00`), 'MMM d')}${t.endTime ? ` ${formatTime(t.endTime)}` : ''}` : t.endTime ? `arrives ${formatTime(t.endTime)}` : '';
           return (
             <li key={n.id} className={cx('trip-flow__step', past && 'is-past')}>
-              <span className={cx('trip-flow__dot', `is-${t.mode || 'other'}`)} aria-hidden>
-                <Icon size={11} />
-              </span>
+              <span className={cx('trip-flow__dot', `is-${t.mode || 'other'}`)} aria-hidden />
               <button type="button" className="trip-flow__open" onClick={() => onOpen(n)}>
-                <span className="trip-flow__date">
-                  {format(new Date(`${t.date}T12:00:00`), 'EEE, MMM d')} · {howFar(t.date, todayKey)}
+                <span className="trip-flow__head">
+                  <span className="trip-flow__date">{format(new Date(`${t.date}T12:00:00`), 'MMM d')}</span>
+                  <span className="trip-flow__far">{howFar(t.date, todayKey)}</span>
                 </span>
                 <span className="trip-flow__route">{ticketTitle(t)}</span>
-                <span className="trip-flow__time">{[t.time && formatTime(t.time), arrives].filter(Boolean).join(', ')}</span>
               </button>
             </li>
           );
