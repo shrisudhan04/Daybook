@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  ChevronRight,
   Cloud,
   CloudOff,
   Copy,
@@ -10,6 +11,8 @@ import {
   EyeOff,
   IdCard,
   Fingerprint,
+  Folder,
+  FolderPlus,
   KeyRound,
   LifeBuoy,
   Lock,
@@ -42,6 +45,12 @@ import {
   changeMasterPassword,
   deleteId,
   deleteLogin,
+  deletePasswordFolder,
+  movePasswordFolder,
+  moveToFolder,
+  openFolders,
+  saveFolder,
+  startFolders,
   exportVault,
   hiddenNumber,
   getVaultState,
@@ -82,7 +91,22 @@ import {
 } from '../platform/vault';
 import { saveFile } from '../platform/files';
 import { isWeak, loginsFromCsv, reusedIds, siteLink, siteName } from '../utils/passwords';
-import { plural } from '../utils/cx';
+import { cx, plural } from '../utils/cx';
+import { FormDialog } from '../components/modules/FormDialog';
+
+const MOVE_TYPE = 'application/x-onedesk-pw-move';
+
+/** A folder's name, new or renamed. */
+function FolderNameDialog({ title, saveLabel, initial = '', onSave, onClose }) {
+  const [name, setName] = useState(initial);
+  return (
+    <FormDialog title={title} saveLabel={saveLabel} ready={!!name.trim()} onClose={onClose} onSave={() => onSave(name)}>
+      <Field label="Name">
+        <input className="input input--title" value={name} maxLength={80} placeholder="Banking" onChange={(e) => setName(e.target.value)} data-autofocus />
+      </Field>
+    </FormDialog>
+  );
+}
 
 const useVault = () => useSyncExternalStore(subscribeVault, getVaultState);
 const TILE_COLOURS = ['#185fa5', '#3b7d18', '#d85a30', '#7066d6', '#cc4677', '#2f8fb0', '#ba7517', '#0f6e56'];
@@ -418,7 +442,10 @@ export default function Passwords() {
   const vault = useVault();
   const rows = useLiveQuery(() => db.secrets.toArray(), []);
   const hasVault = rows?.some((r) => r.kind === 'vault');
-  const [opened, setOpened] = useState({ logins: [], ids: [], unreadable: 0 });
+  const [opened, setOpened] = useState({ logins: [], ids: [], folders: [], unreadable: 0 });
+  const [here, setHere] = useState(null); // the folder open, or null for All
+  const [dropOn, setDropOn] = useState(undefined); // the folder (null: All) something is dragged over
+  const [folderDialog, setFolderDialog] = useState(null); // { new: true } or the folder being renamed
   const [tab, setTab] = useState('logins'); // 'logins' | 'ids'
   const [editingId, setEditingId] = useState(null);
   const [showing, setShowing] = useState(() => new Set()); // IDs whose full number is showing
@@ -470,15 +497,16 @@ export default function Passwords() {
   // Opened again whenever a login changes here or arrives from another device; forgotten when locked.
   useEffect(() => {
     if (!vault.unlocked) {
-      setOpened({ logins: [], ids: [], unreadable: 0 });
+      setOpened({ logins: [], ids: [], folders: [], unreadable: 0 });
       setShowing(new Set());
+      setHere(null);
       return undefined;
     }
     let live = true;
-    Promise.all([openLogins(), openIds()])
-      .then(([l, i]) => {
+    Promise.all([openLogins(), openIds(), openFolders()])
+      .then(([l, i, folders]) => {
         if (!live) return;
-        setOpened({ logins: l.logins, ids: i.ids, unreadable: l.unreadable + i.unreadable, ready: true });
+        setOpened({ logins: l.logins, ids: i.ids, folders, unreadable: l.unreadable + i.unreadable, ready: true });
       })
       .catch(() => {});
     return () => {
@@ -494,15 +522,108 @@ export default function Passwords() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vault.unlocked, fill.enabled, opened]);
 
-  const { logins, ids, unreadable } = opened;
+  // Personal and Commercial, made once when the vault is first open.
+  useEffect(() => {
+    if (vault.unlocked) startFolders().catch(() => {});
+  }, [vault.unlocked]);
+
+  const { logins: allLogins, ids: allIds, unreadable } = opened;
+  // A folder whose parent is gone (deleted on another device) shows at the top; so do logins whose folder is gone.
+  const folderIds = new Set(opened.folders.map((f) => f.id));
+  const folders = opened.folders.map((f) => ({ ...f, parentId: folderIds.has(f.parentId) ? f.parentId : null }));
+  const inFolder = (item) => (folderIds.has(item.folderId) ? item.folderId : null);
+  const current = folders.find((f) => f.id === here) || null;
+  const path = [];
+  for (let f = current; f; f = folders.find((p) => p.id === f.parentId)) path.unshift(f);
+  const pathOf = (id) => {
+    const names = [];
+    for (let f = folders.find((x) => x.id === id); f; f = folders.find((p) => p.id === f.parentId)) names.unshift(f.name);
+    return names.join(' › ');
+  };
+  const folderChoices = folders.map((f) => ({ value: f.id, label: pathOf(f.id) })).sort((a, b) => a.label.localeCompare(b.label));
+  const logins = allLogins;
+  const ids = allIds;
   const reused = useMemo(() => reusedIds(logins), [logins]);
   const weak = useMemo(() => new Set(logins.filter((l) => isWeak(l.password)).map((l) => l.id)), [logins]);
   const q = query.trim().toLowerCase();
+  // Searching and the Weak/Reused filters look through every folder; otherwise only the open folder shows.
+  const everywhere = !!q || filter !== 'all';
   const shown = logins.filter(
     (l) =>
+      (everywhere || inFolder(l) === here) &&
       (filter === 'all' || (filter === 'weak' ? weak.has(l.id) : reused.has(l.id))) &&
       (!q || `${l.name} ${l.url} ${l.username}`.toLowerCase().includes(q)),
   );
+  const subfolders = everywhere ? [] : folders.filter((f) => f.parentId === here);
+
+  const moveInto = async ({ id, kind }, targetId) => {
+    if (id === targetId) return;
+    const target = targetId ? folders.find((f) => f.id === targetId)?.name : 'All';
+    try {
+      let moved;
+      let name;
+      if (kind === 'folder') {
+        name = folders.find((f) => f.id === id)?.name;
+        moved = await movePasswordFolder(id, targetId);
+      } else {
+        const item = (kind === 'id' ? ids : logins).find((x) => x.id === id);
+        if (!item) return;
+        name = item.name;
+        moved = await moveToFolder(item, kind, targetId);
+      }
+      if (moved) toast.success(`Moved "${name}" to ${target}.`);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+  const dragProps = (id, kind) => ({
+    draggable: true,
+    onDragStart: (e) => {
+      e.dataTransfer.setData(MOVE_TYPE, JSON.stringify({ id, kind }));
+      e.dataTransfer.effectAllowed = 'move';
+    },
+    onDragEnd: () => setDropOn(undefined),
+  });
+  const dropProps = (targetId) => ({
+    onDragOver: (e) => {
+      if (!e.dataTransfer.types.includes(MOVE_TYPE)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (dropOn !== targetId) setDropOn(targetId);
+    },
+    onDragLeave: (e) => !e.currentTarget.contains(e.relatedTarget) && setDropOn(undefined),
+    onDrop: (e) => {
+      if (!e.dataTransfer.types.includes(MOVE_TYPE)) return;
+      e.preventDefault();
+      setDropOn(undefined);
+      moveInto(JSON.parse(e.dataTransfer.getData(MOVE_TYPE) || '{}'), targetId);
+    },
+  });
+  const removeFolder = async (f) => {
+    try {
+      const moved = await deletePasswordFolder(f.id);
+      if (here && (here === f.id || path.some((p) => p.id === f.id))) setHere(f.parentId);
+      const up = f.parentId ? folders.find((x) => x.id === f.parentId)?.name : 'All';
+      toast.success(moved ? `Deleted "${f.name}". ${plural(moved, 'item')} in it moved to ${up}.` : `Deleted "${f.name}".`);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  // Backspace goes up a folder, like a file window.
+  const upRef = useRef(null);
+  upRef.current = { open: !!current && !editing && !editingId && !dialog && !folderDialog, up: () => setHere(current?.parentId || null) };
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.defaultPrevented || e.key !== 'Backspace' || e.ctrlKey || e.metaKey || e.altKey || !upRef.current.open) return;
+      const t = e.target;
+      if (t.closest?.('input, textarea, select, [role="dialog"]') || t.isContentEditable) return;
+      e.preventDefault();
+      upRef.current.up();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const fail = (err) => toast.error(err.message);
   const copy = (text, secret) =>
@@ -600,7 +721,7 @@ export default function Passwords() {
       { icon: Trash2, label: 'Delete', tip: `Delete ${l.name}`, danger: true, onClick: () => remove(l) },
     ];
     return (
-      <li key={l.id} className="docs-item">
+      <li key={l.id} className="docs-item" {...dragProps(l.id, 'login')}>
         <button type="button" className="docs-row" onClick={() => setEditing(l)}>
           <span className="docs-row__icon docs-row__icon--solid pw-tile" style={{ '--tile': tileColour(l.name) }} aria-hidden>
             {(l.name || '?').trim().charAt(0).toUpperCase()}
@@ -642,7 +763,7 @@ export default function Passwords() {
       { icon: Trash2, label: 'Delete', tip: `Delete ${item.name}`, danger: true, onClick: () => removeId(item) },
     ];
     return (
-      <li key={item.id} className="docs-item">
+      <li key={item.id} className="docs-item" {...dragProps(item.id, 'id')}>
         <button type="button" className="docs-row" onClick={() => setEditingId(item)}>
           <span className="docs-row__icon docs-row__icon--solid pw-tile pw-tile--id" aria-hidden>
             <IdCard size={20} />
@@ -663,15 +784,62 @@ export default function Passwords() {
       </li>
     );
   };
-  const shownIds = ids.filter((i) => !q || `${i.name} ${i.notes}`.toLowerCase().includes(q));
+  const shownIds = ids.filter((i) => (q ? `${i.name} ${i.notes}`.toLowerCase().includes(q) : inFolder(i) === here));
+
+  // A folder: what is directly in it (folders, and this tab's logins or IDs), and what can be done with it.
+  const folderRow = (f) => {
+    const inside = folders.filter((x) => x.parentId === f.id).length;
+    const items = (tab === 'ids' ? ids : logins).filter((x) => inFolder(x) === f.id).length;
+    const meta = [inside && plural(inside, 'folder'), items && plural(items, tab === 'ids' ? 'ID' : 'login')].filter(Boolean).join(', ') || 'Empty';
+    const actions = [
+      { icon: Pencil, label: 'Rename', tip: `Rename ${f.name}`, onClick: () => setFolderDialog(f) },
+      { icon: Trash2, label: 'Delete folder', tip: `Delete ${f.name}`, danger: true, onClick: () => removeFolder(f) },
+    ];
+    return (
+      <li key={f.id} className={cx('docs-item', dropOn === f.id && 'is-drop')} {...dragProps(f.id, 'folder')} {...dropProps(f.id)}>
+        <button type="button" className="docs-row" onClick={() => setHere(f.id)}>
+          <span className="docs-row__icon docs-row__icon--solid docs-row__icon--folder" aria-hidden>
+            <Folder size={20} />
+          </span>
+          <span className="docs-row__text">
+            <span className="docs-row__name">{f.name}</span>
+            <span className="docs-row__meta">{meta}</span>
+          </span>
+        </button>
+        <span className="docs-actions">
+          {actions.map((x) => (
+            <IconButton key={x.label} tip size={16} icon={x.icon} tone={x.danger ? 'danger' : undefined} label={x.tip} onClick={x.onClick} />
+          ))}
+        </span>
+        <span className="docs-menu">
+          <RowMenu label={`Actions for ${f.name}`} items={actions} />
+        </span>
+      </li>
+    );
+  };
+  const pathBar = (
+    <nav className="docs-path" aria-label="Folder path">
+      <button type="button" className={cx('docs-path__part', !current && 'is-here', dropOn === null && 'is-drop')} aria-current={!current ? 'location' : undefined} onClick={() => setHere(null)} {...dropProps(null)}>
+        All
+      </button>
+      {path.map((f) => (
+        <span key={f.id} className="docs-path__step">
+          <ChevronRight size={14} aria-hidden />
+          <button type="button" className={cx('docs-path__part', f === current && 'is-here', dropOn === f.id && 'is-drop')} aria-current={f === current ? 'location' : undefined} onClick={() => setHere(f.id)} {...dropProps(f.id)}>
+            {f.name}
+          </button>
+        </span>
+      ))}
+    </nav>
+  );
 
   const onIds = tab === 'ids';
   const addButton = onIds ? (
-    <Button variant="primary" icon={Plus} onClick={() => setEditingId({})}>
+    <Button variant="primary" icon={Plus} onClick={() => setEditingId({ folderId: here })}>
       Add ID
     </Button>
   ) : (
-    <Button variant="primary" icon={Plus} onClick={() => setEditing({})}>
+    <Button variant="primary" icon={Plus} onClick={() => setEditing({ folderId: here })}>
       Add login
     </Button>
   );
@@ -684,6 +852,7 @@ export default function Passwords() {
         subtitle={onIds ? (ids.length ? plural(ids.length, 'ID') : 'Unlocked') : logins.length ? plural(logins.length, 'login') : 'Unlocked'}
         actions={
           <>
+            <IconButton tip icon={FolderPlus} label={current ? `New folder in ${current.name}` : 'New folder'} onClick={() => setFolderDialog({ new: true })} />
             <IconButton tip icon={Lock} label="Lock now" onClick={lock} />
             <RowMenu label="More password actions" items={menu} />
             {addButton}
@@ -716,8 +885,9 @@ export default function Passwords() {
             { value: 'ids', label: 'IDs', count: ids.length || null },
           ]}
         />
+        {!q && pathBar}
         {onIds ? (
-          !ids.length ? (
+          !ids.length && !subfolders.length && !current ? (
             <EmptyState icon={IdCard} title="Add your first ID" action={addButton}>
               Keep ID numbers like Aadhaar, PAN or your passport here, scrambled with your master password.
             </EmptyState>
@@ -727,10 +897,17 @@ export default function Passwords() {
                 <Search size={16} aria-hidden />
                 <input className="input input--bare" value={query} placeholder="Search IDs" aria-label="Search IDs" onChange={(e) => setQuery(e.target.value)} />
               </label>
-              {shownIds.length ? <ul className="docs-list">{shownIds.map(idRow)}</ul> : <p className="hint">No IDs match.</p>}
+              {subfolders.length + shownIds.length ? (
+                <ul className="docs-list">
+                  {subfolders.map(folderRow)}
+                  {shownIds.map(idRow)}
+                </ul>
+              ) : (
+                <p className="hint">{q ? 'No IDs match.' : 'Nothing in this folder yet.'}</p>
+              )}
             </>
           )
-        ) : !logins.length ? (
+        ) : !logins.length && !subfolders.length && !current ? (
           <EmptyState
             icon={ShieldCheck}
             title="Add your first login"
@@ -765,7 +942,14 @@ export default function Passwords() {
                 ]}
               />
             )}
-            {shown.length ? <ul className="docs-list">{shown.map(row)}</ul> : <p className="hint">No logins match.</p>}
+            {subfolders.length + shown.length ? (
+              <ul className="docs-list">
+                {subfolders.map(folderRow)}
+                {shown.map(row)}
+              </ul>
+            ) : (
+              <p className="hint">{everywhere ? 'No logins match.' : 'Nothing in this folder yet.'}</p>
+            )}
           </>
         )}
       </div>
@@ -781,8 +965,20 @@ export default function Passwords() {
         }}
       />
       {recoveryDialog}
-      {editing && <LoginDialog login={editing} onClose={() => setEditing(null)} onDelete={remove} />}
-      {editingId && <IdDialog item={editingId} onClose={() => setEditingId(null)} onDelete={removeId} />}
+      {editing && <LoginDialog login={editing} folders={folderChoices} onClose={() => setEditing(null)} onDelete={remove} />}
+      {editingId && <IdDialog item={editingId} folders={folderChoices} onClose={() => setEditingId(null)} onDelete={removeId} />}
+      {folderDialog && (
+        <FolderNameDialog
+          title={folderDialog.new ? (current ? `New folder in ${current.name}` : 'New folder') : 'Rename folder'}
+          saveLabel={folderDialog.new ? 'Create folder' : 'Rename'}
+          initial={folderDialog.new ? '' : folderDialog.name}
+          onSave={async (name) => {
+            if (folderDialog.new) await saveFolder({ name, parentId: here });
+            else await saveFolder({ ...folderDialog, name });
+          }}
+          onClose={() => setFolderDialog(null)}
+        />
+      )}
       {dialog === 'browser' && <BrowserFillDialog onClose={() => setDialog(null)} />}
       {dialog === 'settings' && (
         <SettingsDialog

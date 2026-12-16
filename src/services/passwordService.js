@@ -1,7 +1,9 @@
 /**
  * Passwords: logins kept scrambled in the synced `secrets` table. Two kinds of row:
  *   { id: 'vault', kind: 'vault', record }  the vault key, wrapped by the master password and by the recovery key
- *   { id, kind: 'login', box }              one login ({ name, url, username, password, notes, updatedAt }), sealed
+ *   { id, kind: 'login', box }              one login ({ name, url, username, password, notes, folderId, updatedAt }), sealed
+ *   { id, kind: 'id', box }                 one ID number ({ name, number, notes, folderId, updatedAt }), sealed
+ *   { id, kind: 'pw-folder', box }          a folder ({ name, parentId }), sealed too, so even folder names stay private
  * Unlocking opens the vault key in memory only; locking forgets it and every opened login. Nothing readable is
  * ever written to the database, the cloud or a backup.
  */
@@ -194,6 +196,7 @@ const clean = (l) => ({
   username: (l.username || '').trim().slice(0, 500),
   password: (l.password || '').slice(0, 1000),
   notes: (l.notes || '').slice(0, 10000),
+  folderId: l.folderId || null,
 });
 
 /** Adds or changes a login. Returns its id. */
@@ -231,6 +234,7 @@ const cleanId = (i) => ({
   name: (i.name || '').trim().slice(0, 200) || 'ID',
   number: (i.number || '').trim().slice(0, 200),
   notes: (i.notes || '').slice(0, 10000),
+  folderId: i.folderId || null,
 });
 
 /** Every ID, opened: [{ id, name, number, notes, updatedAt }], by name, and how many this key can't open. */
@@ -291,7 +295,8 @@ export async function exportVault() {
   const record = await vaultRecord();
   const items = (await db.secrets.filter((r) => r.kind === 'login').toArray()).map((r) => r.box);
   const ids = (await db.secrets.filter((r) => r.kind === 'id').toArray()).map((r) => r.box);
-  return JSON.stringify({ app: EXPORT_APP, version: 1, exportedAt: new Date().toISOString(), record, items, ids });
+  const folders = (await db.secrets.filter((r) => r.kind === 'pw-folder').toArray()).map((r) => ({ id: r.id, box: r.box }));
+  return JSON.stringify({ app: EXPORT_APP, version: 1, exportedAt: new Date().toISOString(), record, items, ids, folders });
 }
 
 export const isVaultExport = (text) => {
@@ -317,6 +322,11 @@ export async function importVaultExport(text, password) {
   for (const box of file.ids || []) {
     const value = await unseal(fileKey, box);
     if (value) idList.push(value);
+  }
+  // The file's folders come along (by their own ids), so what was in them lands in them here too.
+  for (const { id, box } of file.folders || []) {
+    const value = await unseal(fileKey, box);
+    if (value && !(await db.secrets.get(id))) await saveFolder({ id, name: value.name, parentId: value.parentId });
   }
   return (await addLogins(list)) + (await addIds(idList));
 }
@@ -353,5 +363,97 @@ export async function adoptLogins(secret) {
       break;
     }
   }
+  return moved;
+}
+
+// Folders, shared by logins and IDs, as deep as you like. Personal and Commercial come first, with the same ids on
+// every device so two devices starting at once make them only once. Deleting a folder never deletes a password: what
+// was in it moves up to the folder it was in.
+export const START_FOLDERS = [
+  { id: 'pw-folder-personal', name: 'Personal' },
+  { id: 'pw-folder-commercial', name: 'Commercial' },
+];
+const STARTED_KEY = 'pw-folders-started';
+const cleanFolderName = (name) => {
+  const v = (name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!v) throw new Error('Give the folder a name.');
+  return v;
+};
+
+/** Every folder, opened: [{ id, name, parentId }], by name. */
+export async function openFolders() {
+  const k = needKey();
+  const folders = [];
+  for (const r of await db.secrets.filter((row) => row.kind === 'pw-folder').toArray()) {
+    const value = await unseal(k, r.box);
+    if (value) folders.push({ name: value.name, parentId: value.parentId || null, id: r.id });
+  }
+  folders.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
+  return folders;
+}
+
+/** Makes Personal and Commercial once, unless they were deleted (here or on another device). */
+export async function startFolders() {
+  needKey();
+  if ((await db.meta.get(STARTED_KEY))?.value) return;
+  for (const f of START_FOLDERS) {
+    if (await db.secrets.get(f.id)) continue;
+    if (await db.tombstones.get(`secret:${f.id}`)) continue;
+    await saveFolder({ id: f.id, name: f.name, parentId: null });
+  }
+  await db.meta.put({ key: STARTED_KEY, value: new Date().toISOString() });
+}
+
+/** Adds a folder (inside `parentId`, or at the top) or renames one. Returns its id. */
+export async function saveFolder({ id, name, parentId = null }) {
+  const k = needKey();
+  const folderId = id || newId();
+  await db.secrets.put({ id: folderId, kind: 'pw-folder', box: await seal(k, { name: cleanFolderName(name), parentId: parentId || null }) });
+  return folderId;
+}
+
+/** The folder and every folder inside it. */
+function withInside(id, folders) {
+  const all = new Set([id]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const f of folders) if (f.parentId && all.has(f.parentId) && !all.has(f.id)) all.add(f.id), (grew = true);
+  }
+  return all;
+}
+
+/** Moves a folder into `targetId` (null: the top). Never into itself or a folder inside it. False when already there. */
+export async function movePasswordFolder(id, targetId = null) {
+  const folders = await openFolders();
+  const folder = folders.find((f) => f.id === id);
+  if (!folder) throw new Error('This folder no longer exists.');
+  if ((folder.parentId || null) === (targetId || null)) return false;
+  if (targetId && withInside(id, folders).has(targetId)) throw new Error(`"${folder.name}" can't go into itself or a folder inside it.`);
+  if (targetId && !folders.some((f) => f.id === targetId)) throw new Error('That folder no longer exists.');
+  await saveFolder({ ...folder, parentId: targetId });
+  return true;
+}
+
+/** Moves a login or an ID into a folder (null: the top). False when already there. */
+export async function moveToFolder(item, kind, folderId = null) {
+  if ((item.folderId || null) === (folderId || null)) return false;
+  await (kind === 'id' ? saveId : saveLogin)({ ...item, folderId });
+  return true;
+}
+
+/**
+ * Deletes a folder and the folders inside it. The logins and IDs in them move up to the folder it was in, so no
+ * password is ever lost with a folder. Returns how many moved.
+ */
+export async function deletePasswordFolder(id) {
+  const folders = await openFolders();
+  const folder = folders.find((f) => f.id === id);
+  if (!folder) return 0;
+  const gone = withInside(id, folders);
+  const [{ logins }, { ids }] = await Promise.all([openLogins(), openIds()]);
+  let moved = 0;
+  for (const l of logins) if (gone.has(l.folderId)) await saveLogin({ ...l, folderId: folder.parentId }), (moved += 1);
+  for (const i of ids) if (gone.has(i.folderId)) await saveId({ ...i, folderId: folder.parentId }), (moved += 1);
+  for (const f of gone) await deleteLogin(f);
   return moved;
 }

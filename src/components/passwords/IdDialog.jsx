@@ -3,15 +3,16 @@ import { Copy, Trash2 } from 'lucide-react';
 import { Button, IconButton } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Modal } from '../ui/Modal';
+import { Select } from '../ui/Select';
 import { useToast } from '../../context/ToastContext';
 import { saveId } from '../../services/passwordService';
 import { copySecret } from '../../platform/vault';
 
 /** Adds an ID number (Aadhaar, PAN, passport...), or shows and changes one. */
-export function IdDialog({ item, onClose, onDelete }) {
+export function IdDialog({ item, folders = [], onClose, onDelete }) {
   const toast = useToast();
   const isNew = !item?.id;
-  const [form, setForm] = useState(() => ({ name: '', number: '', notes: '', ...item }));
+  const [form, setForm] = useState(() => ({ name: '', number: '', notes: '', ...item, folderId: item?.folderId || '' }));
   const [saving, setSaving] = useState(false);
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const ready = !!form.name.trim() && !!form.number.trim();
@@ -54,6 +55,9 @@ export function IdDialog({ item, onClose, onDelete }) {
         </Field>
         <Field label="ID number" addon={form.number.trim() && <IconButton icon={Copy} label="Copy number" onClick={copy} />}>
           <input className="input pw-number" value={form.number} maxLength={200} autoCapitalize="characters" spellCheck={false} onChange={(e) => set({ number: e.target.value })} />
+        </Field>
+        <Field label="Folder">
+          <Select value={form.folderId || ''} onChange={(folderId) => set({ folderId })} options={[{ value: '', label: 'No folder' }, ...folders]} />
         </Field>
         <Field label="Notes">
           <textarea className="input pw-notes" rows={3} value={form.notes} maxLength={10000} placeholder="Name on the card, issue or expiry date" onChange={(e) => set({ notes: e.target.value })} />

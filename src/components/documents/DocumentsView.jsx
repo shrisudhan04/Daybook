@@ -192,6 +192,8 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
 
   // Dragging a folder (or a file) onto a folder moves it in there; onto a part of the path, up to that folder.
   const dragging = (e) => e.dataTransfer.types.includes(MOVE_TYPE);
+  // Files from the computer can be dropped onto a folder too: they are added into it.
+  const droppingFiles = (e, targetId) => !!targetId && e.dataTransfer.types.includes('Files');
   const dragProps = (note) => ({
     draggable: !selecting,
     onDragStart: (e) => {
@@ -202,14 +204,23 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
   });
   const dropProps = (targetId) => ({
     onDragOver: (e) => {
-      if (!dragging(e)) return;
+      const files = droppingFiles(e, targetId);
+      if (!dragging(e) && !files) return;
       e.preventDefault();
       e.stopPropagation();
-      e.dataTransfer.dropEffect = 'move';
+      e.dataTransfer.dropEffect = files ? 'copy' : 'move';
+      setOver(false);
       if (dropOn !== targetId) setDropOn(targetId);
     },
     onDragLeave: (e) => !e.currentTarget.contains(e.relatedTarget) && setDropOn(undefined),
     onDrop: (e) => {
+      if (droppingFiles(e, targetId) && e.dataTransfer.files?.length) {
+        e.preventDefault();
+        e.stopPropagation();
+        setDropOn(undefined);
+        addInto(targetId, [...e.dataTransfer.files]);
+        return;
+      }
       if (!dragging(e)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -232,6 +243,16 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
         message: `Moved "${name}" to ${target}.`,
         action: { label: 'Undo', onClick: () => (isFolder ? moveFolder(id, from) : moveDocument(id, from)).catch(fail) },
       });
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  const addInto = async (folderId, list) => {
+    try {
+      const added = await addFiles(folderId, list);
+      const name = live.find((f) => f.id === folderId)?.title;
+      toast.success(added.length === 1 ? `Added "${added[0].title}" to ${name}.` : `Added ${plural(added.length, 'file')} to ${name}.`);
     } catch (err) {
       fail(err);
     }

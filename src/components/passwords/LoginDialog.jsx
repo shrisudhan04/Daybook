@@ -3,6 +3,7 @@ import { Copy, ExternalLink, Trash2, WandSparkles } from 'lucide-react';
 import { Button, IconButton } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Modal } from '../ui/Modal';
+import { Select } from '../ui/Select';
 import { useToast } from '../../context/ToastContext';
 import { saveLogin } from '../../services/passwordService';
 import { siteLink, siteName } from '../../utils/passwords';
@@ -10,10 +11,10 @@ import { copySecret, copyText } from '../../platform/vault';
 import { Generator, PasswordInput, StrengthBar } from './PasswordParts';
 
 /** Adds a login, or shows and changes one. */
-export function LoginDialog({ login, onClose, onDelete }) {
+export function LoginDialog({ login, folders = [], onClose, onDelete }) {
   const toast = useToast();
   const isNew = !login?.id;
-  const [form, setForm] = useState(() => ({ name: '', url: '', username: '', password: '', notes: '', ...login }));
+  const [form, setForm] = useState(() => ({ name: '', url: '', username: '', password: '', notes: '', ...login, folderId: login?.folderId || '' }));
   const [making, setMaking] = useState(false);
   const [saving, setSaving] = useState(false);
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
@@ -84,6 +85,9 @@ export function LoginDialog({ login, onClose, onDelete }) {
             }}
           />
         )}
+        <Field label="Folder">
+          <Select value={form.folderId || ''} onChange={(folderId) => set({ folderId })} options={[{ value: '', label: 'No folder' }, ...folders]} />
+        </Field>
         <Field label="Notes">
           <textarea className="input pw-notes" rows={3} value={form.notes} maxLength={10000} placeholder="Recovery codes, PIN, security questions" onChange={(e) => set({ notes: e.target.value })} />
         </Field>
