@@ -1,6 +1,6 @@
 import { db } from '../db/database';
 import { newId } from '../utils/cx';
-import { TICKET_MODES, emptyTicket, readTicket, ticketTitle } from '../utils/tickets';
+import { TICKET_MODES, emptyTicket, readTicket, remindAt, ticketTitle } from '../utils/tickets';
 import { FILE_LIMIT, thisDevice } from './documentService';
 import { createNote, restoreNote, softDeleteNote, updateNote } from './noteService';
 import { saveReminder } from './reminderService';
@@ -9,18 +9,26 @@ import { restoreTask, softDeleteTask } from './taskService';
 /*
  * Tickets are notes of kind 'ticket': the details in `ticket`, and the ticket's own file kept like a Documents
  * file (on the device it was added on, and in the cloud's file store while signed in), so they sync the same way.
- * Each ticket also has a reminder (Reminders page, kind 'reminder') at its departure, so it shows in the Calendar
+ * Each ticket also has a reminder (Reminders page, kind 'reminder') the chosen time before its departure, so it shows in the Calendar
  * as a reminder and rings; `reminderId` links the two.
  */
 
 /** What the reminder of a ticket says: "Bus: Chennai → Bengaluru". */
 export const reminderTitle = (t) => `${TICKET_MODES.find((m) => m.value === t.mode)?.label || 'Ticket'}: ${ticketTitle(t)}`.slice(0, 200);
 
-/** Adds or moves the ticket's reminder. A trip already gone gets none; its old reminder stays as it was. */
+/**
+ * Adds or moves the ticket's reminder, the chosen time before departure. With 'No reminder' its reminder goes. A
+ * reminder time already gone gets none; its old reminder stays as it was.
+ */
 async function syncReminder(note) {
   const t = note.ticket;
-  const draft = { title: reminderTitle(t), dueDate: t.date, dueTime: t.time || '09:00', recurrence: 'none', alarm: false };
+  const at = remindAt(t);
   const existing = note.reminderId && (await db.tasks.get(note.reminderId));
+  if (!at) {
+    if (existing && !existing.deletedAt) await softDeleteTask(existing.id).catch(() => {});
+    return note;
+  }
+  const draft = { title: reminderTitle(t), dueDate: at.date, dueTime: at.time, recurrence: 'none', alarm: false };
   const same = existing && !existing.deletedAt && existing.title === draft.title && existing.dueDate === draft.dueDate && existing.dueTime === draft.dueTime;
   if (same) return note;
   try {

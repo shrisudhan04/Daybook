@@ -7,7 +7,8 @@ import { Modal } from '../ui/Modal';
 import { Segmented } from '../ui/Segmented';
 import { useToast } from '../../context/ToastContext';
 import { addTicket, readTicketFile, saveTicket } from '../../services/ticketService';
-import { TICKET_MODES, emptyTicket } from '../../utils/tickets';
+import { REMIND_CHOICES, TICKET_MODES, emptyTicket, remindAt } from '../../utils/tickets';
+import { Select } from '../ui/Select';
 import { AttendeeInput } from '../meetings/People';
 
 export const MODE_ICONS = { bus: Bus, train: TrainFront, flight: Plane, other: Ticket };
@@ -17,12 +18,23 @@ export const TICKET_ACCEPT = 'application/pdf,image/*,.pdf,.txt,.html,.htm,.eml'
  * Adds a ticket from its file (`file`, with the details read from it in `read`), or shows and changes one (`item`).
  * `read.found` is false when nothing could be read, so the details are typed in.
  */
+/** "On Dec 30 at 9:10 PM", so the reminder's own time is plain to see. */
+function reminderHint(form) {
+  const at = remindAt(form);
+  if (!at) return form.date ? 'No reminder for this trip.' : '';
+  const day = new Date(`${at.date}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const time = new Date(`${at.date}T${at.time}:00`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const past = new Date(`${at.date}T${at.time}:00`) < new Date();
+  return past ? `That time (${day}, ${time}) has gone, so there's no reminder.` : `Reminder on ${day} at ${time}${form.time ? '' : ' (no departure time, so from 9 AM)'}.`;
+}
+
 export function TicketDialog({ item, file: firstFile, read, people = [], onClose, onDelete }) {
   const toast = useToast();
   const isNew = !item;
   const [file, setFile] = useState(firstFile || null);
   const [found, setFound] = useState(read ? read.found : null);
-  const [form, setForm] = useState(() => ({ ...emptyTicket(), ...(item?.ticket || read?.ticket) }));
+  // A ticket saved before the reminder choice existed keeps ringing at departure.
+  const [form, setForm] = useState(() => ({ ...emptyTicket(), ...(item?.ticket || read?.ticket), ...(item && !item.ticket?.remindBefore ? { remindBefore: '0' } : {}) }));
   const [saving, setSaving] = useState(false);
   const [reading, setReading] = useState(false);
   const input = useRef(null);
@@ -52,7 +64,7 @@ export function TicketDialog({ item, file: firstFile, read, people = [], onClose
     try {
       if (isNew) await addTicket(file, form);
       else await saveTicket(item.id, form, file);
-      toast.success(isNew ? 'Ticket saved. Its reminder is in the Calendar.' : 'Changes saved.');
+      toast.success(isNew ? (remindAt(form) ? 'Ticket saved. Its reminder is on the Reminders page.' : 'Ticket saved.') : 'Changes saved.');
       onClose();
     } catch (err) {
       setSaving(false);
@@ -131,6 +143,9 @@ export function TicketDialog({ item, file: firstFile, read, people = [], onClose
             <DateInput type="time" value={form.endTime} clearable onChange={(endTime) => set({ endTime })} />
           </Field>
         </div>
+        <Field label="Remind me" hint={reminderHint(form)}>
+          <Select value={form.remindBefore || '0'} onChange={(remindBefore) => set({ remindBefore })} options={REMIND_CHOICES} aria-label="Remind me" />
+        </Field>
         <Field label={form.mode === 'train' || form.mode === 'flight' ? 'Passengers' : 'Travellers'}>
           <AttendeeInput
             attendees={form.travellers || []}

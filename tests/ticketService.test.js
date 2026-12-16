@@ -90,3 +90,25 @@ describe('moving in Documents', () => {
     expect((await db.notes.get(doc.id)).folderId).toBe(b.id);
   });
 });
+
+describe('ticket reminder time', () => {
+  it('rings the chosen time before departure, moves with it, and goes with No reminder', async () => {
+    const day = later(10);
+    const note = await addTicket(file('t.pdf', 'x', 'application/pdf'), { mode: 'bus', from: 'A', to: 'B', date: day, time: '06:00', remindBefore: '120' });
+    expect(await db.tasks.get(note.reminderId)).toMatchObject({ dueDate: day, dueTime: '04:00' });
+    // A day before, crossing midnight.
+    await saveTicket(note.id, { ...note.ticket, remindBefore: '1440' });
+    const r = await db.tasks.get(note.reminderId);
+    expect(r.dueDate < day).toBe(true);
+    expect(r.dueTime).toBe('06:00');
+    // Earlier than midnight the same day.
+    await saveTicket(note.id, { ...note.ticket, time: '01:00', remindBefore: '180' });
+    expect((await db.tasks.get(note.reminderId)).dueTime).toBe('22:00');
+    await saveTicket(note.id, { ...note.ticket, remindBefore: 'none' });
+    expect((await db.tasks.get(note.reminderId)).deletedAt).toBeTruthy();
+    // Back on: the reminder returns.
+    await saveTicket(note.id, { ...note.ticket, remindBefore: '30' });
+    const back = (await db.notes.get(note.id)).reminderId;
+    expect(await db.tasks.get(back)).toMatchObject({ dueTime: '05:30', deletedAt: null });
+  });
+});

@@ -91,6 +91,9 @@ function TripRow({ note, reminder }) {
           <span className="alarm-row__when">
             {on ? <Bell size={12} role="img" aria-label="Notification" /> : <BellOff size={12} role="img" aria-label="No reminder" />}
             {[day, arrives].filter(Boolean).join(', ')}
+            {on && reminder.dueTime && (reminder.dueDate !== t.date || reminder.dueTime !== t.time) && (
+              <span className="trip-remind"> · reminder {reminder.dueDate !== t.date ? `${relativeDayInline(reminder.dueDate, todayKey)} ` : ''}{formatTime(reminder.dueTime)}</span>
+            )}
           </span>
         </span>
       </button>

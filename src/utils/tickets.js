@@ -10,7 +10,34 @@ export const TICKET_MODES = [
   { value: 'other', label: 'Other' },
 ];
 
-export const emptyTicket = () => ({ mode: 'bus', from: '', to: '', date: '', time: '', endDate: '', endTime: '', operator: '', seat: '', pnr: '', travellers: [] });
+export const emptyTicket = () => ({ mode: 'bus', from: '', to: '', date: '', time: '', endDate: '', endTime: '', operator: '', seat: '', pnr: '', travellers: [], remindBefore: '60' });
+
+/** How long before departure a ticket's reminder rings, in minutes; 'none' for no reminder. */
+export const REMIND_CHOICES = [
+  { value: '0', label: 'At departure' },
+  { value: '15', label: '15 minutes before' },
+  { value: '30', label: '30 minutes before' },
+  { value: '60', label: '1 hour before' },
+  { value: '120', label: '2 hours before' },
+  { value: '180', label: '3 hours before' },
+  { value: '360', label: '6 hours before' },
+  { value: '720', label: '12 hours before' },
+  { value: '1440', label: '1 day before' },
+  { value: '2880', label: '2 days before' },
+  { value: 'none', label: 'No reminder' },
+];
+
+/**
+ * When the ticket's reminder rings: { date, time } that long before departure (9 AM on the day when the ticket has
+ * no time), or null for no reminder. Tickets saved before this choice existed (no value) ring at departure.
+ */
+export function remindAt(t) {
+  if (!t?.date || t.remindBefore === 'none') return null;
+  const before = Number(t.remindBefore) || 0;
+  const at = new Date(`${t.date}T${t.time || '09:00'}:00`);
+  at.setMinutes(at.getMinutes() - before);
+  return { date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`, time: `${pad(at.getHours())}:${pad(at.getMinutes())}` };
+}
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MONTH = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?';
