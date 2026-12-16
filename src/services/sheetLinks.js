@@ -84,8 +84,9 @@ export async function createSheetTables(moduleId, file, sheetNames, { title, sub
 /**
  * A runner for one kind of link. `matches(note)` picks the tables it looks after, `sourceFor(note)` reaches their
  * file, `canRun()` says whether it can right now (signed in, say), and `key` names its records on this device.
+ * `evenHidden` keeps it going while the page is hidden (the Excel panel, whose page Excel may report as hidden).
  */
-export function createSheetLinks({ key, matches, sourceFor, canRun = async () => true }) {
+export function createSheetLinks({ key, matches, sourceFor, canRun = async () => true, evenHidden = false }) {
   const metaKey = (id) => `${key}:${id}`;
   let tables = [];
   let timer = null;
@@ -236,7 +237,7 @@ export function createSheetLinks({ key, matches, sourceFor, canRun = async () =>
       return checking;
     }
     checking = (async () => {
-      if (typeof document !== 'undefined' && document.hidden) return;
+      if (!evenHidden && typeof document !== 'undefined' && document.hidden) return;
       const device = await thisDevice();
       const files = new Map();
       for (const t of tables) files.set(t.excel.group || t.id, [...(files.get(t.excel.group || t.id) || []), t]);

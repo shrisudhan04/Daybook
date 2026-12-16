@@ -46,6 +46,9 @@ const notFound = (name) => new Error(`The sheet "${name}" isn't in the workbook 
 
 /** The workbook as sheetLinks reaches a file. */
 export const workbookSource = (() => {
+  // Counted from each time the panel opens, so the first look after opening always reads the sheets: they may have
+  // changed while it was closed.
+  const opened = Math.random().toString(36).slice(2);
   let changes = 0;
   let lastChange = null;
   let watching = false;
@@ -71,7 +74,7 @@ export const workbookSource = (() => {
       }
     },
     async version() {
-      return { tag: watching === 'polling' ? `${Date.now()}` : `opened:${changes}`, time: lastChange };
+      return { tag: watching === true ? `${opened}:${changes}` : `${Date.now()}`, time: lastChange };
     },
     listSheets: () =>
       run(async (ctx) => {
@@ -108,4 +111,5 @@ export const workbookLinks = createSheetLinks({
   key: 'excel-addin',
   matches: isThisWorkbook,
   sourceFor: () => workbookSource,
+  evenHidden: true,
 });

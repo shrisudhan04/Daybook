@@ -1,6 +1,6 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // A made-up workbook, answering Excel's add-in API (Office.js) the way the Onedesk panel uses it.
 const book = {
@@ -160,6 +160,14 @@ describe('the Onedesk panel in Excel', () => {
     book.writes = [];
     await wb.workbookLinks.check();
     expect(book.writes).toEqual([]);
+  });
+
+  it('reads the sheet again each time the panel opens, for changes made while it was closed', async () => {
+    const before = (await wb.workbookSource.version()).tag;
+    vi.resetModules();
+    const again = await import('../src/addin/excelWorkbook');
+    await again.workbookSource.watch(() => {});
+    expect((await again.workbookSource.version()).tag).not.toBe(before);
   });
 
   it('leaves tables of other workbooks alone', async () => {
