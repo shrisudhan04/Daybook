@@ -19,7 +19,7 @@ export function useShortcuts(map) {
         ref.current['mod+k']();
         return;
       }
-      if (mod || e.altKey || e.repeat || isTyping(e.target) || document.querySelector('[role="dialog"], [data-popup]')) return;
+      if (e.defaultPrevented || mod || e.altKey || e.repeat || isTyping(e.target) || document.querySelector('[role="dialog"], [data-popup]')) return;
       const handler = ref.current[e.key.toLowerCase()];
       if (handler) {
         e.preventDefault();

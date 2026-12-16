@@ -3190,3 +3190,23 @@ body.has-full-view {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* A linked Excel file's name on its card: one quiet line with the file icon. */
+.module-card__linked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+  min-width: 0;
+}
+.module-card__linked svg {
+  flex: none;
+  color: var(--accent);
+}
+.module-card__linked > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

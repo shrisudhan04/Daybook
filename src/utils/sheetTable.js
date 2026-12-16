@@ -150,17 +150,10 @@ export function sheetTable(sheet, { headerRow } = {}) {
     return { cells };
   });
 
-  // Every table can be marked: give it a status column when the sheet has none.
-  let { main, showsProgress } = findMain(columns, rows);
-  let madeStatus = null;
-  if (!main && columns.length < TABLE_LIMITS.columns) {
-    main = newColumn(columns.some((c) => sameText(c.name, 'Status')) ? 'Progress' : 'Status', 'status');
-    columns.push(main);
-    madeStatus = main.id;
-    rows.forEach((r) => {
-      if (r.cells) r.cells[main.id] = main.options[0].id;
-    });
-  } else if (showsProgress) main.options = withDefaultStatuses(main.options);
+  // The table has the sheet's columns only: a status column only when the sheet has one.
+  const { main, showsProgress } = findMain(columns, rows);
+  const madeStatus = null;
+  if (main && showsProgress) main.options = withDefaultStatuses(main.options);
 
   return {
     title: title.slice(0, TABLE_LIMITS.title),

@@ -381,7 +381,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
         </div>
       </header>
 
-      {summary.column && summary.total > 0 && (
+      {summary.used && summary.total > 0 && (
         <div className="module-table__progress">
           <StatusBar counts={summary.counts} total={summary.total} />
           <div className="status-filter" role="group" aria-label={`Show by ${main.name}`}>

@@ -201,18 +201,27 @@ export default function Modules() {
   const fileCard = (t) => {
     const sheets = sheetsOf(t).map((x) => progress(x.table));
     const total = sheets.reduce((n, x) => n + x.total, 0);
-    const done = sheets.reduce((n, x) => n + (x.column ? x.done : 0), 0);
-    const counted = sheets.some((x) => x.column);
+    const used = sheets.filter((x) => x.used);
+    const done = used.reduce((n, x) => n + x.done, 0);
+    const counted = used.reduce((n, x) => n + x.total, 0);
     return (
       <li key={t.id}>
         <button type="button" className="module-card" onClick={() => open(selected.id, t.id)}>
-          <span className="module-card__title">
-            <FileSpreadsheet size={16} aria-hidden className="module-card__file" /> {fileTitle(t)}
-          </span>
+          <span className="module-card__title">{fileTitle(t)}</span>
           <span className="module-card__facts">
-            {plural(sheets.length, 'sheet')}, {plural(total, 'row')} · linked to {t.excel.name}
-            {counted && total > 0 && ` · ${done} of ${total} completed`}
+            {plural(sheets.length, 'sheet')}, {plural(total, 'row')}
           </span>
+          <span className="module-card__linked" title={t.excel.name}>
+            <FileSpreadsheet size={14} aria-hidden /> <span>{t.excel.name}</span>
+          </span>
+          {counted > 0 && (
+            <span className="module-card__progress">
+              <span className="status-bar" aria-hidden>
+                <span className="status--green" style={{ width: `${(done / counted) * 100}%` }} />
+              </span>
+              {done} of {counted} completed
+            </span>
+          )}
         </button>
       </li>
     );
@@ -296,9 +305,13 @@ export default function Modules() {
                   {t.subtitle && <span className="module-card__subtitle">{t.subtitle}</span>}
                   <span className="module-card__facts">
                     {plural(s.total, 'row')}, {plural(t.table.columns.length, 'column')}
-                    {t.excel && ` · linked to ${t.excel.name}`}
                   </span>
-                  {s.column && s.total > 0 && (
+                  {t.excel && (
+                    <span className="module-card__linked" title={t.excel.name}>
+                      <FileSpreadsheet size={14} aria-hidden /> <span>{t.excel.name}</span>
+                    </span>
+                  )}
+                  {s.used && s.total > 0 && (
                     <span className="module-card__progress">
                       <StatusBar counts={s.counts} total={s.total} />
                       {s.done} of {s.total} completed

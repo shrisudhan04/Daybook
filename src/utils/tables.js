@@ -105,23 +105,27 @@ export function cellText(column, value) {
 export function progress(table) {
   const column = mainColumn(table);
   const rows = liveRows(table).filter((r) => !isSection(r));
-  if (!column) return { column: null, total: rows.length, done: 0, counts: [], none: 0 };
+  if (!column) return { column: null, total: rows.length, done: 0, counts: [], none: 0, used: false };
   const counts = column.options.map((option) => ({ option, count: rows.filter((r) => r.cells[column.id] === option.id).length }));
+  const done = counts.filter((c) => c.option.done).reduce((n, c) => n + c.count, 0);
   return {
     column,
+    // Whether the status is used at all: a row moved off the status every row starts at. Onedesk adds a status to
+    // every table (sheets from Excel too), so a table where it was never touched has nothing to show progress of.
+    used: done > 0 || counts.some((c, i) => i > 0 && c.count > 0),
     total: rows.length,
-    done: counts.filter((c) => c.option.done).reduce((n, c) => n + c.count, 0),
+    done,
     counts,
     none: rows.length - counts.reduce((n, c) => n + c.count, 0),
   };
 }
 
-/** Totals over several tables; tables without a status column don't count towards completed. */
+/** Totals over several tables; only tables whose status is used count towards completed. */
 export function moduleProgress(tables) {
   return tables.reduce(
     (sum, t) => {
       const p = progress(t.table);
-      return { rows: sum.rows + p.total, total: sum.total + (p.column ? p.total : 0), done: sum.done + p.done };
+      return { rows: sum.rows + p.total, total: sum.total + (p.used ? p.total : 0), done: sum.done + (p.used ? p.done : 0) };
     },
     { rows: 0, total: 0, done: 0 },
   );

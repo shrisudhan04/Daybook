@@ -64,6 +64,7 @@ export function PlannerProvider({ children }) {
   useEffect(() => {
     startSync().catch((err) => toast.error(`Couldn't start sync: ${err.message}`));
     startExcelLinks();
+    import('../services/addedStatusCleanup').then((m) => m.dropAddedStatus()).catch(() => {});
     startOnlineExcel();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -112,6 +113,10 @@ export function PlannerProvider({ children }) {
   useShortcuts({
     ...Object.fromEntries(MENU_SHORTCUTS.filter((s) => keys[s.id]).map(({ id, to }) => [keys[id], () => (to ? navigate(to) : setQuickAdd(id))])),
     'mod+k': () => setQuickAdd((m) => m || 'task'),
+    // Backspace is the Back button, on every page and tab, while nothing is being typed in.
+    backspace: () => {
+      if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
+    },
   });
 
   const value = useMemo(

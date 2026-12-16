@@ -96,9 +96,9 @@ describe('finding the table in a sheet', () => {
       }),
     );
     expect([t.title, t.subtitle, t.headerRow, t.count]).toEqual(['Fruit stock', 'Counted weekly', 3, 2]);
-    // With nothing to mark in the file, the table gets a status column of its own.
-    expect(t.columns.map((c) => [c.name, c.type])).toEqual([['Fruit', 'text'], ['Crates', 'number'], ['Counted on', 'date'], ['Status', 'status']]);
-    expect(asText(t)).toEqual([['Apple', '12', '2026-12-14', 'Pending'], ['Plum', '3', '2026-12-15', 'Pending']]);
+    // The table has only the file's columns: no status of its own.
+    expect(t.columns.map((c) => [c.name, c.type])).toEqual([['Fruit', 'text'], ['Crates', 'number'], ['Counted on', 'date']]);
+    expect(asText(t)).toEqual([['Apple', '12', '2026-12-14'], ['Plum', '3', '2026-12-15']]);
   });
 
   it('makes statuses from the values of a status column and adds the missing usual ones', () => {
@@ -144,7 +144,7 @@ describe('finding the table in a sheet', () => {
         merges: ['A3:A4'],
       }),
     );
-    expect(asText(t)).toEqual(['Ground floor', ['Hall', 'Sweep', 'Asha', 'Pending'], ['Hall', 'Mop', 'Ben', 'Pending']]);
+    expect(asText(t)).toEqual(['Ground floor', ['Hall', 'Sweep', 'Asha'], ['Hall', 'Mop', 'Ben']]);
   });
 
   it('lets you choose the headings, or none', () => {
