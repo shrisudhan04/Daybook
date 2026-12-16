@@ -4,6 +4,7 @@ import { db } from '../src/db/database';
 import { createNote } from '../src/services/noteService';
 import { dropAddedStatus } from '../src/services/addedStatusCleanup';
 import { sheetTable } from '../src/utils/sheetTable';
+import { mergeTable } from '../src/utils/tables';
 
 const cell = (text) => ({ text, kind: 'text', bold: false });
 const sheet = { name: 'Made-up', rows: [[cell('Name'), cell('Url')], [cell('Made-up one'), cell('https://made-up.example')]], merges: [] };
@@ -39,5 +40,8 @@ describe('no Status column that the sheet does not have', () => {
     expect(a.table.main).toBe(null);
     expect(a.table.rows.every((r) => !('s' in r.cells))).toBe(true);
     expect((await db.notes.get(used.id)).table.columns.map((c) => c.name)).toEqual(['Name', 'Status']);
+    // An older copy (the Excel panel's, say) saved later still loses its Status column in a sync merge.
+    const stale = { ...unused, updatedAt: '2999-01-01T00:00:00.000Z', table: { ...unused.table, columnsAt: unused.table.columnsAt } };
+    expect(mergeTable(stale, a).table.columns.map((c) => c.name)).toEqual(['Name']);
   });
 });

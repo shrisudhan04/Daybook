@@ -10,6 +10,7 @@ import { SignInForm } from '../components/sync/SignInForm';
 import { useSyncState } from '../components/sync/SyncPanel';
 import ClaimData from '../pages/ClaimData';
 import { setHomePage, signOutAndClear, startSync } from '../sync/syncService';
+import { dropAddedStatus } from '../services/addedStatusCleanup';
 import { createModule } from '../services/moduleService';
 import { createSheetTables, sheetsOf } from '../services/sheetLinks';
 import { useTheme } from '../hooks/useTheme';
@@ -86,7 +87,11 @@ function Workbook({ email }) {
 
   useEffect(() => {
     workbookSource.watch(() => workbookLinks.soon());
-    workbookLinks.start();
+    // The panel keeps its own copy of the tables: the Status Onedesk once added goes here too before the first round,
+    // so this copy can't bring it back.
+    dropAddedStatus()
+      .catch(() => {})
+      .finally(() => workbookLinks.start());
     const t = setInterval(() => tick((n) => n + 1), 30000);
     return () => {
       clearInterval(t);

@@ -1,7 +1,9 @@
 import { db } from '../db/database';
 import { updateNote } from './noteService';
 
-const DONE_KEY = 'dropped-added-status';
+// The first round (1.26.0) didn't mark the columns as changed, so an older copy's columns won a sync merge and
+// brought the Status back: this key runs it again.
+const DONE_KEY = 'dropped-added-status-2';
 
 /**
  * Onedesk used to add a Status column to every table made from an Excel sheet. In linked tables it is the status
@@ -13,20 +15,26 @@ export async function dropAddedStatus() {
   const notes = await db.notes.filter((n) => !!n.excel?.link?.cols && !!n.table && !n.deletedAt).toArray();
   let dropped = 0;
   for (const note of notes) {
-    const inSheet = new Set(Object.keys(note.excel.link.cols));
-    const added = note.table.columns.filter((c) => c.type === 'status' && !inSheet.has(c.id) && /^(status|progress)$/i.test(c.name.trim()));
-    const unused = added.filter((c) => note.table.rows.every((r) => !r.cells || r.cells[c.id] == null || r.cells[c.id] === '' || r.cells[c.id] === c.options[0]?.id));
-    if (!unused.length) continue;
-    const gone = new Set(unused.map((c) => c.id));
-    const strip = (cells) => (cells ? Object.fromEntries(Object.entries(cells).filter(([id]) => !gone.has(id))) : cells);
-    const table = {
-      ...note.table,
-      columns: note.table.columns.filter((c) => !gone.has(c.id)),
-      rows: note.table.rows.map((r) => (r.cells ? { ...r, cells: strip(r.cells) } : r)),
-      main: gone.has(note.table.main) ? null : note.table.main,
-    };
-    await updateNote(note.id, { table });
-    dropped += 1;
+    try {
+      const inSheet = new Set(Object.keys(note.excel.link.cols));
+      const added = note.table.columns.filter((c) => c.type === 'status' && !inSheet.has(c.id) && /^(status|progress)$/i.test(c.name.trim()));
+      const unused = added.filter((c) => note.table.rows.every((r) => !r.cells || r.cells[c.id] == null || r.cells[c.id] === '' || r.cells[c.id] === c.options[0]?.id));
+      if (!unused.length) continue;
+      const gone = new Set(unused.map((c) => c.id));
+      const strip = (cells) => Object.fromEntries(Object.entries(cells).filter(([id]) => !gone.has(id)));
+      const table = {
+        ...note.table,
+        columns: note.table.columns.filter((c) => !gone.has(c.id)),
+        rows: note.table.rows.map((r) => (r.cells ? { ...r, cells: strip(r.cells) } : r)),
+        main: gone.has(note.table.main) ? null : note.table.main,
+        // Newer columns win when two copies of the table meet in sync (utils/tables.js mergeTable).
+        columnsAt: new Date().toISOString(),
+      };
+      await updateNote(note.id, { table });
+      dropped += 1;
+    } catch (err) {
+      console.warn("Couldn't drop the added Status column", note.id, err); // eslint-disable-line no-console
+    }
   }
   await db.meta.put({ key: DONE_KEY, value: new Date().toISOString() });
   return dropped;
