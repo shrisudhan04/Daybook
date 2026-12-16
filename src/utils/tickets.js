@@ -243,6 +243,20 @@ function nextDay(key) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/**
+ * When the trip is over: its arrival, or its departure when there is no arrival, or the end of the day of travel
+ * when there is no time at all. Null without a date.
+ */
+export function tripEnd(t) {
+  if (!t?.date) return null;
+  if (t.endDate || t.endTime) return new Date(`${t.endDate || t.date}T${t.endTime || '23:59'}:00`);
+  return new Date(`${t.date}T${t.time || '23:59'}:00`);
+}
+export const tripOver = (t, now = new Date()) => {
+  const end = tripEnd(t);
+  return !!end && end < now;
+};
+
 /** Every traveller named on these tickets, by name, each once. */
 export function travellersOf(tickets) {
   const names = new Map();

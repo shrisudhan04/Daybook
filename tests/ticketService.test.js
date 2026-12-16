@@ -112,3 +112,25 @@ describe('ticket reminder time', () => {
     expect(await db.tasks.get(back)).toMatchObject({ dueTime: '05:30', deletedAt: null });
   });
 });
+
+describe('reminders of finished trips', () => {
+  it('removes the reminder for good once the trip is over, keeping the ticket', async () => {
+    const { clearPastTripReminders } = await import('../src/services/ticketService');
+    const { tripOver } = await import('../src/utils/tickets');
+    const day = later(3);
+    const note = await addTicket(file('t.pdf', 'x', 'application/pdf'), { mode: 'train', from: 'A', to: 'B', date: day, time: '20:00', endDate: later(4), endTime: '06:00', remindBefore: '60' });
+    const id = note.reminderId;
+    expect(await clearPastTripReminders()).toBe(0);
+    expect(await db.tasks.get(id)).toBeTruthy();
+    // On the train, after departure but before arrival: still there.
+    expect(await clearPastTripReminders(new Date(`${later(4)}T05:00:00`))).toBe(0);
+    // After arrival: gone, not in the trash, and the ticket stays.
+    expect(await clearPastTripReminders(new Date(`${later(4)}T07:00:00`))).toBe(1);
+    expect(await db.tasks.get(id)).toBeUndefined();
+    expect(await db.tombstones.get(`task:${id}`)).toBeTruthy();
+    const kept = await db.notes.get(note.id);
+    expect(kept).toMatchObject({ kind: 'ticket', reminderId: null, deletedAt: null });
+    expect(tripOver({ date: '2020-01-01' })).toBe(true);
+    expect(tripOver({ date: later(1) })).toBe(false);
+  });
+});

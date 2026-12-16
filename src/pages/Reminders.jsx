@@ -16,6 +16,7 @@ import { formatMoment, formatTime, relativeDay, relativeDayInline, toDayKey } fr
 import { repeatLabel, repeats, ringsAt, timeUntil } from '../utils/reminders';
 import { isOpen, nextReminderAt } from '../utils/taskLogic';
 import { cx } from '../utils/cx';
+import { tripOver } from '../utils/tickets';
 
 function ReminderRow({ row }) {
   const { openReminder } = usePlanner();
@@ -115,7 +116,7 @@ export default function Reminders() {
 
   // Tickets show under Trips, with the switch of their reminder; their reminders aren't listed again below.
   const trips = tickets
-    .filter((n) => n.ticket?.date && (n.ticket.endDate || n.ticket.date) >= todayKey)
+    .filter((n) => n.ticket?.date && !tripOver(n.ticket, now))
     .sort((a, b) => `${a.ticket.date}T${a.ticket.time}`.localeCompare(`${b.ticket.date}T${b.ticket.time}`));
   const ofTicket = new Set(tickets.map((n) => n.reminderId).filter(Boolean));
   const reminders = all.filter((r) => !ofTicket.has(r.id));

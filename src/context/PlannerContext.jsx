@@ -69,6 +69,14 @@ export function PlannerProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A ticket's reminder goes once the trip is over: on opening, then every 10 minutes.
+  useEffect(() => {
+    const clear = () => import('../services/ticketService').then((m) => m.clearPastTripReminders()).catch(() => {});
+    clear();
+    const id = setInterval(clear, 10 * 60 * 1000);
+    return () => clearInterval(id);
+  }, []);
+
   // When the date changes (or on first open of a new day), unfinished tasks from
   // earlier days are flagged as carried over. They are never dropped.
   useEffect(() => {

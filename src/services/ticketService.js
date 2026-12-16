@@ -1,10 +1,10 @@
 import { db } from '../db/database';
 import { newId } from '../utils/cx';
-import { TICKET_MODES, emptyTicket, readTicket, remindAt, ticketTitle } from '../utils/tickets';
+import { TICKET_MODES, emptyTicket, readTicket, remindAt, ticketTitle, tripOver } from '../utils/tickets';
 import { FILE_LIMIT, thisDevice } from './documentService';
 import { createNote, restoreNote, softDeleteNote, updateNote } from './noteService';
 import { saveReminder } from './reminderService';
-import { restoreTask, softDeleteTask } from './taskService';
+import { purgeTask, restoreTask, softDeleteTask } from './taskService';
 
 /*
  * Tickets are notes of kind 'ticket': the details in `ticket`, and the ticket's own file kept like a Documents
@@ -124,6 +124,24 @@ export async function saveTicket(id, details, file = null) {
     if (file) await db.files.put({ id, data, type: file.type || '', version: saved.fileVersion, uploaded: false });
     return saved;
   }).then(syncReminder);
+}
+
+/**
+ * Once a trip is over its reminder has done its job: it is removed for good (not to the trash, which it would only
+ * clutter), on every device. The ticket stays. Returns how many went.
+ */
+export async function clearPastTripReminders(now = new Date()) {
+  const done = await db.notes.filter((n) => n.kind === 'ticket' && !!n.reminderId && tripOver(n.ticket, now)).toArray();
+  let removed = 0;
+  for (const note of done) {
+    if (await db.tasks.get(note.reminderId)) {
+      await purgeTask(note.reminderId);
+      removed += 1;
+    }
+    // Not an edit of the ticket: no activity entry, only the link cleared (and synced).
+    await db.notes.update(note.id, { reminderId: null, updatedAt: new Date().toISOString() });
+  }
+  return removed;
 }
 
 /** Moves the ticket, and its reminder, to the trash. */
