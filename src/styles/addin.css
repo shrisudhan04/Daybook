@@ -56,3 +56,19 @@
   gap: var(--space-1);
   margin-top: var(--space-3);
 }
+.addin__note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+.addin__summary {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-2);
+}
+.addin__summary strong {
+  color: var(--text);
+}

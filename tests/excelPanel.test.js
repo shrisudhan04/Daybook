@@ -15,7 +15,7 @@ const book = {
 };
 const letters = (n) => (n < 26 ? String.fromCharCode(65 + n) : letters(Math.floor(n / 26) - 1) + letters(n % 26));
 const colOf = (s) => [...s].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
-const shown = (v) => (typeof v === 'string' && v.startsWith('=') ? eval(v.slice(1)) : v); // eslint-disable-line no-eval
+const shown = (v) => (typeof v === 'string' && /^=[\d+*/ -]+$/.test(v) ? eval(v.slice(1)) : v); // eslint-disable-line no-eval
 const changeInExcel = (fn) => {
   fn();
   book.onChanged.forEach((h) => h({}));
@@ -168,6 +168,25 @@ describe('the Onedesk panel in Excel', () => {
     const again = await import('../src/addin/excelWorkbook');
     await again.workbookSource.watch(() => {});
     expect((await again.workbookSource.version()).tag).not.toBe(before);
+  });
+
+  it('says when the workbook was never saved, and its tables take its name once it is', async () => {
+    const doc = window.Office.context.document;
+    const url = doc.url;
+    doc.url = '';
+    expect(wb.savedName()).toBe(null);
+    expect(wb.workbookName()).toBe(wb.UNSAVED_NAME);
+    const { module } = await modules.createModule({ title: 'Made-up unsaved module' });
+    const sheets = await links.sheetsOf(wb.workbookSource);
+    const [entry] = await links.createSheetTables(module.id, { name: wb.workbookName(), sheets }, ['Points'], {}, { addin: { workbook: 'made-up-unsaved' } });
+    expect(entry.title).toBe('Points'); // one sheet without a typed title keeps the sheet's name
+    await notes.updateNote(entry.id, { title: 'Unsaved workbook' });
+    doc.url = 'https://made-up.sharepoint.com/Budget%202027.xlsx';
+    await wb.followSavedName([await db.notes.get(entry.id)]);
+    const after = await db.notes.get(entry.id);
+    expect(after.excel).toMatchObject({ name: 'Budget 2027.xlsx', label: 'Budget 2027' });
+    expect(after.title).toBe('Budget 2027');
+    doc.url = url;
   });
 
   it('leaves tables of other workbooks alone', async () => {

@@ -35,11 +35,33 @@ export async function ensureWorkbookId() {
   return id;
 }
 
-/** The file's name as Excel shows it. */
-export function workbookName() {
+/** What a workbook is called while it has no name of its own yet (a new Book1 that was never saved). */
+export const UNSAVED_NAME = 'Unsaved workbook.xlsx';
+const bare = (name) => name.replace(/\.[^.]+$/, '');
+
+/** The file's name as Excel shows it, or null while it was never saved. */
+export function savedName() {
   const url = window.Office.context.document.url || '';
   const last = decodeURIComponent(url.split(/[\\/]/).pop().split('?')[0] || '');
-  return /\.xls[xmb]?$/i.test(last) ? last : 'This workbook.xlsx';
+  return /\.xls[xmb]?$/i.test(last) ? last : null;
+}
+
+export const workbookName = () => savedName() || UNSAVED_NAME;
+
+/**
+ * Once the workbook has a name (saved, or saved under another one), its tables take it: the file's name, and the
+ * label and title that were the old name. Titles typed in Onedesk stay.
+ */
+export async function followSavedName(tables) {
+  const name = savedName();
+  if (!name) return;
+  const { updateNote } = await import('../services/noteService');
+  for (const t of tables) {
+    if (!t.excel || t.excel.name === name) continue;
+    const old = bare(t.excel.name);
+    const label = !t.excel.label || t.excel.label === old ? bare(name) : t.excel.label;
+    await updateNote(t.id, { ...(t.title === old ? { title: bare(name) } : {}), excel: { ...t.excel, name, label } });
+  }
 }
 
 const notFound = (name) => new Error(`The sheet "${name}" isn't in the workbook any more.`);
