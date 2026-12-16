@@ -3118,3 +3118,43 @@
     font-size: var(--text-xs);
   }
 }
+
+/* A table filling the whole window (with its sheet tabs), over the menu and the page. */
+.table-stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.table-stage.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 38;
+  overflow: auto;
+  padding: var(--space-4);
+  padding-top: max(var(--space-4), env(safe-area-inset-top));
+  padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  background: var(--bg, var(--surface-2));
+  animation: table-full-in 0.18s var(--ease, ease-out);
+}
+.table-stage.is-full > .module-table {
+  flex: 1;
+  min-height: 0;
+}
+.table-stage.is-full .sheet-tabs {
+  position: sticky;
+  bottom: 0;
+}
+@keyframes table-full-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .table-stage.is-full {
+    animation: none;
+  }
+}
+body.has-full-table {
+  overflow: hidden;
+}

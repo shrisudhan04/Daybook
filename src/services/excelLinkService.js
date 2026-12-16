@@ -16,6 +16,8 @@ import { newId } from '../utils/cx';
 
 const desktop = typeof window !== 'undefined' ? window.daybookDesktop?.excel : undefined;
 const metaKey = (id) => `excel-link:${id}`;
+// The sheets a linked file had, so a sheet added in Excel later shows up as a new tab (and one left out stays out).
+const sheetsKey = (group) => `excel-sheets:${group}`;
 const CHECK_EVERY_MS = 15000;
 const BUSY_RETRY_MS = 30000;
 
@@ -81,6 +83,7 @@ export async function createLinkedTables(moduleId, file, sheetNames, { title, su
       value: { path: file.path, link: linkFromImport(tables[i].table, tables[i].sheet.found), mtime: file.mtime, noteAt: entry.updatedAt },
     })),
   );
+  await db.meta.put({ key: sheetsKey(group), value: { known: file.sheets.map((s) => s.name), mtime: file.mtime } });
   check();
   return entries;
 }
@@ -186,6 +189,84 @@ async function runOne(listed) {
   }
 }
 
+/**
+ * Adds a table for each sheet added to a linked file since it was linked (or since it was last looked at), as a new
+ * tab beside the file's other sheets. Sheets that were left out when linking, or whose table was deleted, stay out.
+ */
+const scanning = new Set();
+async function addNewSheets(group) {
+  const first = group[0];
+  if (!first?.moduleId || first.excel?.problem) return;
+  const lock = first.excel.group || first.id;
+  if (scanning.has(lock)) return;
+  scanning.add(lock);
+  try {
+    await scanSheets(first, group);
+  } finally {
+    scanning.delete(lock);
+  }
+}
+
+async function scanSheets(sheetOne, group) {
+  let first = sheetOne;
+  const saved = (await db.meta.get(metaKey(first.id)))?.value;
+  if (!saved) return;
+  let gid = first.excel.group;
+  // A single table linked before sheets became tabs keeps its record under its own id until it gets a group.
+  const record = (await db.meta.get(sheetsKey(gid || `t-${first.id}`)))?.value;
+  const info = await desktop.stat(saved.path);
+  if (info.error || (record && record.mtime === info.mtime)) return;
+  const file = await desktop.read(saved.path);
+  if (file.error) return;
+  const [{ readWorkbook }, { sheetTable, tableFromSheet }] = await Promise.all([import('../utils/xlsx'), import('../utils/sheetTable')]);
+  const bytes = new Uint8Array(file.bytes);
+  const sheets = readWorkbook(bytes).flatMap((sheet) => {
+    const found = sheet.hidden ? null : sheetTable(sheet);
+    return found ? [{ name: sheet.name, found }] : [];
+  });
+  const linked = new Set(group.map((t) => t.excel.sheet));
+  // Files linked before sheets were remembered: every sheet not yet in the app counts as new.
+  const known = new Set(record?.known || linked);
+  const fresh = sheets.filter((s) => !known.has(s.name) && !linked.has(s.name));
+  if (fresh.length && !gid) {
+    // A file linked before its sheets could be tabs: its table becomes the first tab, keeping its name on the card.
+    gid = newId();
+    await updateNote(first.id, { excel: { ...first.excel, group: gid, order: 0, label: first.title } });
+    first = { ...first, excel: { ...first.excel, group: gid, order: 0, label: first.title } };
+  }
+  if (fresh.length) {
+    const others = await db.notes.filter((n) => n.kind === 'table' && n.excel?.group === gid).toArray();
+    const top = Math.max(-1, ...others.map((t) => t.excel.order ?? 0));
+    const now = new Date().toISOString();
+    const made = fresh.map((sheet) => ({ sheet, table: tableFromSheet(sheet.found) }));
+    const entries = await addTables(
+      first.moduleId,
+      made.map(({ sheet, table }, i) => ({
+        title: sheet.name,
+        subtitle: sheet.found.subtitle || '',
+        table,
+        excel: {
+          name: first.excel.name,
+          sheet: sheet.name,
+          headerRow: sheet.found.headerRow,
+          device: first.excel.device,
+          group: gid,
+          order: top + 1 + i,
+          label: first.excel.label || first.excel.name.replace(/\.[^.]+$/, ''),
+          syncedAt: now,
+        },
+      })),
+    );
+    await db.meta.bulkPut(
+      entries.map((entry, i) => ({
+        key: metaKey(entry.id),
+        value: { path: saved.path, link: linkFromImport(made[i].table, made[i].sheet.found), mtime: file.mtime, noteAt: entry.updatedAt },
+      })),
+    );
+  }
+  await db.meta.put({ key: sheetsKey(gid || `t-${first.id}`), value: { known: [...new Set([...known, ...linked, ...sheets.map((s) => s.name)])], mtime: file.mtime } });
+}
+
 /** Checks every linked table of this PC now. */
 export async function check() {
   if (!desktop) return;
@@ -197,6 +278,7 @@ export async function check() {
   await Promise.all(
     [...files.values()].map(async (group) => {
       for (const t of group) await runOne(t).catch(() => {});
+      await addNewSheets(group).catch(() => {});
     }),
   );
 }

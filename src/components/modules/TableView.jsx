@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Check, Columns3, FileUp, FilterX, Heading, ListFilter, MoreHorizontal, Pencil, Plus, Replace, Search, SearchX, Table2, TableProperties, Trash2, X,
+  ArrowDown, ArrowUp, Check, Columns3, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Search, SearchX, Table2, TableProperties, Trash2, X,
 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useColumnResize } from '../../hooks/useColumnResize';
@@ -169,7 +169,7 @@ export function RowMenu({ label, items }) {
  * One table of a module: its progress, search, and rows you can edit in place.
  * `goTo` is { id, key }: the row to show, and a key that is new each time you go to one.
  */
-export function TableView({ entry, goTo, onDeleted }) {
+export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
   const toast = useToast();
   const { id, table } = entry;
   const [query, setQuery] = useState('');
@@ -372,6 +372,7 @@ export function TableView({ entry, goTo, onDeleted }) {
           {entry.subtitle && <p className="module-table__subtitle">{entry.subtitle}</p>}
         </div>
         <div className="module-table__actions">
+          {onFull && <IconButton tip size={18} icon={full ? Minimize2 : Maximize2} label={full ? 'Leave full screen (Esc)' : 'Full screen'} onClick={() => onFull(!full)} />}
           <IconButton tip size={18} icon={Columns3} label="Columns and statuses" onClick={() => setDialog('columns')} />
           <IconButton tip size={18} icon={FileUp} label="Import Excel into this table" onClick={() => setDialog('import')} />
           <ExportButton tables={[entry]} name={entry.title} label="Export this table to Excel" />

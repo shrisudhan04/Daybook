@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink, FileSpreadsheet, FileUp, Pencil, Plus, Table2, Trash2 } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
@@ -38,6 +38,28 @@ export default function Modules() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const [dialog, setDialog] = useState(null); // 'module' | 'table' | 'upload' | 'rename'
+  // A table can fill the whole window; it stays so while moving between its sheets and tables. Esc leaves it.
+  const [full, setFull] = useState(false);
+  const tableOpen = !!params.get('table');
+  useEffect(() => {
+    if (!tableOpen) setFull(false);
+  }, [tableOpen]);
+  useEffect(() => {
+    if (!full) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('.modal-backdrop, .popup-layer, .menu')) return;
+      const t = e.target;
+      if (t.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      setFull(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.body.classList.add('has-full-table');
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.classList.remove('has-full-table');
+    };
+  }, [full]);
 
   const tablesOf = useMemo(() => {
     const map = new Map(modules.map((m) => [m.id, []]));
@@ -261,8 +283,15 @@ export default function Modules() {
 
       {current?.excel && <ExcelLinkBar entry={current} />}
       {current ? (
-        <>
-          <TableView key={current.id} entry={current} goTo={{ id: params.get('row'), key: location.key }} onDeleted={() => setParams({ id: selected.id }, { replace: true })} />
+        <div className={cx('table-stage', full && 'is-full')}>
+          <TableView
+            key={current.id}
+            entry={current}
+            goTo={{ id: params.get('row'), key: location.key }}
+            onDeleted={() => setParams({ id: selected.id }, { replace: true })}
+            full={full}
+            onFull={setFull}
+          />
           {currentSheets && (
             <nav className="sheet-tabs" aria-label={`Sheets of ${current.excel.name}`}>
               {currentSheets.map((t) => (
@@ -272,7 +301,7 @@ export default function Modules() {
               ))}
             </nav>
           )}
-        </>
+        </div>
       ) : own.length ? (
         <ul className="module-cards">
           {own.map((t) => {
