@@ -36,6 +36,10 @@ export const ACTIVITY_LABELS = {
   document_updated: 'Edited file',
   document_deleted: 'Moved file to trash',
   document_restored: 'Restored file',
+  ticket_created: 'Added ticket',
+  ticket_updated: 'Edited ticket',
+  ticket_deleted: 'Moved ticket to trash',
+  ticket_restored: 'Restored ticket',
 };
 
 /** Appends to the history log. Call inside a transaction that includes db.activity. */

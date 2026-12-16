@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useMemo } from 'react';
 import {
-  AlarmClock, CalendarDays, KeyRound, LayoutDashboard, ListTodo, Mic, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, StickyNote, Sun, Table2, Users,
+  AlarmClock, CalendarDays, KeyRound, LayoutDashboard, ListTodo, Mic, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, StickyNote, Sun, Table2, Ticket, Users,
 } from 'lucide-react';
 import { WAKE_PHRASE } from '../../utils/voice';
 import { usePlanner } from '../../context/plannerContextObject';
@@ -24,6 +24,7 @@ const NAV = [
   { to: '/passwords', label: 'Passwords', icon: KeyRound },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
   { to: '/reminders', label: 'Reminders', icon: AlarmClock },
+  { to: '/tickets', label: 'Tickets', icon: Ticket },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -41,6 +42,7 @@ const TITLES = {
   '/passwords': 'Passwords',
   '/calendar': 'Calendar',
   '/reminders': 'Reminders',
+  '/tickets': 'Tickets',
   '/history': 'History',
   '/settings': 'Settings',
 };

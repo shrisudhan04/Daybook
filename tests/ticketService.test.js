@@ -1,0 +1,87 @@
+import 'fake-indexeddb/auto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { db } from '../src/db/database';
+import { addTicket, deleteTicket, readTicketFile, restoreTicketWithReminder, saveTicket } from '../src/services/ticketService';
+import { createFolder, addFiles, fileOf, moveDocument, moveFolder, uploadPendingFiles } from '../src/services/documentService';
+import { indexByDay } from '../src/components/calendar/CalendarItems';
+
+const file = (name, text, type = 'text/plain') => new File([text], name, { type });
+const later = (days) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+beforeEach(async () => {
+  await Promise.all(db.tables.map((t) => t.clear()));
+});
+
+describe('tickets', () => {
+  it('reads a text ticket file', async () => {
+    const { ticket, found } = await readTicketFile(file('t.txt', 'Sample Travels\nBengaluru to Chennai\nJourney Date: 30-Dec-2026 22:00\nSeat No: L7'));
+    expect(found).toBe(true);
+    expect(ticket).toMatchObject({ mode: 'bus', from: 'Bengaluru', to: 'Chennai', date: '2026-12-30', time: '22:00' });
+    expect((await readTicketFile(file('p.png', 'x', 'image/png'))).found).toBe(false);
+  });
+
+  it('keeps the file and adds a reminder that shows in the Calendar, not as a task', async () => {
+    const day = later(10);
+    const note = await addTicket(file('ticket.pdf', 'pdf', 'application/pdf'), { mode: 'train', from: 'Chennai', to: 'Coimbatore', date: day, time: '21:30' });
+    expect(note).toMatchObject({ kind: 'ticket', title: 'Chennai → Coimbatore', fileName: 'ticket.pdf' });
+    expect(await (await fileOf(note)).text()).toBe('pdf');
+    const reminder = await db.tasks.get(note.reminderId);
+    expect(reminder).toMatchObject({ kind: 'reminder', title: 'Train: Chennai → Coimbatore', dueDate: day, dueTime: '21:30' });
+    const index = indexByDay([], [reminder]);
+    expect(index.byDay.size).toBe(0);
+    expect(index.reminders.get(day).map((r) => r.task.id)).toEqual([reminder.id]);
+
+    // A changed time moves the same reminder.
+    await saveTicket(note.id, { ...note.ticket, time: '22:15' });
+    expect((await db.tasks.get(note.reminderId)).dueTime).toBe('22:15');
+    expect(await db.tasks.filter((t) => t.kind === 'reminder').count()).toBe(1);
+
+    // Deleting takes the reminder too; Undo brings both back.
+    const saved = await db.notes.get(note.id);
+    await deleteTicket(saved);
+    expect((await db.tasks.get(note.reminderId)).deletedAt).toBeTruthy();
+    await restoreTicketWithReminder(saved);
+    expect((await db.notes.get(note.id)).deletedAt).toBeNull();
+    expect((await db.tasks.get(note.reminderId)).deletedAt).toBeNull();
+  });
+
+  it('gives a trip already gone no reminder, and checks the details', async () => {
+    const note = await addTicket(file('old.pdf', 'x', 'application/pdf'), { mode: 'bus', from: 'A', to: 'B', date: '2020-01-01', time: '10:00' });
+    expect(note.reminderId).toBeUndefined();
+    await expect(addTicket(file('x.pdf', 'x'), { from: '', to: '', date: '2027-01-01' })).rejects.toThrow('Add where the trip starts or ends.');
+    await expect(addTicket(file('x.pdf', 'x'), { from: 'A', date: '' })).rejects.toThrow('Add the date of travel.');
+  });
+
+  it('sends ticket files to the cloud like Documents files', async () => {
+    await addTicket(file('t.pdf', 'x', 'application/pdf'), { from: 'A', to: 'B', date: later(3) });
+    const sent = [];
+    expect(await uploadPendingFiles({ upload: async (path) => sent.push(path) })).toBe(1);
+  });
+});
+
+describe('moving in Documents', () => {
+  it('moves a folder into another, never into itself', async () => {
+    const a = await createFolder('A');
+    const b = await createFolder('B');
+    const inA = await createFolder('Inside A', a.id);
+    expect(await moveFolder(b.id, a.id)).toBe(true);
+    expect((await db.notes.get(b.id)).parentId).toBe(a.id);
+    expect(await moveFolder(b.id, a.id)).toBe(false);
+    await expect(moveFolder(a.id, a.id)).rejects.toThrow("can't go into itself");
+    await expect(moveFolder(a.id, inA.id)).rejects.toThrow("can't go into itself");
+    expect(await moveFolder(b.id, null)).toBe(true);
+    expect((await db.notes.get(b.id)).parentId).toBeNull();
+  });
+
+  it('moves a file into another folder', async () => {
+    const a = await createFolder('A');
+    const b = await createFolder('B');
+    const [doc] = await addFiles(a.id, [file('x.txt', 'x')]);
+    expect(await moveDocument(doc.id, b.id)).toBe(true);
+    expect((await db.notes.get(doc.id)).folderId).toBe(b.id);
+  });
+});

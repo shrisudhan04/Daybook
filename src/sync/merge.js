@@ -132,7 +132,7 @@ export function resolveConflict(table, local, remote, { makeId, now = new Date()
     const winner = localWins ? strip(local) : remoteRow;
     const loser = localWins ? remoteRow : strip(local);
     const meeting = winner.kind === 'meeting';
-    const module = ['module', 'table', 'folder', 'document'].includes(winner.kind);
+    const module = ['module', 'table', 'folder', 'document', 'ticket'].includes(winner.kind);
     // A meeting merges its questions; only differing minutes need a copy. A note keeps the losing text as a copy.
     row = meeting ? mergeMeeting(winner, loser) : winner.kind === 'table' ? mergeTable(winner, loser) : winner;
     if (!module && (loser.content !== winner.content || (!meeting && loser.title !== winner.title))) {

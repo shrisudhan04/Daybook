@@ -10,6 +10,7 @@ export const MENU_SHORTCUTS = [
   { id: 'passwords', label: 'Passwords', to: '/passwords', key: 'p' },
   { id: 'calendar', label: 'Calendar', to: '/calendar', key: 'c' },
   { id: 'reminders', label: 'Reminders', to: '/reminders', key: 'r' },
+  { id: 'tickets', label: 'Tickets', to: '/tickets', key: 'i' },
   { id: 'settings', label: 'Settings', to: '/settings', key: 's' },
 ];
 

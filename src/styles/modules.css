@@ -3210,3 +3210,16 @@ body.has-full-view {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A folder or file being dragged onto a folder, or onto a part of the path, to move it there */
+.docs-item.is-drop {
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.docs-path__part.is-drop {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}

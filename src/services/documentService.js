@@ -42,6 +42,39 @@ export async function createFolder(name, parentId = null) {
 
 export const renameFolder = (id, name) => updateNote(id, { title: cleanName(name) });
 
+/**
+ * Moves a folder (with all that is in it) into the folder `targetId`, or to the top with null. A folder can't go
+ * into itself or into a folder inside it. Returns false when it is already there.
+ */
+export async function moveFolder(id, targetId = null) {
+  return db.transaction('rw', db.notes, db.activity, async () => {
+    const folder = await db.notes.get(id);
+    if (folder?.kind !== 'folder' || folder.deletedAt) throw new Error('This folder no longer exists.');
+    if ((folder.parentId || null) === (targetId || null)) return false;
+    for (let at = targetId; at; ) {
+      if (at === id) throw new Error(`"${folder.title}" can't go into itself or a folder inside it.`);
+      const up = await db.notes.get(at);
+      if (up?.kind !== 'folder' || up.deletedAt) throw new Error('That folder no longer exists.');
+      at = up.parentId || null;
+    }
+    await updateNote(id, { parentId: targetId || null });
+    return true;
+  });
+}
+
+/** Moves a file into another folder. Returns false when it is already there. */
+export async function moveDocument(id, folderId) {
+  return db.transaction('rw', db.notes, db.activity, async () => {
+    const doc = await db.notes.get(id);
+    if (doc?.kind !== 'document' || doc.deletedAt) throw new Error('This file no longer exists.');
+    const folder = await db.notes.get(folderId);
+    if (folder?.kind !== 'folder' || folder.deletedAt) throw new Error('That folder no longer exists.');
+    if (doc.folderId === folderId) return false;
+    await updateNote(id, { folderId });
+    return true;
+  });
+}
+
 /** ".pdf" of "Brief.pdf"; '' when the name has no ending. */
 export const fileEnding = (name = '') => {
   const m = /(\.[a-z0-9]{1,8})$/i.exec(name);
@@ -165,6 +198,9 @@ export async function addFiles(folderId, files) {
   });
 }
 
+/** A Documents file or a ticket: the notes whose file is kept on the device and in the cloud. */
+export const hasFile = (note) => note?.kind === 'document' || note?.kind === 'ticket';
+
 /** Where a version of a document's file is kept in the cloud, below the account's own folder. */
 export const cloudPath = (document) => `${document.id}/${document.fileVersion || 'first'}`;
 
@@ -201,7 +237,7 @@ export async function uploadPendingFiles(store) {
   let sent = 0;
   for (const saved of pending) {
     const document = await db.notes.get(saved.id);
-    if (document?.kind !== 'document' || !(await isCurrent(saved, document))) continue;
+    if (!hasFile(document) || !(await isCurrent(saved, document))) continue;
     await store.upload(cloudPath(document), new Blob([saved.data], { type: saved.type || '' }));
     await db.files.update(saved.id, { uploaded: true });
     sent += 1;
@@ -214,7 +250,7 @@ export async function pendingFileCount() {
   let n = 0;
   for (const saved of await db.files.filter((f) => !f.uploaded).toArray()) {
     const document = await db.notes.get(saved.id);
-    if (document?.kind === 'document' && (await isCurrent(saved, document))) n += 1;
+    if (hasFile(document) && (await isCurrent(saved, document))) n += 1;
   }
   return n;
 }
@@ -261,7 +297,7 @@ export async function purgeDocumentPart(id, store = null) {
   const note = await db.notes.get(id);
   await purgeNote(id);
   await db.files.delete(id);
-  if (store && note?.kind === 'document') await store.removeAll(id).catch(() => {});
+  if (store && hasFile(note)) await store.removeAll(id).catch(() => {});
 }
 
 /** What a document's file is, for its picture and its words. */

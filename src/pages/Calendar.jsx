@@ -33,7 +33,9 @@ function readSaved() {
 }
 
 export default function Calendar() {
-  const { tasks, settings, loading, openTaskEditor } = usePlanner();
+  const { tasks, reminders, settings, loading, openTaskEditor, openReminder } = usePlanner();
+  // A reminder of its own opens in the reminder editor, a task's in the task editor.
+  const openItem = (t) => (t?.kind === 'reminder' ? openReminder(t.id) : openTaskEditor(t));
   const { now, todayKey } = useClock();
   const toast = useToast();
   const [view, setViewState] = useState(readSaved);
@@ -41,7 +43,7 @@ export default function Calendar() {
   const [selected, setSelected] = useState(todayKey);
   const weekStartsOn = settings.weekStartsOn;
 
-  const index = useMemo(() => indexByDay(tasks), [tasks]);
+  const index = useMemo(() => indexByDay(tasks, reminders), [tasks, reminders]);
 
   const setView = (v) => {
     setViewState(v);
@@ -147,7 +149,7 @@ export default function Calendar() {
             selected={selected}
             onSelect={setSelected}
             onCreate={create}
-            onOpen={openTaskEditor}
+            onOpen={openItem}
             onDropTask={onDropTask}
           />
           </div>
@@ -179,7 +181,7 @@ export default function Calendar() {
                   Reminders
                 </h4>
                 {agendaReminders.map((r) => (
-                  <CalendarReminder key={r.task.id} item={r} onOpen={openTaskEditor} />
+                  <CalendarReminder key={r.task.id} item={r} onOpen={openItem} />
                 ))}
               </div>
             )}
@@ -198,7 +200,7 @@ export default function Calendar() {
           todayKey={todayKey}
           weekStartsOn={weekStartsOn}
           onCreate={create}
-          onOpen={openTaskEditor}
+          onOpen={openItem}
           onOpenDay={openDay}
           onDropTask={onDropTask}
         />
@@ -206,7 +208,7 @@ export default function Calendar() {
       )}
       {view === 'day' && (
         <div ref={swipe} className="cal-swipe">
-          <DayView dayKey={cursor} index={index} now={now} todayKey={todayKey} onCreate={create} onOpen={openTaskEditor} onDropTask={onDropTask} />
+          <DayView dayKey={cursor} index={index} now={now} todayKey={todayKey} onCreate={create} onOpen={openItem} onDropTask={onDropTask} />
         </div>
       )}
     </div>

@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { findDates, readTicket, ticketsByMonth, ticketTitle } from '../src/utils/tickets';
+
+const TRAIN = `Electronic Reservation Slip (ERS)
+Booked From
+CHENNAI CENTRAL (MAS)
+Start Date* 30-Dec-2026
+To
+COIMBATORE JN (CBE)
+PNR 4521873390
+Train No./Name 12673/CHERAN EXP
+Class SLEEPER CLASS (SL)
+Quota GENERAL (GN)
+Departure* 22:10 30-Dec-2026
+Arrival* 05:35 31-Dec-2026
+Booking Status CNF/S4/32/UPPER
+Transaction ID: 100005551234 Date of Booking: 02-Dec-2026 10:11:12`;
+
+const BUS = `redBus Ticket
+Sample Travels
+Bengaluru to Chennai
+Journey Date: Wed, Dec 30, 2026
+Boarding point: Majestic, Departure time 10:00 PM
+Dropping point: Koyambedu, Arrival time 05:30 AM
+Seat No: L7
+Ticket No: TT8YZ12345
+Booked on 01/12/2026`;
+
+describe('reading a ticket', () => {
+  it('reads a train ticket', () => {
+    const t = readTicket(TRAIN);
+    expect(t).toMatchObject({ mode: 'train', from: 'Chennai Central (MAS)', to: 'Coimbatore Jn (CBE)', date: '2026-12-30', time: '22:10', endDate: '2026-12-31', endTime: '05:35', pnr: '4521873390', seat: 'Coach S4, seat 32' });
+    expect(t.operator).toBe('Cheran Exp (12673)');
+  });
+
+  it('reads a bus ticket, arriving the next day', () => {
+    const t = readTicket(BUS);
+    expect(t).toMatchObject({ mode: 'bus', from: 'Bengaluru', to: 'Chennai', date: '2026-12-30', time: '22:00', endDate: '2026-12-31', endTime: '05:30', seat: 'Seat L7', pnr: 'TT8YZ12345', operator: 'Sample Travels' });
+  });
+
+  it('leaves what it cannot find empty', () => {
+    expect(readTicket('hello')).toMatchObject({ mode: 'other', from: '', date: '', pnr: '' });
+  });
+
+  it('finds dates written in different ways', () => {
+    expect(findDates('30-Dec-2026, 2027-01-11, Jan 11, 2027, 05/01/2027').map((d) => d.key)).toEqual(['2026-12-30', '2027-01-11', '2027-01-11', '2027-01-05']);
+  });
+});
+
+describe('the list', () => {
+  const n = (id, date, time = '') => ({ id, createdAt: '2026-12-01T00:00:00Z', ticket: { date, time } });
+  it('groups by month, latest first', () => {
+    const groups = ticketsByMonth([n('a', '2026-12-30'), n('b', '2027-01-11'), n('c', '2026-12-20')]);
+    expect(groups.map((g) => g.label)).toEqual(['January 2027', 'December 2026']);
+    expect(groups[1].tickets.map((t) => t.id)).toEqual(['a', 'c']);
+  });
+  it('titles a ticket by its route', () => {
+    expect(ticketTitle({ from: 'Chennai', to: 'Bengaluru' })).toBe('Chennai → Bengaluru');
+  });
+});

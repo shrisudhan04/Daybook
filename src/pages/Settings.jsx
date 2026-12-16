@@ -55,8 +55,8 @@ import { noteTitle } from '../utils/notes';
 import { meetingTitle } from '../utils/meetings';
 import { plural } from '../utils/cx';
 
-const TRASH_KINDS = { task: 'Task', reminder: 'Reminder', note: 'Note', meeting: 'Meeting', module: 'Module', table: 'Table', folder: 'Folder', document: 'File' };
-const isDocumentPart = (item) => item.kind === 'folder' || item.kind === 'document';
+const TRASH_KINDS = { task: 'Task', reminder: 'Reminder', note: 'Note', meeting: 'Meeting', module: 'Module', table: 'Table', folder: 'Folder', document: 'File', ticket: 'Ticket' };
+const isDocumentPart = (item) => item.kind === 'folder' || item.kind === 'document' || item.kind === 'ticket';
 const isTaskRow = (item) => item.kind === 'task' || item.kind === 'reminder';
 const isModulePart = (item) => item.kind === 'module' || item.kind === 'table';
 

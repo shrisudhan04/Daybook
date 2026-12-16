@@ -16,13 +16,15 @@ import { RowMenu } from '../modules/TableView';
 import { FileViewer, viewKind } from './FileViewer';
 import { cloudFiles, getSyncState } from '../../sync/syncService';
 import {
-  addFiles, createFolder, deleteDocumentPart, FILE_KIND_NAMES, fileKind, fileOf, fileSize, FOLDER_NAME_LIMIT, linkItems, renameDocument, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
+  addFiles, createFolder, deleteDocumentPart, FILE_KIND_NAMES, fileKind, fileOf, fileSize, FOLDER_NAME_LIMIT, linkItems, moveDocument, moveFolder, renameDocument, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
 } from '../../services/documentService';
 import { openFile as openInApp, saveFile, safeFileName } from '../../platform/files';
 import { platform } from '../../platform/alerts';
 import { noteTitle } from '../../utils/notes';
 import { meetingTitle } from '../../utils/meetings';
 import { cx, plural } from '../../utils/cx';
+
+const MOVE_TYPE = 'application/x-onedesk-move';
 
 const FILE_ICONS = {
   image: FileImage, video: FileVideo, audio: FileAudio, pdf: FileType, sheet: FileSpreadsheet, slides: Presentation, word: FileText, zip: FileArchive, text: File, file: File,
@@ -123,6 +125,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
   const [fetching, setFetching] = useState(null); // the file being fetched from the cloud
   const [dialog, setDialog] = useState(null); // 'folder' | 'rename' | 'pick'
   const [over, setOver] = useState(false);
+  const [dropOn, setDropOn] = useState(undefined); // the folder (or null for the top) a folder or file is dragged over
   const [query, setQuery] = useState('');
   const [sure, setSure] = useState(null); // a folder with things in it, waiting for a yes
 
@@ -186,6 +189,53 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
   const fail = (err) => toast.error(err.message);
   const withUndo = (message, id) =>
     toast.push({ message, action: { label: 'Undo', onClick: () => restoreDocumentPart(id).catch(fail) } });
+
+  // Dragging a folder (or a file) onto a folder moves it in there; onto a part of the path, up to that folder.
+  const dragging = (e) => e.dataTransfer.types.includes(MOVE_TYPE);
+  const dragProps = (note) => ({
+    draggable: !selecting,
+    onDragStart: (e) => {
+      e.dataTransfer.setData(MOVE_TYPE, JSON.stringify({ id: note.id, kind: note.kind }));
+      e.dataTransfer.effectAllowed = 'move';
+    },
+    onDragEnd: () => setDropOn(undefined),
+  });
+  const dropProps = (targetId) => ({
+    onDragOver: (e) => {
+      if (!dragging(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'move';
+      if (dropOn !== targetId) setDropOn(targetId);
+    },
+    onDragLeave: (e) => !e.currentTarget.contains(e.relatedTarget) && setDropOn(undefined),
+    onDrop: (e) => {
+      if (!dragging(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setDropOn(undefined);
+      moveInto(JSON.parse(e.dataTransfer.getData(MOVE_TYPE) || '{}'), targetId);
+    },
+  });
+  const moveInto = async ({ id, kind }, targetId) => {
+    const item = live.find((n) => n.id === id) || files.find((n) => n.id === id);
+    if (!item || id === targetId) return;
+    const target = targetId ? live.find((n) => n.id === targetId)?.title : 'Documents';
+    const isFolder = kind === 'folder';
+    if (!isFolder && !targetId) return; // a file always stays in a folder
+    const from = isFolder ? item.parentId || null : item.folderId;
+    try {
+      const moved = isFolder ? await moveFolder(id, targetId) : await moveDocument(id, targetId);
+      if (!moved) return;
+      const name = isFolder ? item.title : shownName(item.title);
+      toast.push({
+        message: `Moved "${name}" to ${target}.`,
+        action: { label: 'Undo', onClick: () => (isFolder ? moveFolder(id, from) : moveDocument(id, from)).catch(fail) },
+      });
+    } catch (err) {
+      fail(err);
+    }
+  };
 
   const add = async (list) => {
     if (!here || !list?.length) return;
@@ -283,7 +333,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
   };
 
   const folderRow = (f, meta) => (
-    <li key={f.id} className="docs-item">
+    <li key={f.id} className={cx('docs-item', dropOn === f.id && 'is-drop')} {...dragProps(f)} {...dropProps(f.id)}>
       <button type="button" className="docs-row" onClick={() => open(f.id)}>
         <span className="docs-row__icon docs-row__icon--solid docs-row__icon--folder">
           <Folder size={20} aria-hidden />
@@ -326,7 +376,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
       },
     ];
     return (
-      <li key={d.id} className={cx('docs-item', isPicked && 'is-picked')}>
+      <li key={d.id} className={cx('docs-item', isPicked && 'is-picked')} {...dragProps(d)}>
         <button
           type="button"
           className="docs-row"
@@ -438,13 +488,13 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
       />
       {!current && tabs}
       <nav className="docs-path" aria-label="Folder path">
-        <button type="button" className={cx('docs-path__part', !current && 'is-here')} aria-current={!current ? 'location' : undefined} onClick={() => open(null)}>
+        <button type="button" className={cx('docs-path__part', !current && 'is-here', dropOn === null && 'is-drop')} aria-current={!current ? 'location' : undefined} onClick={() => open(null)} {...dropProps(null)}>
           Documents
         </button>
         {path.map((f) => (
           <span key={f.id} className="docs-path__step">
             <ChevronRight size={14} aria-hidden />
-            <button type="button" className={cx('docs-path__part', f === current && 'is-here')} aria-current={f === current ? 'location' : undefined} onClick={() => open(f.id)}>
+            <button type="button" className={cx('docs-path__part', f === current && 'is-here', dropOn === f.id && 'is-drop')} aria-current={f === current ? 'location' : undefined} onClick={() => open(f.id)} {...dropProps(f.id)}>
               {f.title}
             </button>
           </span>

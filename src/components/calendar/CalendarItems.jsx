@@ -1,12 +1,16 @@
 import { Bell, Repeat } from 'lucide-react';
 import { formatTime, toDayKey } from '../../utils/date';
-import { isOpen, isOverdue, reminderTarget } from '../../utils/taskLogic';
+import { isOpen, isOverdue, nextReminderAt, reminderTarget } from '../../utils/taskLogic';
+import { ringsAt } from '../../utils/reminders';
 import { cx } from '../../utils/cx';
 
 export const DRAG_TYPE = 'application/x-daybook-task';
 
-/** Indexes tasks by due day, and reminders by the day they go off when that differs from the due day. */
-export function indexByDay(tasks) {
+/**
+ * Indexes tasks by due day, and reminders by the day they go off when that differs from the due day. Reminders of
+ * their own (the Reminders page, tickets) show as reminders only: on the day they ring next, or rang.
+ */
+export function indexByDay(tasks, ownReminders = []) {
   const byDay = new Map();
   const reminders = new Map();
   for (const t of tasks) {
@@ -23,6 +27,14 @@ export function indexByDay(tasks) {
       }
     }
   }
+  for (const r of ownReminders) {
+    if (r.deletedAt || !r.dueDate || !r.dueTime) continue;
+    const at = nextReminderAt(r) || ringsAt(r);
+    const day = toDayKey(at);
+    if (!reminders.has(day)) reminders.set(day, []);
+    reminders.get(day).push({ task: r, at });
+  }
+  for (const list of reminders.values()) list.sort((a, b) => a.at - b.at);
   for (const list of byDay.values()) {
     list.sort((a, b) => Number(!isOpen(a)) - Number(!isOpen(b)) || (a.dueTime || '99').localeCompare(b.dueTime || '99'));
   }

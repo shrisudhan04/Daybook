@@ -1,0 +1,209 @@
+import { useMemo, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { ArrowRight, Pencil, Plus, Ticket } from 'lucide-react';
+import { db } from '../db/database';
+import { useClock } from '../context/ClockContext';
+import { useToast } from '../context/ToastContext';
+import { PageHeader } from '../components/layout/PageHeader';
+import { FileViewer, viewKind } from '../components/documents/FileViewer';
+import { MODE_ICONS, TICKET_ACCEPT, TicketDialog } from '../components/tickets/TicketDialog';
+import { Button, IconButton } from '../components/ui/Button';
+import { EmptyState } from '../components/ui/misc';
+import { Segmented } from '../components/ui/Segmented';
+import { fileOf } from '../services/documentService';
+import { deleteTicket, readTicketFile, restoreTicketWithReminder } from '../services/ticketService';
+import { cloudFiles, getSyncState } from '../sync/syncService';
+import { openFile as openInApp, saveFile, safeFileName } from '../platform/files';
+import { TICKET_MODES, shortDay, ticketTitle, ticketsByMonth } from '../utils/tickets';
+import { formatTime } from '../utils/date';
+import { cx } from '../utils/cx';
+
+// The viewer names a file by its title; a ticket's title is its route, so it is shown under the file's own name.
+const asFile = (n) => ({ ...n, title: n.fileName || 'Ticket' });
+
+function TicketRow({ note, past, onOpen, onEdit }) {
+  const t = note.ticket || {};
+  const Icon = MODE_ICONS[t.mode] || Ticket;
+  const mode = TICKET_MODES.find((m) => m.value === t.mode)?.label || 'Ticket';
+  const twoDays = t.endDate && t.endDate !== t.date;
+  const times = [t.time, t.endTime].filter(Boolean).map(formatTime).join(' – ');
+  const facts = [t.operator, t.seat, t.pnr && `PNR ${t.pnr}`].filter(Boolean).join(' · ');
+  return (
+    <li className={cx('ticket-row', past && 'is-past')}>
+      <button type="button" className="ticket-row__open" onClick={() => onOpen(note)}>
+        <span className={cx('ticket-row__icon', `is-${t.mode || 'other'}`)} role="img" aria-label={mode}>
+          <Icon size={20} aria-hidden />
+        </span>
+        <span className="ticket-row__text">
+          <span className="ticket-row__route">
+            {t.from || '…'}
+            <ArrowRight size={14} aria-label="to" />
+            {t.to || '…'}
+          </span>
+          {facts && <span className="ticket-row__facts">{facts}</span>}
+        </span>
+        <span className="ticket-row__when">
+          <span className="ticket-row__day">
+            {shortDay(t.date)}
+            {twoDays && (
+              <>
+                <ArrowRight size={12} aria-label="to" />
+                {shortDay(t.endDate)}
+              </>
+            )}
+          </span>
+          {times && <span className="ticket-row__time">{times}</span>}
+        </span>
+      </button>
+      <IconButton icon={Pencil} label={`Edit ${ticketTitle(t)}`} onClick={() => onEdit(note)} />
+    </li>
+  );
+}
+
+/** Bus and train tickets: added from the ticket's file, listed by the month they travel in, the latest first. */
+export default function Tickets() {
+  const toast = useToast();
+  const { todayKey } = useClock();
+  const tickets = useLiveQuery(() => db.notes.filter((n) => n.kind === 'ticket' && !n.deletedAt).toArray(), []);
+  const [mode, setMode] = useState('all');
+  const [dialog, setDialog] = useState(null); // { item } or { file, read }
+  const [viewing, setViewing] = useState(null);
+  const [reading, setReading] = useState(false);
+  const [over, setOver] = useState(false);
+  const input = useRef(null);
+
+  const shown = useMemo(() => (tickets || []).filter((n) => mode === 'all' || (n.ticket?.mode || 'other') === mode), [tickets, mode]);
+  const groups = useMemo(() => ticketsByMonth(shown), [shown]);
+  if (!tickets) return <div className="page page--loading" aria-busy="true" />;
+
+  const used = TICKET_MODES.filter((m) => tickets.some((n) => (n.ticket?.mode || 'other') === m.value));
+  const filters = [{ value: 'all', label: 'All', count: tickets.length }, ...TICKET_MODES.filter((m) => m.value === 'bus' || m.value === 'train' || used.includes(m)).map((m) => ({ ...m, icon: MODE_ICONS[m.value] }))];
+  const next = [...tickets].filter((n) => (n.ticket?.endDate || n.ticket?.date || '') >= todayKey).sort((a, b) => `${a.ticket.date}${a.ticket.time}`.localeCompare(`${b.ticket.date}${b.ticket.time}`))[0];
+
+  // Choosing or dropping the ticket's file reads it, then the form shows what was found.
+  const upload = async (file) => {
+    if (!file || reading) return;
+    setReading(true);
+    try {
+      setDialog({ file, read: await readTicketFile(file) });
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const getFile = async (doc) => {
+    const blob = await fileOf(doc, cloudFiles());
+    if (blob) return blob;
+    const { status } = getSyncState();
+    toast.push({
+      message: status === 'off' || status === 'signed-out' ? 'This ticket was added on another device. Sign in to sync in Settings to get it here too.' : "This ticket isn't in the cloud yet. Open Onedesk on the device it was added on.",
+      duration: 6000,
+    });
+    return null;
+  };
+  const openElsewhere = async (doc) => {
+    try {
+      const blob = await getFile(doc);
+      if (!blob) return;
+      if (await openInApp(blob, safeFileName(doc.title))) return;
+      if (await saveFile(blob, safeFileName(doc.title))) toast.success('Saved a copy.');
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+  const saveCopy = async (doc) => {
+    try {
+      const blob = await getFile(doc);
+      if (blob && (await saveFile(blob, safeFileName(doc.title)))) toast.success('Saved a copy.');
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+  const open = (note) => {
+    const doc = asFile(note);
+    if (viewKind(doc)) setViewing(doc);
+    else openElsewhere(doc);
+  };
+  const remove = async (note) => {
+    setDialog(null);
+    try {
+      await deleteTicket(note);
+      toast.push({ message: `"${ticketTitle(note.ticket)}" moved to trash.`, action: { label: 'Undo', onClick: () => restoreTicketWithReminder(note).catch((err) => toast.error(err.message)) } });
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const add = (
+    <Button variant="primary" icon={Plus} disabled={reading} onClick={() => input.current.click()}>
+      {reading ? 'Reading…' : 'Add ticket'}
+    </Button>
+  );
+
+  return (
+    <div
+      className={cx('page page--tickets', over && 'is-dropping')}
+      onDragOver={(e) => {
+        if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget) && setOver(false)}
+      onDrop={(e) => {
+        if (!e.dataTransfer?.files?.length) return;
+        e.preventDefault();
+        setOver(false);
+        upload(e.dataTransfer.files[0]);
+      }}
+    >
+      <PageHeader
+        title="Tickets"
+        subtitle={next ? `Next: ${ticketTitle(next.ticket)}, ${shortDay(next.ticket.date)}` : 'Keep your bus and train tickets in one place'}
+        actions={add}
+      />
+      <input
+        ref={input}
+        type="file"
+        accept={TICKET_ACCEPT}
+        hidden
+        onChange={(e) => {
+          upload(e.target.files[0]);
+          e.target.value = '';
+        }}
+      />
+      {!tickets.length ? (
+        <EmptyState icon={Ticket} title="Add your first ticket" action={add}>
+          Upload the ticket file, a PDF or a picture. Onedesk reads the details and adds a reminder to your Calendar.
+        </EmptyState>
+      ) : (
+        <div className="tickets">
+          <Segmented label="Show" value={mode} onChange={setMode} options={filters} size="sm" />
+          {!groups.length && <p className="tickets__none">No {TICKET_MODES.find((m) => m.value === mode)?.label.toLowerCase()} tickets yet.</p>}
+          {groups.map((g) => (
+            <section key={g.month} className="tickets__month" aria-label={g.label}>
+              <h2 className="tickets__label">{g.label}</h2>
+              <ul className="ticket-list">
+                {g.tickets.map((n) => (
+                  <TicketRow key={n.id} note={n} past={(n.ticket?.endDate || n.ticket?.date || '') < todayKey} onOpen={open} onEdit={(item) => setDialog({ item })} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+      {dialog && <TicketDialog key={dialog.item?.id || 'new'} item={dialog.item} file={dialog.file} read={dialog.read} onClose={() => setDialog(null)} onDelete={remove} />}
+      {viewing && (
+        <FileViewer
+          doc={viewing}
+          docs={shown.map(asFile)}
+          getFile={getFile}
+          onOpenElsewhere={openElsewhere}
+          onSave={saveCopy}
+          onClose={() => setViewing(null)}
+        />
+      )}
+    </div>
+  );
+}

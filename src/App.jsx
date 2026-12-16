@@ -16,6 +16,7 @@ const Notes = lazy(() => import('./pages/Notes'));
 const Meetings = lazy(() => import('./pages/Meetings'));
 const Modules = lazy(() => import('./pages/Modules'));
 const Reminders = lazy(() => import('./pages/Reminders'));
+const Tickets = lazy(() => import('./pages/Tickets'));
 const Calendar = lazy(() => import('./pages/Calendar'));
 const History = lazy(() => import('./pages/History'));
 const Settings = lazy(() => import('./pages/Settings'));
@@ -49,6 +50,7 @@ export default function App() {
                 <Route path="passwords" element={later(<Passwords />)} />
                 <Route path="calendar" element={later(<Calendar />)} />
                 <Route path="reminders" element={later(<Reminders />)} />
+                <Route path="tickets" element={later(<Tickets />)} />
                 <Route path="history" element={later(<History />)} />
                 <Route path="settings" element={later(<Settings />)} />
                 <Route path="*" element={<Navigate to="/" replace />} />
