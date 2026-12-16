@@ -2,7 +2,6 @@ import { AlarmClock, AlarmClockOff, Bell, BellOff, BellRing, Plus, Route, Trash2
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/database';
-import { CalendarTrip } from '../components/calendar/CalendarItems';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -63,6 +62,8 @@ function ReminderRow({ row }) {
   );
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 /** A ticket's trip: its time, the trip as a badge, the day, and the switch of its reminder when it has one. */
 function TripRow({ note, reminder }) {
   const { todayKey } = useClock();
@@ -79,17 +80,17 @@ function TripRow({ note, reminder }) {
     }
   };
   const day = relativeDay(t.date, todayKey);
+  const [, month, date] = t.date.split('-');
+  const arrives = t.endDate && t.endDate !== t.date ? `arrives ${relativeDayInline(t.endDate, todayKey)}${t.endTime ? ` ${formatTime(t.endTime)}` : ''}` : t.endTime ? `arrives ${formatTime(t.endTime)}` : '';
   return (
-    <li className="alarm-row">
+    <li className={cx('alarm-row', !on && 'is-off')}>
       <button type="button" className="alarm-row__open" onClick={() => navigate('/tickets')}>
-        <span className="alarm-row__time">{t.time ? formatTime(t.time) : '–'}</span>
+        <span className="alarm-row__time">{t.time ? formatTime(t.time) : `${MONTHS[Number(month) - 1]} ${Number(date)}`}</span>
         <span className="alarm-row__text">
-          <CalendarTrip note={note} showTime={false} />
+          <span className="alarm-row__title">{route}</span>
           <span className="alarm-row__when">
-            {on ? <Bell size={12} aria-hidden /> : <BellOff size={12} aria-hidden />}
-            {day}
-            {t.endDate && t.endDate !== t.date ? `, arrives ${relativeDayInline(t.endDate, todayKey)}${t.endTime ? ` ${formatTime(t.endTime)}` : ''}` : ''}
-            {on ? '' : ' · no reminder'}
+            {on ? <Bell size={12} role="img" aria-label="Notification" /> : <BellOff size={12} role="img" aria-label="No reminder" />}
+            {[day, arrives].filter(Boolean).join(', ')}
           </span>
         </span>
       </button>
