@@ -1,12 +1,12 @@
 import { useState, useSyncExternalStore } from 'react';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { SignInForm } from './SignInForm';
 import { Cloud, CloudOff, LogOut, RefreshCw } from 'lucide-react';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { Panel } from '../ui/misc';
 import { Button } from '../ui/Button';
-import { Field } from '../ui/Field';
 import { useToast } from '../../context/ToastContext';
-import { getSyncState, signOutOfSync, subscribeSync, syncNow } from '../../sync/syncService';
-import { sendSignInCode, verifySignInCode } from '../../sync/supabase';
+import { getSyncState, signOutAndClear, subscribeSync, syncNow } from '../../sync/syncService';
 
 export const useSyncState = () => useSyncExternalStore(subscribeSync, getSyncState);
 
@@ -21,11 +21,9 @@ function statusLine(s) {
 export function SyncPanel() {
   const sync = useSyncState();
   const toast = useToast();
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [sentTo, setSentTo] = useState(null);
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [unsent, setUnsent] = useState(null); // why signing out had to wait, and how much is waiting
 
   if (!sync.configured) {
     return (
@@ -38,32 +36,15 @@ export function SyncPanel() {
     );
   }
 
-  const run = (fn) => async (e) => {
-    e?.preventDefault();
+  const signOut = async (force = false) => {
     setBusy(true);
-    setError('');
     try {
-      await fn();
+      await signOutAndClear({ force }); // reloads the app when done
     } catch (err) {
-      setError(err.message);
-    } finally {
+      setUnsent(err.message);
       setBusy(false);
     }
   };
-
-  const send = run(async () => {
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new Error('Enter the email address to sign in with.');
-    await sendSignInCode(email);
-    setSentTo(email.trim());
-    setCode('');
-  });
-
-  const verify = run(async () => {
-    if (!/^\d{6,10}$/.test(code.trim())) throw new Error('Enter the code from the email.');
-    await verifySignInCode(sentTo, code);
-    setSentTo(null);
-    toast.success('Signed in. Your tasks and notes will sync to your other devices.');
-  });
 
   if (sync.user) {
     return (
@@ -91,70 +72,45 @@ export function SyncPanel() {
             <Button size="sm" icon={RefreshCw} onClick={() => syncNow()} disabled={sync.status === 'syncing'}>
               Sync now
             </Button>
-            <Button size="sm" variant="ghost" icon={LogOut} onClick={run(signOutOfSync)} disabled={busy}>
+            <Button size="sm" variant="ghost" icon={LogOut} onClick={() => setAsking(true)} disabled={busy}>
               Sign out
             </Button>
           </div>
         </div>
         <p className="hint">
-          Tasks, notes, categories and history sync. Theme and notification switches stay per device. Signing out keeps
-          everything on this device.
+          Everything you add is kept in your account. Theme and notification switches stay per device. Signing out empties
+          this device; sign in again to get it all back.
         </p>
+        {asking && !unsent && (
+          <ConfirmDialog
+            title="Sign out of Onedesk?"
+            message="Everything is saved in your account. This device will be emptied: sign in again, here or anywhere, to get it all back. Excel file links on this computer will need linking again."
+            confirmLabel={busy ? 'Saving…' : 'Sign out'}
+            busy={busy}
+            onConfirm={() => signOut()}
+            onCancel={() => setAsking(false)}
+          />
+        )}
+        {unsent && (
+          <ConfirmDialog
+            title="Not everything is saved yet"
+            message={`${unsent} If you sign out anyway, what hasn't been saved is lost.`}
+            confirmLabel="Sign out anyway"
+            busy={busy}
+            onConfirm={() => signOut(true)}
+            onCancel={() => {
+              setUnsent(null);
+              setAsking(false);
+            }}
+          />
+        )}
       </Panel>
     );
   }
 
   return (
     <Panel id="sync" title="Sync between devices" icon={RefreshCw} tone={2}>
-      {!sentTo ? (
-        <form className="settings-row" onSubmit={send}>
-          <Field
-            label="Email"
-            hint="We email you a sign-in code. No password needed."
-            error={error}
-            addon={
-              <Button type="submit" variant="primary" disabled={busy}>
-                Send code
-              </Button>
-            }
-          >
-            <input
-              className="input"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-            />
-          </Field>
-        </form>
-      ) : (
-        <form className="settings-row" onSubmit={verify}>
-          <Field
-            label={`Code sent to ${sentTo}`}
-            hint="Check your inbox, then enter the code here."
-            error={error}
-            addon={
-              <Button type="submit" variant="primary" disabled={busy}>
-                Sign in
-              </Button>
-            }
-          >
-            <input
-              className="input"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="123456"
-              maxLength={10}
-            />
-          </Field>
-          <Button variant="ghost" onClick={() => setSentTo(null)} disabled={busy}>
-            Use another email
-          </Button>
-        </form>
-      )}
+      <SignInForm onSignedIn={() => toast.success('Signed in. Your tasks and notes will sync to your other devices.')} />
       <p className="hint">
         Sign in with the same email on your phone and laptop to see the same tasks, notes and categories on both. What is
         already on this device is added to your account.

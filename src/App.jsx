@@ -7,6 +7,8 @@ import { ErrorBoundary } from './components/ui/misc';
 import { AppLayout } from './components/layout/AppLayout';
 import Dashboard from './pages/Dashboard';
 import Tasks from './pages/Tasks';
+import SignIn from './pages/SignIn';
+import { useSyncState } from './components/sync/SyncPanel';
 
 // The dashboard and task list load first; the rest (including the rich-text editor) load on demand.
 const Notes = lazy(() => import('./pages/Notes'));
@@ -20,12 +22,21 @@ const Passwords = lazy(() => import('./pages/Passwords'));
 const loading = <div className="page page--loading" aria-busy="true" />;
 const later = (element) => <Suspense fallback={loading}>{element}</Suspense>;
 
+/** Onedesk needs an account: until someone signs in, the sign-in page stands in for the whole app. */
+function AccountGate({ children }) {
+  const sync = useSyncState();
+  if (!sync.configured) return children;
+  if (!sync.ready) return loading;
+  return sync.user ? children : <SignIn />;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
       <ClockProvider>
         <ToastProvider>
           <PlannerProvider>
+            <AccountGate>
             <Routes>
               <Route element={<AppLayout />}>
                 <Route index element={<Dashboard />} />
@@ -41,6 +52,7 @@ export default function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>
+            </AccountGate>
           </PlannerProvider>
         </ToastProvider>
       </ClockProvider>

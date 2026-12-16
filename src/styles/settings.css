@@ -218,3 +218,92 @@
 .update-dialog__progress span.is-unknown {
   opacity: 0.5;
 }
+
+/* The sign-in page, shown until someone signs in. */
+.sign-in {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-5);
+  padding-top: max(var(--space-5), env(safe-area-inset-top));
+  background: var(--bg);
+}
+.sign-in__card {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  animation: table-full-in 0.25s var(--ease, ease-out);
+}
+.sign-in__logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  align-self: center;
+}
+.sign-in__title {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-display, 'Fraunces Variable', serif);
+  font-size: 1.75rem;
+}
+.sign-in__lead {
+  margin: 0 0 var(--space-2);
+  text-align: center;
+  color: var(--text-2);
+}
+.sign-in__note {
+  margin: 0;
+  text-align: center;
+}
+.sign-in-form .field__row {
+  flex-wrap: wrap;
+}
+.sign-in-form .field__row .input {
+  flex: 1 1 200px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sign-in__card {
+    animation: none;
+  }
+}
+
+/* Get the phone app (computer only). */
+.phone-app {
+  display: flex;
+  gap: var(--space-5);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.phone-app__qr {
+  width: 164px;
+  height: 164px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 10px);
+}
+.phone-app__qr img {
+  display: block;
+  width: 148px;
+  height: 148px;
+  image-rendering: pixelated;
+}
+.phone-app__text {
+  flex: 1 1 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.phone-app__text p {
+  margin: 0;
+}

@@ -33,6 +33,7 @@ import { Modal } from '../components/ui/Modal';
 import { REMINDER_PRESETS } from '../utils/taskLogic';
 import { WAKE_PHRASE } from '../utils/voice';
 import { SyncPanel } from '../components/sync/SyncPanel';
+import { PhoneApp } from '../components/settings/PhoneApp';
 import { hasHomeScreen, pinWidget } from '../platform/home';
 import { RELEASES_PAGE } from '../platform/updates';
 
@@ -317,6 +318,8 @@ export default function Settings() {
         </Panel>
 
         <SyncPanel />
+
+        {platform === 'electron' && <PhoneApp />}
 
         <Panel id="appearance" title="Appearance and calendar" icon={Palette} tone={3}>
           <div className="settings-row">

@@ -209,6 +209,16 @@ export async function uploadPendingFiles(store) {
   return sent;
 }
 
+/** How many Documents files still have to go up to the cloud (old versions that never will are left out). */
+export async function pendingFileCount() {
+  let n = 0;
+  for (const saved of await db.files.filter((f) => !f.uploaded).toArray()) {
+    const document = await db.notes.get(saved.id);
+    if (document?.kind === 'document' && (await isCurrent(saved, document))) n += 1;
+  }
+  return n;
+}
+
 /** Lists notes, meetings or tables in a folder; each only once. */
 export function linkItems(folderId, ids) {
   return db.transaction('rw', db.notes, db.activity, async () => {

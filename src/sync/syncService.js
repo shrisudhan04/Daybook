@@ -8,7 +8,10 @@ import { db } from '../db/database';
 import { getMeta, markAllDirty, setMeta, syncOnce } from './engine';
 import { onLocalChange } from './tracking';
 import { signOut as supabaseSignOut, supabase, supabaseFiles, supabaseTransport, syncConfigured, watchRemoteChanges } from './supabase';
-import { uploadPendingFiles } from '../services/documentService';
+import { SYNCED_TABLES } from './tracking';
+import { pendingFileCount, uploadPendingFiles } from '../services/documentService';
+import { scheduleAlerts } from '../platform/alerts';
+import { stopFilling, turnOffFingerprint } from '../platform/vault';
 
 const EVERY_MS = 5 * 60 * 1000;
 const AFTER_LOCAL_CHANGE_MS = 2000;
@@ -16,6 +19,7 @@ const AFTER_REMOTE_CHANGE_MS = 500;
 
 let state = {
   configured: syncConfigured,
+  ready: !syncConfigured, // false until the saved sign-in (if any) has been read
   user: null, // { id, email }
   status: syncConfigured ? 'signed-out' : 'off', // off | signed-out | syncing | synced | offline | error
   lastSyncedAt: null,
@@ -94,9 +98,13 @@ async function begin(user) {
   if (activeUserId === user.id) return; // getSession and the auth event both report the same sign-in
   activeUserId = user.id;
   stopWatching();
-  // Signing in to a different account than last time: send everything on this device to it.
   const previous = await getMeta(db, 'accountId');
-  if (previous !== user.id) {
+  if (previous && previous !== user.id) {
+    // What is on this device belongs to another account: it goes, and this account's data comes down instead.
+    await clearLocalData();
+    await setMeta(db, 'accountId', user.id);
+  } else if (previous !== user.id) {
+    // The first sign-in on this device: what was here before accounts is sent to this account.
     await markAllDirty(db);
     await setMeta(db, 'accountId', user.id);
   }
@@ -145,11 +153,61 @@ export async function startSync() {
       }
     }, 0);
   });
-  const { data } = await client.auth.getSession();
-  if (data.session?.user) await begin(data.session.user);
+  try {
+    const { data } = await client.auth.getSession();
+    if (data.session?.user) await begin(data.session.user);
+  } finally {
+    set({ ready: true });
+  }
 }
 
-/** Signs out on this device. Local data stays; it just stops syncing. */
+/** What on this device hasn't reached the account yet: changed rows, deletes and Documents files. */
+export async function unsentCount() {
+  let n = await db.tombstones.count();
+  for (const table of Object.keys(SYNCED_TABLES)) n += await db.table(table).where('_dirty').equals(1).count();
+  return n + (await pendingFileCount());
+}
+
+/** Empties this device's data (not its theme or layout), without telling the cloud: nothing is deleted there. */
+async function clearLocalData() {
+  await Promise.all(db.tables.map((t) => t.clear()));
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith('daybook-table-view-') || key === 'onedesk-vault-lock-minutes') localStorage.removeItem(key);
+  }
+}
+
+/**
+ * Signs out and empties this device, so the next person to sign in here sees only their own data. Everything is
+ * sent to the account first; if something can't be (offline, say), it throws with `unsent` set and changes nothing,
+ * unless `force` is given. Reloads the app at the end.
+ */
+export async function signOutAndClear({ force = false } = {}) {
+  if (state.user && !force) {
+    await syncNow();
+    while (running) await running;
+    const unsent = await unsentCount();
+    if (unsent || state.status === 'error' || state.status === 'offline') {
+      const err = new Error(
+        unsent
+          ? `${unsent === 1 ? '1 change hasn\'t' : `${unsent} changes haven't`} reached your account yet. Connect to the internet and try again.`
+          : "Couldn't reach your account to save the last changes. Connect to the internet and try again.",
+      );
+      err.unsent = unsent;
+      throw err;
+    }
+  }
+  activeUserId = null;
+  stopWatching();
+  // What the phone keeps outside the database: alarms, the fingerprint key and logins for filling.
+  await scheduleAlerts([]).catch(() => {});
+  await stopFilling().catch(() => {});
+  await turnOffFingerprint().catch(() => {});
+  await supabaseSignOut().catch(() => {});
+  await clearLocalData();
+  window.location.replace('/');
+}
+
+/** Signs out on this device without emptying it (kept for tests and tools; the app uses signOutAndClear). */
 export async function signOutOfSync() {
   activeUserId = null;
   stopWatching();
