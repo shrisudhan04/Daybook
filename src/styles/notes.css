@@ -598,7 +598,7 @@
     font-size: var(--text-xl);
   }
 }
-/* The open meeting filling the whole window, over the menu and the list. */
+/* The open note or meeting filling the whole window, over the menu and the list. */
 .note-pane.is-full {
   position: fixed;
   inset: 0;

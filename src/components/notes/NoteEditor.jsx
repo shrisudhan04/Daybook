@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, CircleAlert, ListTodo, Loader, PenLine, Pin, PinOff, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, CircleAlert, ListTodo, Loader, Maximize2, Minimize2, PenLine, Pin, PinOff, Trash2, X } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useClock } from '../../context/ClockContext';
 import { useToast } from '../../context/ToastContext';
@@ -28,7 +28,7 @@ const onComputer = () => window.matchMedia('(pointer: fine)').matches;
  * Edits one note. Text saves itself 600 ms after you stop typing, and before you switch notes.
  * A new note (isNew) is saved once it has a title or text, and goes away again if it is left empty.
  */
-export function NoteEditor({ note: given, isNew, allTags, onClose }) {
+export function NoteEditor({ note: given, isNew, allTags, onClose, full = false, onFull }) {
   const { settings, tasks, openTaskEditor } = usePlanner();
   const { todayKey } = useClock();
   const toast = useToast();
@@ -134,6 +134,7 @@ export function NoteEditor({ note: given, isNew, allTags, onClose }) {
           {status === 'error' && error ? `: ${error}` : ''}
         </span>
         <span className="note-editor__bar-actions">
+          {onFull && <IconButton tip icon={full ? Minimize2 : Maximize2} label={full ? 'Leave full screen (Esc)' : 'Full screen'} onClick={() => onFull(!full)} />}
           <IconButton
             icon={note.pinned ? PinOff : Pin}
             label={note.pinned ? 'Unpin note' : 'Pin note'}

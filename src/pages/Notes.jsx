@@ -13,12 +13,15 @@ import { newId } from '../utils/cx';
 import { matchesNote, noteExcerpt, noteTitle } from '../utils/notes';
 import { relativeDay, toDayKey } from '../utils/date';
 import { cx, plural } from '../utils/cx';
+import { useFullScreen } from '../hooks/useFullScreen';
 
 export default function Notes() {
   const { notes, settings, loading } = usePlanner();
   const { todayKey } = useClock();
   const [params, setParams] = useSearchParams();
   const selectedId = params.get('id');
+  // The open note can fill the whole window; Esc leaves it.
+  const [full, setFull] = useFullScreen(!!selectedId);
 
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState('all');
@@ -240,9 +243,9 @@ export default function Notes() {
             )}
           </aside>
 
-          <section className="note-pane">
+          <section className={cx('note-pane', full && 'is-full')}>
             {selected ? (
-              <NoteEditor key={selected.id} note={selected} isNew={!saved} allTags={allTags} onClose={() => select(null)} />
+              <NoteEditor key={selected.id} note={selected} isNew={!saved} allTags={allTags} onClose={() => select(null)} full={full} onFull={setFull} />
             ) : selectedId ? (
               <EmptyState
                 icon={SearchX}
