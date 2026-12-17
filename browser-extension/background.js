@@ -28,7 +28,10 @@ async function savedToken() {
 }
 
 async function handle(msg, sender) {
-  const fromPopup = sender.id === chrome.runtime.id && !sender.tab;
+  // The add-on's own page: its toolbar pop-up, or the same page opened in a tab (when the toolbar icon can't be
+  // used, e.g. in a browser an organisation manages). No website can be or open one, so pairing stays safe.
+  const ownPage = (sender.url || '').startsWith(chrome.runtime.getURL(''));
+  const fromPopup = sender.id === chrome.runtime.id && (!sender.tab || ownPage);
   if (msg.type === 'logins') {
     const url = fromPopup ? msg.url : sender.url;
     if (!/^https?:/i.test(url || '')) return { status: 'none' };
