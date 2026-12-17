@@ -11,6 +11,7 @@ import { ModuleSearch } from '../components/modules/ModuleSearch';
 import { StatusBar } from '../components/modules/StatusBar';
 import { TableView } from '../components/modules/TableView';
 import { ExcelLinkBar } from '../components/modules/ExcelLinkBar';
+import { NewSheetDialog } from '../components/modules/NewSheetDialog';
 import { DocumentsView } from '../components/documents/DocumentsView';
 import { Button, IconButton } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/misc';
@@ -150,7 +151,8 @@ export default function Modules() {
   const firstOfFile = (t) => sheetsOf(t)[0] === t;
   const fileTitle = (t) => t.excel.label || t.excel.name.replace(/\.[^.]+$/, '');
   const tabs = kept.filter((t) => !isFile(t) || firstOfFile(t));
-  const currentSheets = current && isFile(current) ? sheetsOf(current) : null;
+  // A linked file's sheets show as tabs under its table, with + for a new sheet; also when it has only one.
+  const currentSheets = current?.excel ? sheetsOf(current) : null;
 
   const removeModule = async () => {
     try {
@@ -290,8 +292,10 @@ export default function Modules() {
               {currentSheets.map((t) => (
                 <button key={t.id} type="button" className={cx('sheet-tab', t === current && 'is-active')} aria-current={t === current ? 'true' : undefined} onClick={() => open(selected.id, t.id)}>
                   {t.title}
+                  {t.excel?.newSheet && <span className="sheet-tab__new" title="Not in the file yet" aria-label="(not in the file yet)" />}
                 </button>
               ))}
+              <IconButton tip size={16} icon={Plus} className="sheet-tab--add" label="New sheet" onClick={() => setDialog('sheet')} />
             </nav>
           )}
         </div>
@@ -349,6 +353,16 @@ export default function Modules() {
       {dialog === 'table' && <NewTableDialog moduleId={selected.id} onClose={close} onAdded={(t) => !t.link && open(selected.id, t.id)} />}
       {dialog === 'upload' && <UploadDialog moduleId={selected.id} onClose={close} onAdded={(t) => open(selected.id, t?.id)} />}
       {dialog === 'rename' && <RenameDialog entry={selected} onClose={close} />}
+      {dialog === 'sheet' && current?.excel && (
+        <NewSheetDialog
+          entry={current}
+          onClose={close}
+          onMade={(t) => {
+            open(selected.id, t.id);
+            toast.success(`Added the sheet "${t.title}".`);
+          }}
+        />
+      )}
       {dialog?.edit && <RenameDialog entry={dialog.edit} onClose={close} />}
     </div>
   );

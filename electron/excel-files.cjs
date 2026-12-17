@@ -4,7 +4,7 @@
  * excel-links.json. Before every write, the file as it was is copied to Onedesk's own "Excel backups" folder
  * (the last 30 copies of each file are kept).
  */
-const { BrowserWindow, dialog, ipcMain } = require('electron');
+const { BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -34,6 +34,22 @@ function setUpExcelFiles({ app, send }) {
         ? 'busy'
         : String(err?.message || err);
 
+  // Open in Excel: the linked file itself, in the program Windows uses for it. Only Excel files that are there;
+  // a file online (OneDrive, SharePoint) opens in Excel on the PC through Excel's own ms-excel: address.
+  ipcMain.handle('excel:open', async (_event, where) => {
+    const target = String(where || '');
+    if (/^https:\/\//i.test(target)) {
+      try {
+        await shell.openExternal(`ms-excel:ofe|u|${target}`);
+      } catch {
+        await shell.openExternal(target);
+      }
+      return '';
+    }
+    if (!/\.xls[xmb]?$/i.test(target)) return 'Only Excel files open this way.';
+    if (!fs.existsSync(target)) return "The Excel file isn't where it was on this PC.";
+    return shell.openPath(target);
+  });
   ipcMain.handle('excel:pick', async (event) => {
     const owner = BrowserWindow.fromWebContents(event.sender);
     const picked = await dialog.showOpenDialog(owner, {

@@ -50,17 +50,23 @@ export const workbookName = () => savedName() || UNSAVED_NAME;
 
 /**
  * Once the workbook has a name (saved, or saved under another one), its tables take it: the file's name, and the
- * label and title that were the old name. Titles typed in Onedesk stay.
+ * label and title that were the old name. Titles typed in Onedesk stay. They also keep where the workbook is (a path
+ * on the PC, or its OneDrive or SharePoint address), for Open in Excel in Onedesk.
  */
 export async function followSavedName(tables) {
   const name = savedName();
   if (!name) return;
+  const url = window.Office.context.document.url || '';
   const { updateNote } = await import('../services/noteService');
   for (const t of tables) {
-    if (!t.excel || t.excel.name === name) continue;
+    if (!t.excel?.addin || (t.excel.name === name && t.excel.addin.url === url)) continue;
     const old = bare(t.excel.name);
     const label = !t.excel.label || t.excel.label === old ? bare(name) : t.excel.label;
-    await updateNote(t.id, { ...(t.title === old ? { title: bare(name) } : {}), excel: { ...t.excel, name, label } });
+    const renamed = t.excel.name !== name;
+    await updateNote(t.id, {
+      ...(renamed && t.title === old ? { title: bare(name) } : {}),
+      excel: { ...t.excel, name, label: renamed ? label : t.excel.label, addin: { ...t.excel.addin, url } },
+    });
   }
 }
 
@@ -122,6 +128,22 @@ export const workbookSource = (() => {
         await ctx.sync();
         if (sheet.isNullObject) throw notFound(name);
         for (const r of cellRuns(patches, formulas)) sheet.getRange(r.address).values = r.values;
+        await ctx.sync();
+      }),
+    /** A sheet made in Onedesk: after the others, its headings in row 1, bold and kept in sight as you scroll. */
+    addSheet: (name, headers) =>
+      run(async (ctx) => {
+        const sheet = ctx.workbook.worksheets.add(name);
+        const [first] = cellRuns(
+          headers.map((text, c) => ({ r: 0, c, text })),
+          new Set(),
+        );
+        if (first) {
+          const range = sheet.getRange(first.address);
+          range.values = first.values;
+          range.format.font.bold = true;
+          sheet.freezePanes.freezeRows(1);
+        }
         await ctx.sync();
       }),
   };

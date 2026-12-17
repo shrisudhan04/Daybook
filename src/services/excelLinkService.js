@@ -12,6 +12,7 @@ import { updateNote } from './noteService';
 import { addTables } from './moduleService';
 import { thisDevice } from './documentService';
 import { linkFromImport, syncBytes } from '../utils/excelLink';
+import { newSheetShape } from './newSheet';
 import { newId } from '../utils/cx';
 
 const desktop = typeof window !== 'undefined' ? window.daybookDesktop?.excel : undefined;
@@ -29,6 +30,9 @@ const PROBLEMS = {
   busy: 'The Excel file is open in Excel on the PC, so changes from Onedesk wait until it is closed.',
   'not-allowed': 'Choose the Excel file again on the PC to keep it linked.',
 };
+
+/** Where the file a table is linked to is on this PC, or null when it isn't linked here. */
+export const linkedPath = async (id) => (await db.meta.get(metaKey(id)))?.value?.path || null;
 
 /** Opens the Open dialog and reads the chosen file: { path, name, bytes, mtime, sheets: [{ name, found }] }, or null. */
 export async function chooseExcelFile() {
@@ -119,11 +123,32 @@ async function runOne(listed) {
     return;
   }
   running.add(listed.id);
-  const note = await db.notes.get(listed.id);
+  let note = await db.notes.get(listed.id);
   try {
     if (!note?.excel || note.deletedAt) return;
-    const saved = (await db.meta.get(metaKey(note.id)))?.value;
+    let saved = (await db.meta.get(metaKey(note.id)))?.value;
+    // A tab made in Onedesk (services/newSheet), maybe on the phone: it reaches the file its other tabs use on this PC.
+    if (!saved && note.excel.newSheet && note.excel.group) {
+      const tabs = await db.notes.filter((n) => n.kind === 'table' && !n.deletedAt && n.excel?.group === note.excel.group && n.id !== note.id).toArray();
+      for (const t of tabs) {
+        const other = (await db.meta.get(metaKey(t.id)))?.value;
+        if (other?.path) {
+          saved = { path: other.path, link: { cols: newSheetShape(note.table).cols, rows: {} }, mtime: null, noteAt: null };
+          break;
+        }
+      }
+    }
     if (!saved) return;
+    if (note.excel.newSheet) {
+      const made = await addSheetToFile(note, saved);
+      if (made.error) return setProblem(note, made.error);
+      if (made.again) {
+        again.add(note.id);
+        return undefined;
+      }
+      note = made.note;
+      saved = made.saved;
+    }
     const info = await desktop.stat(saved.path);
     if (info.error) return setProblem(note, PROBLEMS[info.error] || info.error);
     if (info.mtime === saved.mtime && note.updatedAt === saved.noteAt && !note.excel.problem) return;
@@ -187,6 +212,43 @@ async function runOne(listed) {
     running.delete(listed.id);
     if (again.delete(listed.id)) setTimeout(check, 500);
   }
+}
+
+/**
+ * Puts a tab made in Onedesk into the file on this PC as a new sheet, with the table's column names in row 1 (when
+ * the file doesn't have it yet), and remembers the file for the tab. Returns { note, saved }, { again: true } when the
+ * file or the tab changed meanwhile, or { error }.
+ */
+async function addSheetToFile(note, saved) {
+  const file = await desktop.read(saved.path);
+  if (file.error) return { error: PROBLEMS[file.error] || file.error };
+  const [{ readWorkbook }, { addSheet }] = await Promise.all([import('../utils/xlsx'), import('../utils/xlsxPatch')]);
+  const bytes = new Uint8Array(file.bytes);
+  const there = readWorkbook(bytes).some((s) => s.name.toLowerCase() === note.excel.sheet.toLowerCase());
+  if (!there) {
+    let out;
+    try {
+      out = addSheet(bytes, note.excel.sheet, newSheetShape(note.table).headers);
+    } catch (err) {
+      return { error: err.message };
+    }
+    const wrote = await desktop.write(saved.path, out, file.mtime);
+    if (wrote.error === 'changed') return { again: true };
+    if (wrote.error) {
+      setTimeout(check, BUSY_RETRY_MS);
+      return { error: PROBLEMS[wrote.error] || `The Excel file couldn't be saved: ${wrote.error}` };
+    }
+  }
+  const next = await db.transaction('rw', db.notes, db.activity, async () => {
+    const fresh = await db.notes.get(note.id);
+    if (!fresh || fresh.updatedAt !== note.updatedAt) return null;
+    return updateNote(note.id, { excel: { ...note.excel, newSheet: false, problem: null } });
+  });
+  if (!next) return { again: true };
+  // mtime null: the file is read again in this round, with its new sheet.
+  const kept = { ...saved, mtime: null, noteAt: null };
+  await db.meta.put({ key: metaKey(note.id), value: kept });
+  return { note: next, saved: kept };
 }
 
 /**

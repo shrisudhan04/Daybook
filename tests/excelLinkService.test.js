@@ -32,6 +32,7 @@ let svc;
 let db;
 let modules;
 let tables;
+let linkedId;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const sheetText = (r, c) => readWorkbook(disk.bytes).find((s) => s.name === 'Points').rows[r]?.[c]?.text ?? '';
 
@@ -51,6 +52,7 @@ describe('the Windows app keeping a table and its Excel file matched', () => {
     const file = await svc.chooseExcelFile();
     expect(file.sheets.map((s) => s.name)).toEqual(['Other', 'Points']);
     const entry = await svc.createLinkedTable(module.id, file, 'Points', { title: 'Points' });
+    linkedId = entry.id;
     expect(entry.excel).toMatchObject({ name: 'Points.xlsx', sheet: 'Points' });
     await wait(1200);
     expect(disk.writes).toBe(0);
@@ -89,5 +91,28 @@ describe('the Windows app keeping a table and its Excel file matched', () => {
     const writes = disk.writes;
     await svc.check();
     expect(disk.writes).toBe(writes);
+  });
+
+  it('adds a sheet made in Onedesk to the file, then carries its rows, and opens the file', async () => {
+    const { addSheetTab } = await import('../src/services/newSheet');
+    const made = await addSheetTab(linkedId, 'Made-up extra', { sameColumns: false });
+    expect(made.excel).toMatchObject({ sheet: 'Made-up extra', newSheet: true });
+    await svc.check();
+    await wait(700);
+    await svc.check();
+    const sheetOf = () => readWorkbook(disk.bytes).find((s) => s.name === 'Made-up extra');
+    expect(sheetOf().rows[0].map((c) => c?.text)).toEqual(['Item', 'Status', 'Remarks']);
+    expect((await db.notes.get(made.id)).excel.newSheet).toBe(false);
+    // The other sheets are still there, and the new tab isn't taken for a sheet added in Excel.
+    expect(readWorkbook(disk.bytes).map((s) => s.name)).toEqual(['Other', 'Points', 'Made-up extra']);
+    const row = await modules.addRow(made.id);
+    await modules.setCell(made.id, row.id, made.table.columns[0].id, 'Made-up new row');
+    await svc.check();
+    await wait(700);
+    await svc.check();
+    expect(sheetOf().rows[1]?.[0]?.text).toBe('Made-up new row');
+    const inModule = await db.notes.filter((n) => n.kind === 'table' && n.moduleId === made.moduleId && !n.deletedAt).toArray();
+    expect(inModule.filter((t) => t.excel?.sheet === 'Made-up extra')).toHaveLength(1);
+    expect(await svc.linkedPath(made.id)).toBe('C:/OneDrive/Points.xlsx');
   });
 });

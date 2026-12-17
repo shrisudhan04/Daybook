@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('daybookDesktop', {
     read: (file) => ipcRenderer.invoke('excel:read', String(file)),
     write: (file, bytes, mtime) => ipcRenderer.invoke('excel:write', String(file), bytes, String(mtime)),
     backups: (file) => ipcRenderer.invoke('excel:backups', String(file)),
+    /** Opens the linked file in Excel: a path on this PC or an https address. Resolves with an error message, or ''. */
+    open: (where) => ipcRenderer.invoke('excel:open', String(where)),
     watch: (files) => ipcRenderer.invoke('excel:watch', files.map(String)),
     onChanged(callback) {
       const handler = (_event, file) => callback(file);

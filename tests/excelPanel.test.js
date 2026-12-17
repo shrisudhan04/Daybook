@@ -37,9 +37,11 @@ function sheetObject(sheet) {
         numberFormat: grid.map((r) => r.map(() => 'General')),
       };
     },
+    freezePanes: { freezeRows: (n) => (sheet.frozen = n) },
     getRange(address) {
       const [, l, t] = /^([A-Z]+)(\d+)/.exec(address);
       return {
+        format: { font: {} },
         set values(values) {
           book.writes.push(address);
           values.forEach((line, i) =>
@@ -84,6 +86,12 @@ globalThis.window = {
               return book.sheets.map((s, i) => ({ name: s.name, visibility: s.visibility, position: i }));
             },
             getItemOrNullObject: (name) => sheetObject(book.sheets.find((s) => s.name === name)),
+            add: (name) => {
+              const sheet = { name, visibility: 'Visible', rows: [] };
+              book.sheets.push(sheet);
+              book.onChanged.forEach((h) => h({}));
+              return sheetObject(sheet);
+            },
             onChanged: { add: (h) => book.onChanged.push(h) },
             onAdded: { add: (h) => book.onChanged.push(h) },
           },
@@ -168,6 +176,27 @@ describe('the Onedesk panel in Excel', () => {
     const again = await import('../src/addin/excelWorkbook');
     await again.workbookSource.watch(() => {});
     expect((await again.workbookSource.version()).tag).not.toBe(before);
+  });
+
+  it('adds a sheet made in Onedesk to the workbook, then carries its rows', async () => {
+    const { addSheetTab, newSheetProblem } = await import('../src/services/newSheet');
+    const first = await db.notes.get(id);
+    expect(await newSheetProblem(first, 'points')).toMatch(/already has a sheet/);
+    const made = await addSheetTab(id, 'Made-up extra', { sameColumns: true });
+    expect(made.excel).toMatchObject({ sheet: 'Made-up extra', newSheet: true, group: (await db.notes.get(id)).excel.group });
+    expect(made.table.columns.map((c) => c.name)).toEqual(first.table.columns.map((c) => c.name));
+    expect(made.table.rows).toEqual([]);
+    await wb.workbookLinks.check();
+    const sheet = book.sheets.find((x) => x.name === 'Made-up extra');
+    expect(sheet.rows[0]).toEqual(first.table.columns.map((c) => c.name));
+    expect(sheet.frozen).toBe(1);
+    expect((await db.notes.get(made.id)).excel.newSheet).toBe(false);
+    // A row added in Onedesk goes into the new sheet.
+    const rowId = await modules.addRow(made.id);
+    await modules.setCell(made.id, typeof rowId === 'string' ? rowId : rowId.id, made.table.columns[0].id, 'Made-up new row');
+    await wb.workbookLinks.check();
+    await wb.workbookLinks.check();
+    expect(sheet.rows[1]?.[0]).toBe('Made-up new row');
   });
 
   it('says when the workbook was never saved, and its tables take its name once it is', async () => {

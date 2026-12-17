@@ -3253,3 +3253,16 @@ body.has-full-view {
     gap: var(--space-1);
   }
 }
+
+/* + for a new sheet at the end of a linked file's sheet tabs, and the dot on one not yet in the file. */
+.sheet-tab--add {
+  align-self: center;
+  margin-left: var(--space-1);
+}
+.sheet-tab__new {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.6;
+}

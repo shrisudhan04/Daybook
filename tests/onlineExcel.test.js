@@ -44,6 +44,12 @@ async function graph(url, init = {}) {
   }
   if (u.startsWith('/v1.0/shares/')) return json({ id: 'i1', name: 'Made-up plan.xlsx', parentReference: { driveId: 'd1' }, file: {} });
   if (u === '/v1.0/drives/d1/items/i1') return json({ cTag: `c${file.cTag}`, name: 'Made-up plan.xlsx', lastModifiedDateTime: file.modified });
+  if (u.endsWith('/workbook/worksheets/add') && init.method === 'POST') {
+    const { name } = JSON.parse(init.body);
+    file.sheets.push({ name, visibility: 'Visible', rows: [] });
+    changed();
+    return json({ name });
+  }
   if (u.endsWith('/workbook/worksheets')) return json({ value: file.sheets.map((s, i) => ({ name: s.name, visibility: s.visibility, position: i })) });
   const m = /worksheets\('(.+)'\)\/(usedRange\(valuesOnly=true\)|range\(address='([A-Z]+)(\d+):([A-Z]+)(\d+)'\))$/.exec(u);
   const sheet = m && file.sheets.find((s) => s.name === m[1].replace(/''/g, "'"));
@@ -165,6 +171,18 @@ describe('a table linked to an Excel file online', () => {
     await svc.check();
     await wait(1200);
     expect((await group(gid)).map((t) => t.excel.sheet)).toEqual(['Points', 'Extra']);
+  });
+
+  it('adds a sheet made in Onedesk to the file online, with its headings', async () => {
+    const { addSheetTab } = await import('../src/services/newSheet');
+    const [first] = await group(gid);
+    const made = await addSheetTab(first.id, 'Made-up online', { sameColumns: true });
+    await svc.check();
+    await wait(300);
+    const sheet = file.sheets.find((x) => x.name === 'Made-up online');
+    expect(sheet?.rows[0]).toEqual(first.table.columns.map((c) => c.name));
+    expect((await db.notes.get(made.id)).excel.newSheet).toBe(false);
+    expect((await group(gid)).map((t) => t.excel.sheet)).toEqual(['Points', 'Extra', 'Made-up online']);
   });
 
   it('is kept up to date by one device; another takes over only after it has gone quiet', async () => {

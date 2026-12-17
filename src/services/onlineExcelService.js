@@ -81,6 +81,11 @@ function graphSource(online) {
         if (failed) throw problemOf(failed.status, failed.body);
       }
     },
+    /** A sheet made in Onedesk: added after the others, then its headings written in row 1. */
+    async addSheet(name, headers) {
+      await graph(`${itemPath(online)}/workbook/worksheets/add`, { method: 'POST', body: { name } });
+      if (headers.length) await this.writeCells(name, headers.map((text, c) => ({ r: 0, c, text })), new Set());
+    },
   };
 }
 

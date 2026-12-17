@@ -7,7 +7,23 @@ import { openLink } from '../../platform/files';
 import { updateNote } from '../../services/noteService';
 import { useToast } from '../../context/ToastContext';
 import { thisDevice } from '../../services/documentService';
-import { check, unlinkExcel } from '../../services/excelLinkService';
+import { check, linkedPath, unlinkExcel } from '../../services/excelLinkService';
+
+const desktopExcel = typeof window !== 'undefined' ? window.daybookDesktop?.excel : undefined;
+
+/**
+ * Opens the linked file itself in Excel: on the PC in Excel there (a file on the PC, or one online through Excel's
+ * own address), elsewhere an online file in the browser or the Excel app. Resolves with what went wrong, or ''.
+ */
+async function openInExcel(where) {
+  if (!where) return 'Onedesk doesn’t know where this file is yet.';
+  if (desktopExcel?.open) return (await desktopExcel.open(where)) || '';
+  if (/^https:\/\//i.test(where)) {
+    await openLink(where);
+    return '';
+  }
+  return 'This file is on your PC. Open it there, or from Onedesk on that PC.';
+}
 
 const since = (iso) => {
   if (!iso) return '';
@@ -64,7 +80,7 @@ function OnlineBar({ entry }) {
       </p>
       {account === null && <IconButton tip size={16} icon={LogIn} label="Sign in with Microsoft" onClick={signIn} />}
       {here && account && <IconButton tip size={16} icon={RefreshCw} label="Check the file now" onClick={() => checkOnline()} />}
-      <IconButton tip size={16} icon={ExternalLink} label="Open in Excel" onClick={() => openLink(online.url)} />
+      <IconButton tip size={16} icon={ExternalLink} label="Open in Excel" onClick={() => openInExcel(online.url).then((p) => p && toast.error(p))} />
       <IconButton tip size={16} icon={Unlink} label="Unlink from the Excel file" onClick={unlink} />
     </div>
   );
@@ -102,6 +118,17 @@ function PanelBar({ entry }) {
           </span>
         )}
       </p>
+      <IconButton
+        tip
+        size={16}
+        icon={ExternalLink}
+        label="Open in Excel"
+        onClick={() =>
+          entry.excel.addin.url
+            ? openInExcel(entry.excel.addin.url).then((p) => p && toast.error(p))
+            : toast.push({ message: 'Open the workbook once in Excel with the Onedesk panel, so Onedesk learns where it is. Then this button opens it.', duration: 7000 })
+        }
+      />
       <IconButton tip size={16} icon={Unlink} label="Unlink from the Excel file" onClick={unlink} />
     </div>
   );
@@ -116,12 +143,14 @@ export function ExcelLinkBar({ entry }) {
 function PcBar({ entry }) {
   const toast = useToast();
   const [here, setHere] = useState(false);
+  const [path, setPath] = useState(null);
   const [, tick] = useState(0);
   useEffect(() => {
     thisDevice().then((id) => setHere(id === entry.excel.device));
+    linkedPath(entry.id).then(setPath);
     const t = setInterval(() => tick((n) => n + 1), 30000);
     return () => clearInterval(t);
-  }, [entry.excel.device]);
+  }, [entry.excel.device, entry.id]);
   const { name, sheet, problem, syncedAt } = entry.excel;
   const unlink = () =>
     unlinkExcel(entry.id)
@@ -146,6 +175,7 @@ function PcBar({ entry }) {
         )}
       </p>
       {here && <IconButton tip size={16} icon={RefreshCw} label="Check the file now" onClick={() => check()} />}
+      {path && <IconButton tip size={16} icon={ExternalLink} label="Open in Excel" onClick={() => openInExcel(path).then((p) => p && toast.error(p))} />}
       <IconButton tip size={16} icon={Unlink} label="Unlink from the Excel file" onClick={unlink} />
     </div>
   );

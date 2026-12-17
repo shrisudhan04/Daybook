@@ -8,6 +8,7 @@
  *     listSheets(): [{ name, hidden }]
  *     readSheet(name): a sheet as sheetFromRange gives it
  *     writeCells(name, patches, formulas): writes what came from the app, leaving formula cells alone
+ *     addSheet(name, headers): adds a sheet after the others, with headers in its first row
  *   }
  *
  * One runner keeps a file up to date at a time, its "home" (note.excel.device). It says it is still there every few
@@ -25,6 +26,7 @@ import { updateNote } from './noteService';
 import { addTables } from './moduleService';
 import { thisDevice } from './documentService';
 import { linkFromImport, syncWithFile } from '../utils/excelLink';
+import { newSheetShape } from './newSheet';
 import { newId } from '../utils/cx';
 
 const CHECK_EVERY_MS = 20000;
@@ -109,6 +111,19 @@ export function createSheetLinks({ key, matches, sourceFor, canRun = async () =>
     if (!note?.excel || !matches(note) || note.deletedAt) return;
     const saved = (await db.meta.get(metaKey(note.id)))?.value;
     if (!changed && saved && saved.noteAt === note.updatedAt && !note.excel.problem) return;
+
+    // A tab made in Onedesk (services/newSheet): its sheet goes into the file first.
+    if (note.excel.newSheet) {
+      const there = (await source.listSheets()).some((s) => s.name.toLowerCase() === note.excel.sheet.toLowerCase());
+      if (!there) await source.addSheet(note.excel.sheet, newSheetShape(note.table).headers);
+      const next = await db.transaction('rw', db.notes, db.activity, async () => {
+        const fresh = await db.notes.get(note.id);
+        if (!fresh || fresh.updatedAt !== note.updatedAt) return null;
+        return updateNote(note.id, { excel: { ...note.excel, newSheet: false } });
+      });
+      if (!next) return again();
+      note = next;
+    }
 
     const now = new Date().toISOString();
     const sheet = await source.readSheet(note.excel.sheet);

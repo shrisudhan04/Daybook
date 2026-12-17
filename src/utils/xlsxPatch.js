@@ -169,3 +169,83 @@ export function patchWorkbook(bytes, sheetName, patches) {
   files[path] = strToU8(out);
   return { bytes: zipSync(files, { level: 6 }), skipped };
 }
+
+/** Excel's rules for a sheet's name. Returns why `name` can't be one, or '' when it can. `taken`: names in use. */
+export function sheetNameProblem(name, taken = []) {
+  const n = (name || '').trim();
+  if (!n) return 'Give the sheet a name.';
+  if (n.length > 31) return 'A sheet name can be at most 31 characters long.';
+  if (/[:\\/?*[\]]/.test(n)) return 'A sheet name can’t have : \\ / ? * [ or ] in it.';
+  if (/^'|'$/.test(n)) return 'A sheet name can’t start or end with an apostrophe.';
+  if (/^history$/i.test(n)) return '"History" is a name Excel keeps for itself.';
+  if (taken.some((t) => t.toLowerCase() === n.toLowerCase())) return `The file already has a sheet called "${n}".`;
+  return '';
+}
+
+/**
+ * Adds a sheet called `name` after the others, with `headers` in its first row (kept in sight as you scroll), and leaves the
+ * rest of the workbook as it was. Throws when a sheet of that name is there already.
+ */
+export function addSheet(bytes, name, headers = []) {
+  const files = unzipSync(bytes);
+  const bookPath = Object.keys(files).find((n) => /(^|\/)workbook\.xml$/.test(n));
+  if (!bookPath) throw new Error("This file isn't an Excel workbook.");
+  const folder = bookPath.slice(0, bookPath.lastIndexOf('/') + 1);
+  const relsPath = `${folder}_rels/workbook.xml.rels`;
+  let book = strFromU8(files[bookPath]);
+  let rels = strFromU8(files[relsPath] || new Uint8Array());
+  const decode = (s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+  const sheets = [...book.matchAll(/<(\w+:)?sheet\b([^>]*?)\/?>/g)];
+  const taken = sheets.map((m) => decode(attr(m[2], 'name') || ''));
+  const problem = sheetNameProblem(name, taken);
+  if (problem) throw new Error(problem);
+  if (!/<Relationships\b/.test(rels)) throw new Error("This workbook's sheets can't be read.");
+
+  // A part name and ids nothing else uses.
+  let n = 1;
+  while (files[`${folder}worksheets/sheet${n}.xml`]) n += 1;
+  const part = `worksheets/sheet${n}.xml`;
+  const ids = new Set([...rels.matchAll(/\sId\s*=\s*"([^"]*)"/g)].map((m) => m[1]));
+  let r = 1;
+  while (ids.has(`rId${r}`)) r += 1;
+  const relId = `rId${r}`;
+  const sheetId = Math.max(0, ...sheets.map((m) => Number(attr(m[2], 'sheetId')) || 0)) + 1;
+
+  // The sheet: the headings in row 1, written as text.
+  const cells = headers.map((h, c) => cellXml(`${columnLetter(c)}1`, undefined, { text: h, type: 'text' })).join('');
+  const last = headers.length ? `${columnLetter(headers.length - 1)}1` : 'A1';
+  files[`${folder}${part}`] = strToU8(
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      `<dimension ref="A1:${last}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
+      `<sheetFormatPr defaultRowHeight="15"/><sheetData>${headers.length ? `<row r="1">${cells}</row>` : ''}</sheetData></worksheet>`,
+  );
+
+  // The workbook lists it, its relationships point at it, and the package says what kind of part it is.
+  const ns = sheets[0]?.[1] || '';
+  const entry = `<${ns}sheet name="${escapeXml(name.trim())}" sheetId="${sheetId}" r:id="${relId}"/>`;
+  if (/<(\w+:)?sheets\b[^>]*\/>/.test(book)) book = book.replace(/<((\w+:)?sheets)\b([^>]*)\/>/, `<$1$3>${entry}</$1>`);
+  else book = book.replace(/<\/((\w+:)?sheets)>/, `${entry}</$1>`);
+  // The workbook may name the relationships namespace differently; the sheet entry uses r: as Excel does.
+  if (!/xmlns:r\s*=/.test(book)) book = book.replace(/<((\w+:)?workbook)\b/, '<$1 xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"');
+  files[bookPath] = strToU8(book);
+  rels = rels.replace(
+    /<\/Relationships>/,
+    `<Relationship Id="${relId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="${part}"/></Relationships>`,
+  );
+  files[relsPath] = strToU8(rels);
+  const typesPath = '[Content_Types].xml';
+  if (files[typesPath]) {
+    const types = strFromU8(files[typesPath]);
+    const partName = `/${folder}${part}`;
+    if (!types.includes(`PartName="${partName}"`))
+      files[typesPath] = strToU8(
+        types.replace(
+          /<\/Types>/,
+          `<Override PartName="${partName}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
+        ),
+      );
+  }
+  // A list of sheet titles some programs keep in docProps/app.xml is left alone: Excel rebuilds it when it saves.
+  return zipSync(files, { level: 6 });
+}
