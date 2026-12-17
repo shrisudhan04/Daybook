@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { addDays, addMonths, addWeeks, endOfWeek, format, startOfWeek } from 'date-fns';
 import { Bell, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
@@ -39,6 +39,17 @@ export default function Calendar() {
   // A reminder of its own opens in the reminder editor, a task's in the task editor.
   const openItem = (t) => (t?.kind === 'reminder' ? openReminder(t.id) : openTaskEditor(t));
   const { now, todayKey } = useClock();
+  // On a computer the month and the day's list below it fill the window exactly: the space left under the toolbar.
+  const fitRef = useRef(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = fitRef.current;
+      if (el) el.style.setProperty('--cal-top', `${Math.round(el.getBoundingClientRect().top + window.scrollY)}px`);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  });
   const toast = useToast();
   const [view, setViewState] = useState(readSaved);
   const [cursor, setCursor] = useState(todayKey);
@@ -142,7 +153,7 @@ export default function Calendar() {
       </div>
 
       {view === 'month' && (
-        <div className="cal-month-layout">
+        <div className="cal-month-layout" ref={fitRef}>
           <div ref={swipe} className="cal-swipe">
           <MonthView
             cursor={cursor}

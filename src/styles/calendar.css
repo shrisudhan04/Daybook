@@ -695,3 +695,95 @@
   flex-direction: column;
   gap: 2px;
 }
+
+/* Month view on a computer: the day's list goes below the month, and the two fill the window without scrolling. */
+@media (min-width: 1081px) and (min-height: 600px) {
+  .cal-month-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    height: calc(100dvh - var(--cal-top, 180px) - 52px); /* less the page's own bottom space */
+    min-height: 360px;
+    align-items: stretch;
+  }
+  .cal-month-layout > .cal-swipe {
+    min-height: 0;
+    display: flex;
+  }
+  .cal-month-layout .month {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .cal-month-layout .month__grid {
+    flex: 1;
+    min-height: 0;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+  .cal-month-layout .month__cell {
+    overflow: hidden;
+    padding: 4px 6px;
+  }
+  .cal-month-layout .month__cell-head {
+    min-height: 22px;
+  }
+  /* The day's list: a short band, the date and buttons on the left, what's on that day beside them. */
+  .cal-month-layout .agenda {
+    position: relative; /* keeps everything inside it, hidden labels too, within its own scroll */
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    grid-auto-flow: row dense;
+    align-items: start;
+    column-gap: var(--space-5);
+    row-gap: var(--space-2);
+    max-height: 26dvh;
+    overflow: auto;
+    padding: var(--space-3) var(--space-4);
+  }
+  .cal-month-layout .agenda > * {
+    grid-column: 2;
+  }
+  /* The date, Add and Open day view stay put while the tasks beside them scroll. */
+  .cal-month-layout .agenda > .agenda__header {
+    grid-column: 1;
+    grid-row: 1;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+  }
+  .cal-month-layout .agenda > .btn {
+    grid-column: 1;
+    grid-row: 2;
+    position: sticky;
+    top: 84px;
+  }
+  .cal-month-layout .agenda .empty {
+    padding: 0;
+    align-items: flex-start;
+    text-align: left;
+    gap: 2px;
+  }
+  .cal-month-layout .agenda .empty__icon {
+    display: none;
+  }
+  .cal-month-layout .agenda__header h3 {
+    font-size: var(--text-base);
+  }
+}
+
+/* Trips in the month grid: the icon and departure time on a computer, only the icon on a phone. */
+.cal-trip.is-compact {
+  padding: 2px 8px 2px 6px;
+}
+@media (max-width: 720px) {
+  .month__items .cal-trip.is-compact {
+    padding: 2px;
+    min-height: 0;
+    border-radius: 6px;
+    align-self: center;
+  }
+  .month__items .cal-trip.is-compact .cal-task__time {
+    display: none;
+  }
+}

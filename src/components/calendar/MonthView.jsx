@@ -75,7 +75,7 @@ export function MonthView({ cursor, index, now, todayKey, weekStartsOn, selected
               </div>
               <div className="month__items">
                 {trips.slice(0, MAX_VISIBLE).map((n) => (
-                  <CalendarTrip key={`t-${n.id}`} note={n} />
+                  <CalendarTrip key={`t-${n.id}`} note={n} compact />
                 ))}
                 {tasks.slice(0, room).map((t) => (
                   <CalendarTask key={t.id} task={t} now={now} onOpen={onOpen} />

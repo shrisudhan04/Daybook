@@ -118,15 +118,16 @@ export function dropTarget(onDropTask, setOver, key) {
 const TRIP_ICONS = { bus: Bus, train: TrainFront, flight: Plane };
 
 /** A ticket's trip, as plain text: the kind of ticket, the time it leaves and the route. Not a task. */
-export function CalendarTrip({ note, showTime = true }) {
+/** A trip as a badge. `compact` (the month grid): only its icon and departure time; the route is in its tooltip. */
+export function CalendarTrip({ note, showTime = true, compact = false }) {
   const t = note.ticket;
   const Icon = TRIP_ICONS[t.mode] || Ticket;
   const route = [t.from, t.to].filter(Boolean).join(' → ');
   return (
-    <span className={`cal-trip is-${t.mode || 'other'}`} title={`${route}${t.time ? ` at ${formatTime(t.time)}` : ''}`}>
+    <span className={`cal-trip is-${t.mode || 'other'}${compact ? ' is-compact' : ''}`} title={`${route}${t.time ? ` at ${formatTime(t.time)}` : ''}`} aria-label={compact ? `${route}${t.time ? ` at ${formatTime(t.time)}` : ''}` : undefined}>
       <Icon size={12} aria-hidden />
       {showTime && t.time && <span className="cal-task__time">{formatTime(t.time).replace(':00', '')}</span>}
-      <span className="cal-task__title">{route}</span>
+      {!compact && <span className="cal-task__title">{route}</span>}
     </span>
   );
 }
