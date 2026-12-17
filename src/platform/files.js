@@ -72,3 +72,49 @@ export async function openLink(url) {
   window.open(url, '_blank', 'noopener');
   return undefined;
 }
+
+/**
+ * The Share button: hands a file to the system's own Share window: the phone's Share screen on
+ * Android, Windows' Share window in the Windows app, the browser's where it has one. Resolves
+ * false when you closed it without sharing, true otherwise; throws with a message when it can't.
+ */
+export async function shareFile(blob, name, title = name) {
+  if (files) {
+    await files.share({ title, name, type: blob.type, data: await toBase64(blob) });
+    return true;
+  }
+  if (desktop?.shareFile) return desktopAnswer(await desktop.shareFile(name, await blob.arrayBuffer(), title));
+  const file = new File([blob], name, { type: blob.type });
+  if (!navigator.canShare?.({ files: [file] })) throw new Error('This browser has no Share window. Save a copy and send that instead.');
+  return browserShare({ files: [file], title });
+}
+
+/** Shares text (a login's details) the same way as shareFile. */
+export async function shareText(text, title = 'Onedesk') {
+  if (files) {
+    await files.share({ title, text });
+    return true;
+  }
+  if (desktop?.shareText) return desktopAnswer(await desktop.shareText(text, title));
+  if (!navigator.share) throw new Error('This browser has no Share window.');
+  return browserShare({ text, title });
+}
+
+/** Whether there is a Share window here at all (phones, Windows, and browsers with one). */
+export const canShare = () => Boolean(files || desktop?.shareFile || (typeof navigator !== 'undefined' && navigator.share));
+
+function desktopAnswer(answer) {
+  if (answer === 'shared') return true;
+  if (answer === 'closed') return false;
+  throw new Error(answer);
+}
+
+async function browserShare(data) {
+  try {
+    await navigator.share(data);
+    return true;
+  } catch (err) {
+    if (err?.name === 'AbortError') return false;
+    throw err;
+  }
+}

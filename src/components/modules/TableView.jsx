@@ -21,7 +21,7 @@ import { Popup } from '../ui/Popup';
 import { Select } from '../ui/Select';
 import { ColumnMenu, SortFilterDialog } from './ColumnMenu';
 import { ColumnsDialog } from './ColumnsDialog';
-import { ExportButton } from './ExportButton';
+import { ExportButton, ShareExcelButton } from './ExportButton';
 import { FindReplace } from './FindReplace';
 import { ImportDialog } from './ImportDialog';
 import { RenameDialog } from './ModuleDialogs';
@@ -376,6 +376,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
           <IconButton tip size={18} icon={Columns3} label="Columns and statuses" onClick={() => setDialog('columns')} />
           <IconButton tip size={18} icon={FileUp} label="Import Excel into this table" onClick={() => setDialog('import')} />
           <ExportButton tables={[entry]} name={entry.title} label="Export this table to Excel" />
+          <ShareExcelButton tables={[entry]} name={entry.title} label="Share this table as an Excel file" />
           <IconButton tip size={18} icon={Pencil} label="Edit table title" onClick={() => setDialog('rename')} />
           <IconButton tip size={18} icon={Trash2} tone="danger" label="Delete table" onClick={removeTable} />
         </div>

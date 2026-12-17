@@ -115,6 +115,51 @@ public class FilesPlugin extends Plugin {
         }
     }
 
+    /**
+     * The Share button: {title, and either text or name + type + data (base64)}. Opens the phone's own
+     * Share screen (WhatsApp, Gmail, Nearby Share...). Resolves once the screen is up.
+     */
+    @PluginMethod
+    public void share(PluginCall call) {
+        String title = call.getString("title", "Onedesk");
+        String text = call.getString("text");
+        String name = call.getString("name");
+        String data = call.getString("data");
+        Intent send = new Intent(Intent.ACTION_SEND);
+        if (text != null) {
+            send.setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).putExtra(Intent.EXTRA_SUBJECT, title);
+        } else if (name != null && data != null) {
+            File folder = new File(getContext().getCacheDir(), "shared");
+            File[] old = folder.listFiles();
+            if (old != null) for (File f : old) f.delete();
+            folder.mkdirs();
+            File file = new File(folder, new File(name).getName());
+            try (OutputStream out = new FileOutputStream(file)) {
+                out.write(Base64.decode(data, Base64.DEFAULT));
+            } catch (IOException | IllegalArgumentException e) {
+                call.reject("The file couldn't be prepared: " + e.getMessage());
+                return;
+            }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+            String type = call.getString("type", "");
+            send.setType(type == null || type.isEmpty() ? "application/octet-stream" : type)
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_SUBJECT, title)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            // Lets the chosen app read the file (Android hands the permission on through the Share screen).
+            send.setClipData(android.content.ClipData.newRawUri(name, uri));
+        } else {
+            call.reject("Nothing to share.");
+            return;
+        }
+        try {
+            getActivity().startActivity(Intent.createChooser(send, title));
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("No app on this phone can take it.", "NO_APP");
+        }
+    }
+
     @ActivityCallback
     private void placeChosen(PluginCall call, ActivityResult result) {
         if (call == null) return;

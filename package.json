@@ -94,6 +94,10 @@
           "to": "desktop-key.exe"
         },
         {
+          "from": "build/share-file.exe",
+          "to": "share-file.exe"
+        },
+        {
           "from": "browser-extension",
           "to": "browser-extension"
         }

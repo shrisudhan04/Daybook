@@ -6,7 +6,7 @@ import { useFullScreen } from '../hooks/useFullScreen';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
 import { NewModuleDialog, NewTableDialog, RenameDialog, UploadDialog } from '../components/modules/ModuleDialogs';
-import { ExportButton } from '../components/modules/ExportButton';
+import { ExportButton, ShareExcelButton } from '../components/modules/ExportButton';
 import { ModuleSearch } from '../components/modules/ModuleSearch';
 import { StatusBar } from '../components/modules/StatusBar';
 import { TableView } from '../components/modules/TableView';
@@ -241,7 +241,10 @@ export default function Modules() {
             <IconButton tip size={18} icon={Trash2} tone="danger" label="Delete module" onClick={removeModule} />
             <IconButton tip size={18} icon={FileUp} label="Import Excel files" onClick={() => setDialog('upload')} />
             {kept.length > 0 && (
-              <ExportButton tables={kept} name={selected.title} label="Export all tables to Excel" />
+              <>
+                <ExportButton tables={kept} name={selected.title} label="Export all tables to Excel" />
+                <ShareExcelButton tables={kept} name={selected.title} label="Share all tables as an Excel file" />
+              </>
             )}
             <IconButton tip size={18} icon={Plus} label="New table" onClick={() => setDialog('table')} />
           </>

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, Minus, Pencil, Plus, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, Minus, Pencil, Plus, Search, Share2, X } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { IconButton } from '../ui/Button';
 import { FILE_KIND_NAMES, fileKind, fileSize, shownName } from '../../services/documentService';
@@ -449,7 +449,7 @@ function Sheet({ blob, csv, query, onFail }) {
  * Documents' own viewer, as a pop-up: pictures, PDFs, Word (.docx), Excel (.xlsx, .csv), text, video and sound.
  * `docs` are the files it can step through; `getFile(doc)` gives a file's contents (or null when it isn't here).
  */
-export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave, onReplace, onClose }) {
+export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave, onShare, onReplace, onClose }) {
   const list = docs.filter((d) => viewKind(d));
   const [doc, setDoc] = useState(first);
   const [blob, setBlob] = useState(null);
@@ -891,6 +891,7 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
           {findable && <IconButton tip size={18} icon={Search} label="Find (Ctrl+F)" active={finding} onClick={() => (finding ? closeFind() : openFind())} />}
           <IconButton tip size={18} icon={ExternalLink} label="Open in another app" className="file-viewer__wide" onClick={() => onOpenElsewhere(doc)} />
           <IconButton tip size={18} icon={Download} label="Save a copy" className="file-viewer__wide" onClick={() => onSave(doc)} />
+          {onShare && <IconButton tip size={18} icon={Share2} label="Share" className="file-viewer__wide" onClick={() => onShare(doc)} />}
           <IconButton tip size={18} icon={X} label="Close" onClick={close} />
         </div>
       </header>

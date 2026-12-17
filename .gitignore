@@ -7,3 +7,4 @@ dist
 release
 build/desktop-key.exe
 dist-addin
+build/share-file.exe

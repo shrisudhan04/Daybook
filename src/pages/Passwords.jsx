@@ -21,6 +21,7 @@ import {
   Plus,
   Search,
   Settings2,
+  Share2,
   ShieldCheck,
   Trash2,
   TriangleAlert,
@@ -38,6 +39,8 @@ import { Segmented } from '../components/ui/Segmented';
 import { RowMenu } from '../components/modules/TableView';
 import { LoginDialog } from '../components/passwords/LoginDialog';
 import { IdDialog } from '../components/passwords/IdDialog';
+import { ShareSecretDialog } from '../components/passwords/ShareSecretDialog';
+import { canShare } from '../platform/files';
 import { AskDialog, PasswordInput, RecoveryKeyDialog, StrengthBar } from '../components/passwords/PasswordParts';
 import {
   addLogins,
@@ -448,6 +451,7 @@ export default function Passwords() {
   const [folderDialog, setFolderDialog] = useState(null); // { new: true } or the folder being renamed
   const [tab, setTab] = useState('logins'); // 'logins' | 'ids'
   const [editingId, setEditingId] = useState(null);
+  const [sharing, setSharing] = useState(null);
   const [showing, setShowing] = useState(() => new Set()); // IDs whose full number is showing
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -717,6 +721,7 @@ export default function Passwords() {
       ...(l.username ? [{ icon: UserRound, label: 'Copy username', tip: `Copy username for ${l.name}`, onClick: () => copy(l.username, false) }] : []),
       ...(l.password ? [{ icon: Copy, label: 'Copy password', tip: `Copy password for ${l.name}`, onClick: () => copy(l.password, true) }] : []),
       ...(l.url ? [{ icon: ExternalLink, label: 'Open website', tip: `Open ${site}`, onClick: () => window.open(siteLink(l.url), '_blank', 'noopener') }] : []),
+      ...(canShare() ? [{ icon: Share2, label: 'Share', tip: `Share ${l.name}`, onClick: () => setSharing({ item: l, kind: 'login' }) }] : []),
       { icon: Pencil, label: 'Edit', tip: `Edit ${l.name}`, onClick: () => setEditing(l) },
       { icon: Trash2, label: 'Delete', tip: `Delete ${l.name}`, danger: true, onClick: () => remove(l) },
     ];
@@ -759,6 +764,7 @@ export default function Passwords() {
     const actions = [
       { icon: open ? EyeOff : Eye, label: open ? 'Hide number' : 'Show number', tip: `${open ? 'Hide' : 'Show'} the ${item.name} number`, onClick: () => toggleShown(item.id) },
       { icon: Copy, label: 'Copy number', tip: `Copy the ${item.name} number`, onClick: () => copyNumber(item) },
+      ...(canShare() ? [{ icon: Share2, label: 'Share', tip: `Share ${item.name}`, onClick: () => setSharing({ item, kind: 'id' }) }] : []),
       { icon: Pencil, label: 'Edit', tip: `Edit ${item.name}`, onClick: () => setEditingId(item) },
       { icon: Trash2, label: 'Delete', tip: `Delete ${item.name}`, danger: true, onClick: () => removeId(item) },
     ];
@@ -966,6 +972,7 @@ export default function Passwords() {
       />
       {recoveryDialog}
       {editing && <LoginDialog login={editing} folders={folderChoices} onClose={() => setEditing(null)} onDelete={remove} />}
+      {sharing && <ShareSecretDialog item={sharing.item} kind={sharing.kind} onClose={() => setSharing(null)} />}
       {editingId && <IdDialog item={editingId} folders={folderChoices} onClose={() => setEditingId(null)} onDelete={removeId} />}
       {folderDialog && (
         <FolderNameDialog

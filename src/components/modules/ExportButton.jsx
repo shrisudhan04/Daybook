@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { FileDown } from 'lucide-react';
+import { FileDown, Share2 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
-import { safeFileName, saveFile } from '../../platform/files';
+import { canShare, safeFileName, saveFile, shareFile } from '../../platform/files';
 import { plural } from '../../utils/cx';
 import { IconButton } from '../ui/Button';
 
@@ -23,4 +23,22 @@ export function ExportButton({ tables, name, label }) {
   return (
     <IconButton tip icon={FileDown} size={18} label={label} aria-busy={busy} onClick={() => busy || save()} />
   );
+}
+
+/** Shares tables as an Excel file named `name` through the system's Share window, like ExportButton saves them. */
+export function ShareExcelButton({ tables, name, label }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (!canShare()) return null;
+  const share = async () => {
+    setBusy(true);
+    try {
+      const { tablesExcelFile } = await import('../../services/excelExport');
+      await shareFile(tablesExcelFile(tables), `${safeFileName(name)}.xlsx`, name);
+    } catch (err) {
+      toast.error(`Sharing failed: ${err.message}`);
+    }
+    setBusy(false);
+  };
+  return <IconButton tip icon={Share2} size={18} label={label} aria-busy={busy} onClick={() => busy || share()} />;
 }

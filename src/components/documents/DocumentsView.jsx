@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Check, ChevronRight, Download, ListChecks, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, Replace, FileUp, Folder, FolderPlus, Link2, NotebookPen, Pencil, Search, Table2, Trash2, Users, X,
+  Check, ChevronRight, Download, ListChecks, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, Replace, FileUp, Folder, FolderPlus, Link2, NotebookPen, Pencil, Search, Share2, Table2, Trash2, Users, X,
 } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useToast } from '../../context/ToastContext';
@@ -18,7 +18,7 @@ import { cloudFiles, getSyncState } from '../../sync/syncService';
 import {
   addFiles, createFolder, deleteDocumentPart, FILE_KIND_NAMES, fileKind, fileOf, fileSize, FOLDER_NAME_LIMIT, linkItems, moveDocument, moveFolder, renameDocument, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
 } from '../../services/documentService';
-import { openFile as openInApp, saveFile, safeFileName } from '../../platform/files';
+import { canShare, openFile as openInApp, saveFile, safeFileName, shareFile } from '../../platform/files';
 import { platform } from '../../platform/alerts';
 import { noteTitle } from '../../utils/notes';
 import { meetingTitle } from '../../utils/meetings';
@@ -339,6 +339,18 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
     return undefined;
   };
 
+  // The system's own Share window: WhatsApp, Outlook, Teams, Nearby sharing...
+  const shareDoc = async (doc) => {
+    try {
+      const blob = await getFile(doc);
+      if (!blob) return undefined;
+      await shareFile(blob, safeFileName(doc.title), shownName(doc.title));
+    } catch (err) {
+      fail(err);
+    }
+    return undefined;
+  };
+
   // An empty folder goes at once; one with things in it asks first. Both can be undone from the toast.
   const deleteFolder = async (f, asked = false) => {
     if (!asked && !isEmpty(f)) return setSure(f);
@@ -374,6 +386,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
     const name = shownName(d.title);
     const isPicked = selecting && picked.has(d.id);
     const actions = [
+      ...(canShare() ? [{ icon: Share2, label: 'Share', tip: `Share ${name}`, onClick: () => shareDoc(d) }] : []),
       { icon: Pencil, label: 'Rename', tip: `Rename ${name}`, onClick: () => setRenaming(d) },
       {
         icon: Replace,
@@ -676,6 +689,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           getFile={getFile}
           onOpenElsewhere={openFile}
           onSave={saveCopy}
+          onShare={canShare() ? shareDoc : undefined}
           onReplace={(d, blob) => replaceDocument(d.id, new globalThis.File([blob], d.title, { type: blob.type || d.fileType || '' }))}
           onClose={() => setViewing(null)}
         />

@@ -16,6 +16,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createCards, cardFile } = require('./cards.cjs');
 const { createDesktopKey } = require('./desktop-key.cjs');
+const { setUpShare } = require('./share.cjs');
 const { setUpExcelFiles } = require('./excel-files.cjs');
 const { setUpBrowserFill } = require('./browser-fill.cjs');
 const { setUpMicrosoft } = require('./microsoft.cjs');
@@ -302,6 +303,7 @@ app.whenReady().then(() => {
       return `The file couldn't be opened: ${err.message}`;
     }
   });
+  setUpShare({ app, ipcMain, getWindow: () => win, root: ROOT });
   setUpExcelFiles({ app, send: (channel, ...args) => win?.webContents.send(channel, ...args) });
   setUpMicrosoft({ ipcMain, shell });
   browserFill = setUpBrowserFill({
