@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Check, ChevronRight, Download, ListChecks, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, Replace, FileUp, Folder, FolderPlus, Link2, NotebookPen, Pencil, Search, Share2, Table2, Trash2, Users, X,
+  Check, ChevronRight, Download, ListChecks, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, Replace, FileUp, Folder, FolderInput, FolderPlus, Link2, NotebookPen, Pencil, Search, Share2, Table2, Trash2, Users, X,
 } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useToast } from '../../context/ToastContext';
@@ -18,7 +18,7 @@ import { cloudFiles, getSyncState } from '../../sync/syncService';
 import {
   addFiles, createFolder, deleteDocumentPart, FILE_KIND_NAMES, fileKind, fileOf, fileSize, FOLDER_NAME_LIMIT, linkItems, moveDocument, moveFolder, renameDocument, renameFolder, replaceDocument, restoreDocumentPart, shownName, unlinkItem,
 } from '../../services/documentService';
-import { canShare, openFile as openInApp, saveFile, safeFileName, shareFile } from '../../platform/files';
+import { canShare, openFile as openInApp, saveFile, safeFileName, shareFile, shareFiles } from '../../platform/files';
 import { platform } from '../../platform/alerts';
 import { noteTitle } from '../../utils/notes';
 import { meetingTitle } from '../../utils/meetings';
@@ -109,6 +109,73 @@ function PickItemsDialog({ everything, listed, onAdd, onClose }) {
 }
 
 /**
+ * Picks the folder the selected files go into: every folder, inside the ones they are in, as on a
+ * computer. The folder they are in now can't be picked; a search finds one by name, with its path.
+ */
+function MoveDialog({ folders, from, count, onMove, onClose }) {
+  const [query, setQuery] = useState('');
+  const [chosen, setChosen] = useState(null);
+  const tree = useMemo(() => {
+    const out = [];
+    const walk = (parentId, depth, trail) =>
+      folders
+        .filter((f) => (f.parentId || null) === parentId)
+        .sort(byName)
+        .forEach((f) => {
+          const path = [...trail, f.title];
+          out.push({ folder: f, depth, path: path.join(' › ') });
+          walk(f.id, depth + 1, path);
+        });
+    walk(null, 0, []);
+    return out;
+  }, [folders]);
+  const q = query.trim().toLowerCase();
+  const shown = q ? tree.filter((t) => t.folder.title.toLowerCase().includes(q)) : tree;
+  return (
+    <Modal
+      title={`Move ${plural(count, 'file')}`}
+      onRequestClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" icon={FolderInput} disabled={!chosen} onClick={() => onMove(chosen)}>
+            {chosen ? `Move to ${chosen.title}` : 'Move'}
+          </Button>
+        </>
+      }
+    >
+      <div className="docs-pick">
+        <label className="notes-search">
+          <Search size={16} aria-hidden />
+          <input className="input input--bare" value={query} placeholder="Search folders" aria-label="Search folders" onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        {shown.length ? (
+          <ul className="docs-pick__list" role="radiogroup" aria-label="Folders">
+            {shown.map(({ folder, depth, path }) => {
+              const isHere = folder.id === from;
+              return (
+                <li key={folder.id}>
+                  <label className={cx('docs-pick__row', 'docs-move__row', isHere && 'is-listed', chosen?.id === folder.id && 'is-chosen')} style={q ? undefined : { paddingLeft: `calc(var(--space-1) + ${depth * 1.25}rem)` }}>
+                    <input type="radio" name="move-to" checked={chosen?.id === folder.id} disabled={isHere} onChange={() => setChosen(folder)} />
+                    <Folder size={18} aria-hidden />
+                    <span className="docs-row__text">
+                      <span className="docs-row__name">{folder.title}</span>
+                      {(isHere || q) && <span className="docs-row__meta">{isHere ? 'They are in this folder now' : path}</span>}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="hint">No folder has "{query.trim()}" in its name.</p>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+/**
  * The Documents tab of Modules: folders in folders, like on a computer. A folder holds folders, files you
  * add, and Onedesk's own notes, meetings and tables. `folderId` is the open folder, null at the top.
  */
@@ -128,6 +195,7 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
   const [dropOn, setDropOn] = useState(undefined); // the folder (or null for the top) a folder or file is dragged over
   const [query, setQuery] = useState('');
   const [sure, setSure] = useState(null); // a folder with things in it, waiting for a yes
+  const [moving, setMoving] = useState(false); // the selected files' folder picker is open
 
   // A folder in a folder that went to the trash goes with it.
   const live = useMemo(() => {
@@ -488,6 +556,49 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
     }
   };
 
+  // All selected files go to the Share window together.
+  const sharePicked = async () => {
+    if (!pickedFiles.length) return undefined;
+    try {
+      const list = [];
+      for (const d of pickedFiles) {
+        const blob = await getFile(d);
+        if (!blob) return undefined; // the toast says why
+        list.push({ blob, name: safeFileName(d.title) });
+      }
+      const title = list.length === 1 ? shownName(pickedFiles[0].title) : plural(list.length, 'file');
+      if (await shareFiles(list, title)) setSelectingIn(null);
+    } catch (err) {
+      fail(err);
+    }
+    return undefined;
+  };
+
+  const movePicked = async (target) => {
+    const moved = [];
+    setMoving(false);
+    try {
+      for (const d of pickedFiles) if (await moveDocument(d.id, target.id)) moved.push({ id: d.id, from: d.folderId });
+      setSelectingIn(null);
+      if (!moved.length) return;
+      toast.push({
+        message: moved.length === 1 ? `Moved "${shownName(pickedFiles[0].title)}" to ${target.title}.` : `Moved ${plural(moved.length, 'file')} to ${target.title}.`,
+        action: {
+          label: 'Undo',
+          onClick: async () => {
+            try {
+              for (const m of moved) await moveDocument(m.id, m.from);
+            } catch (err) {
+              fail(err);
+            }
+          },
+        },
+      });
+    } catch (err) {
+      fail(err);
+    }
+  };
+
   const empty = !subfolders.length && !files.length && !items.length;
 
   return (
@@ -581,10 +692,20 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           <span className="docs-select-count" aria-live="polite">
             {pickedFiles.length ? `${plural(pickedFiles.length, 'file')} selected` : 'Tap files to select them'}
           </span>
-          <Button variant="danger" icon={Trash2} disabled={!pickedFiles.length} onClick={deletePicked}>
-            Delete
-          </Button>
-          <Button onClick={() => setSelectingIn(null)}>Cancel</Button>
+          <span className="docs-select-actions">
+            {canShare() && (
+              <Button icon={Share2} disabled={!pickedFiles.length} onClick={sharePicked}>
+                Share
+              </Button>
+            )}
+            <Button icon={FolderInput} disabled={!pickedFiles.length} onClick={() => setMoving(true)}>
+              Move
+            </Button>
+            <Button variant="danger" icon={Trash2} disabled={!pickedFiles.length} onClick={deletePicked}>
+              Delete
+            </Button>
+            <Button onClick={() => setSelectingIn(null)}>Cancel</Button>
+          </span>
         </div>
       )}
       {nothingFound ? (
@@ -693,6 +814,9 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           onReplace={(d, blob) => replaceDocument(d.id, new globalThis.File([blob], d.title, { type: blob.type || d.fileType || '' }))}
           onClose={() => setViewing(null)}
         />
+      )}
+      {moving && selecting && pickedFiles.length > 0 && (
+        <MoveDialog folders={live} from={here} count={pickedFiles.length} onMove={movePicked} onClose={() => setMoving(false)} />
       )}
       {dialog === 'rename' && current && (
         <NameDialog title="Rename folder" saveLabel="Save" start={current.title} onClose={() => setDialog(null)} onSave={(name) => renameFolder(current.id, name)} />

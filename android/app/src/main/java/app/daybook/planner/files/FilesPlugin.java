@@ -2,12 +2,14 @@ package app.daybook.planner.files;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.util.Base64;
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.FileProvider;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -19,8 +21,13 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * OnedeskFiles: saves a file where you choose, with Android's own "save" screen (src/platform/files.js).
@@ -116,38 +123,61 @@ public class FilesPlugin extends Plugin {
     }
 
     /**
-     * The Share button: {title, and either text or name + type + data (base64)}. Opens the phone's own
-     * Share screen (WhatsApp, Gmail, Nearby Share...). Resolves once the screen is up.
+     * The Share button: {title, and either text or files: [{name, type, data (base64)}]}. Opens the
+     * phone's own Share screen (WhatsApp, Gmail, Nearby Share...). Resolves once the screen is up.
      */
     @PluginMethod
     public void share(PluginCall call) {
         String title = call.getString("title", "Onedesk");
         String text = call.getString("text");
-        String name = call.getString("name");
-        String data = call.getString("data");
-        Intent send = new Intent(Intent.ACTION_SEND);
+        JSArray list = call.getArray("files");
+        Intent send;
         if (text != null) {
-            send.setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).putExtra(Intent.EXTRA_SUBJECT, title);
-        } else if (name != null && data != null) {
+            send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).putExtra(Intent.EXTRA_SUBJECT, title);
+        } else if (list != null && list.length() > 0) {
             File folder = new File(getContext().getCacheDir(), "shared");
             File[] old = folder.listFiles();
             if (old != null) for (File f : old) f.delete();
             folder.mkdirs();
-            File file = new File(folder, new File(name).getName());
-            try (OutputStream out = new FileOutputStream(file)) {
-                out.write(Base64.decode(data, Base64.DEFAULT));
-            } catch (IOException | IllegalArgumentException e) {
-                call.reject("The file couldn't be prepared: " + e.getMessage());
+            ArrayList<Uri> uris = new ArrayList<>();
+            ClipData clip = null;
+            String sameType = null;
+            boolean mixed = false;
+            Set<String> used = new HashSet<>();
+            try {
+                for (int i = 0; i < list.length(); i++) {
+                    JSONObject one = list.getJSONObject(i);
+                    String name = new File(one.optString("name", "file")).getName();
+                    // Two files of the same name both go: the second becomes "name (2).ext".
+                    String unique = name;
+                    for (int n = 2; !used.add(unique.toLowerCase()); n++) {
+                        int dot = name.lastIndexOf('.');
+                        unique = dot > 0 ? name.substring(0, dot) + " (" + n + ")" + name.substring(dot) : name + " (" + n + ")";
+                    }
+                    File file = new File(folder, unique);
+                    try (OutputStream out = new FileOutputStream(file)) {
+                        out.write(Base64.decode(one.optString("data", ""), Base64.DEFAULT));
+                    }
+                    Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+                    uris.add(uri);
+                    if (clip == null) clip = ClipData.newRawUri(unique, uri);
+                    else clip.addItem(new ClipData.Item(uri));
+                    String type = one.optString("type", "");
+                    if (type.isEmpty()) type = "application/octet-stream";
+                    if (sameType == null) sameType = type;
+                    else if (!sameType.equals(type)) mixed = true;
+                }
+            } catch (IOException | IllegalArgumentException | JSONException e) {
+                call.reject("The files couldn't be prepared: " + e.getMessage());
                 return;
             }
-            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
-            String type = call.getString("type", "");
-            send.setType(type == null || type.isEmpty() ? "application/octet-stream" : type)
-                .putExtra(Intent.EXTRA_STREAM, uri)
-                .putExtra(Intent.EXTRA_SUBJECT, title)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            // Lets the chosen app read the file (Android hands the permission on through the Share screen).
-            send.setClipData(android.content.ClipData.newRawUri(name, uri));
+            String type = mixed ? "*/*" : sameType;
+            send = uris.size() == 1
+                ? new Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.get(0))
+                : new Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+            send.setType(type).putExtra(Intent.EXTRA_SUBJECT, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            // Lets the chosen app read the files (Android hands the permission on through the Share screen).
+            send.setClipData(clip);
         } else {
             call.reject("Nothing to share.");
             return;

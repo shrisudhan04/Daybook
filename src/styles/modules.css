@@ -3223,3 +3223,33 @@ body.has-full-view {
   color: var(--accent-text);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
+
+/* Move selected files: the folder picker (MoveDialog in DocumentsView.jsx). Grey only under a mouse. */
+.docs-move__row.is-chosen {
+  background: var(--accent-soft, var(--surface-2));
+}
+@media (hover: none) {
+  .docs-move__row:hover:not(.is-chosen) {
+    background: none;
+  }
+}
+
+/* The selection bar's buttons stay together; on a phone they take a line of their own. */
+.docs-select-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+@media (max-width: 600px) {
+  .docs-select-actions {
+    flex-basis: 100%;
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+  }
+  .docs-select-actions .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: var(--space-1);
+    gap: var(--space-1);
+  }
+}

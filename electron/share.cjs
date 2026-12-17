@@ -39,10 +39,13 @@ function setUpShare({ app, ipcMain, getWindow, root }) {
       });
     });
 
-  ipcMain.handle('share:file', async (_event, name, data, title) => {
+  // files: [{ name, data }]. Two of the same name both go: the second becomes "name (2).ext".
+  ipcMain.handle('share:files', async (_event, files, title) => {
     try {
-      const safe = path.basename(String(name)).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'file';
-      if (RUNS.test(safe)) return 'Onedesk does not share programs.';
+      const list = Array.isArray(files) ? files : [];
+      if (!list.length) return 'Nothing to share.';
+      const names = list.map((f) => path.basename(String(f.name)).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'file');
+      if (names.some((n) => RUNS.test(n))) return 'Onedesk does not share programs.';
       const folder = path.join(app.getPath('temp'), 'Onedesk shared');
       for (const old of fs.existsSync(folder) ? fs.readdirSync(folder) : []) {
         try {
@@ -53,11 +56,19 @@ function setUpShare({ app, ipcMain, getWindow, root }) {
       }
       const own = path.join(folder, String(Date.now()));
       fs.mkdirSync(own, { recursive: true });
-      const file = path.join(own, safe);
-      fs.writeFileSync(file, Buffer.from(data));
-      return await run(String(title || safe), 'file', [file]);
+      const used = new Set();
+      const paths = names.map((name, i) => {
+        let unique = name;
+        const { name: base, ext } = path.parse(name);
+        for (let n = 2; used.has(unique.toLowerCase()); n += 1) unique = `${base} (${n})${ext}`;
+        used.add(unique.toLowerCase());
+        const file = path.join(own, unique);
+        fs.writeFileSync(file, Buffer.from(list[i].data));
+        return file;
+      });
+      return await run(String(title || names[0]), 'file', paths);
     } catch (err) {
-      return `The file couldn't be shared: ${err.message}`;
+      return `The files couldn't be shared: ${err.message}`;
     }
   });
 

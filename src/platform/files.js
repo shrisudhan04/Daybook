@@ -78,15 +78,22 @@ export async function openLink(url) {
  * Android, Windows' Share window in the Windows app, the browser's where it has one. Resolves
  * false when you closed it without sharing, true otherwise; throws with a message when it can't.
  */
-export async function shareFile(blob, name, title = name) {
+export const shareFile = (blob, name, title = name) => shareFiles([{ blob, name }], title);
+
+/** Shares several files at once, the same way as shareFile. list: [{ blob, name }]. */
+export async function shareFiles(list, title = list[0]?.name) {
   if (files) {
-    await files.share({ title, name, type: blob.type, data: await toBase64(blob) });
+    const parts = await Promise.all(list.map(async ({ blob, name }) => ({ name, type: blob.type, data: await toBase64(blob) })));
+    await files.share({ title, files: parts });
     return true;
   }
-  if (desktop?.shareFile) return desktopAnswer(await desktop.shareFile(name, await blob.arrayBuffer(), title));
-  const file = new File([blob], name, { type: blob.type });
-  if (!navigator.canShare?.({ files: [file] })) throw new Error('This browser has no Share window. Save a copy and send that instead.');
-  return browserShare({ files: [file], title });
+  if (desktop?.shareFiles) {
+    const parts = await Promise.all(list.map(async ({ blob, name }) => ({ name, data: await blob.arrayBuffer() })));
+    return desktopAnswer(await desktop.shareFiles(parts, title));
+  }
+  const made = list.map(({ blob, name }) => new File([blob], name, { type: blob.type }));
+  if (!navigator.canShare?.({ files: made })) throw new Error('This browser has no Share window. Save a copy and send that instead.');
+  return browserShare({ files: made, title });
 }
 
 /** Shares text (a login's details) the same way as shareFile. */
@@ -101,7 +108,7 @@ export async function shareText(text, title = 'Onedesk') {
 }
 
 /** Whether there is a Share window here at all (phones, Windows, and browsers with one). */
-export const canShare = () => Boolean(files || desktop?.shareFile || (typeof navigator !== 'undefined' && navigator.share));
+export const canShare = () => Boolean(files || desktop?.shareFiles || (typeof navigator !== 'undefined' && navigator.share));
 
 function desktopAnswer(answer) {
   if (answer === 'shared') return true;

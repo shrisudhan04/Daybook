@@ -15,7 +15,7 @@ contextBridge.exposeInMainWorld('daybookDesktop', {
   /** Opens a Documents file in the program Windows uses for it. Resolves with an error message, or '' when it opened. */
   openFile: (name, data) => ipcRenderer.invoke('files:open', String(name), data),
   /** Windows' own Share window (electron/share.cjs). Resolve with 'shared', 'closed' or an error message. */
-  shareFile: (name, data, title) => ipcRenderer.invoke('share:file', String(name), data, String(title || '')),
+  shareFiles: (files, title) => ipcRenderer.invoke('share:files', files.map((f) => ({ name: String(f.name), data: f.data })), String(title || '')),
   shareText: (text, title) => ipcRenderer.invoke('share:text', String(text), String(title || '')),
   /** Excel files linked to tables: chosen once in the Open dialog, then read, watched and written. */
   excel: {
