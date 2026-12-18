@@ -377,7 +377,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [id, look.showFormulas, setLook]);
   const [viewing, setViewing] = useState(null); // the pictures of a cell in the pop-up: { rowId, colId }
-  const resize = useColumnResize(columnWidths(table.columns), (widths) => run(setColumnWidths(id, widths)), table.columns.length);
+  const resize = useColumnResize(columnWidths(table.columns), (widths) => run(setColumnWidths(id, widths)), table.columns.map((c) => c.id));
   // Where each frozen column sticks: the widths of the shown frozen columns before it.
   const [lefts, setLefts] = useState({});
   const hasRows = shown.length > 0;
@@ -759,7 +759,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
             <thead>
               <tr ref={resize.headRef}>
                 {table.columns.map((c, i) => hidden.has(c.id) ? null : (
-                  <th key={c.id} data-col={i} scope="col" className={cx(`is-${c.type}`, frozenProps(i)?.className)} style={frozenProps(i) ? { left: frozenProps(i).left } : undefined} aria-sort={sorted === c ? (view.sort.dir === 'desc' ? 'descending' : 'ascending') : undefined}>
+                  <th key={c.id} data-col={i} data-id={c.id} scope="col" className={cx(`is-${c.type}`, frozenProps(i)?.className)} style={frozenProps(i) ? { left: frozenProps(i).left } : undefined} aria-sort={sorted === c ? (view.sort.dir === 'desc' ? 'descending' : 'ascending') : undefined}>
                     <span className="mtable__name">
                       <span {...pick.colHeadProps(i)}>{c.name}</span>
                       <ColumnMenu
