@@ -251,6 +251,8 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
   const filters = usableFilters(table, view.filters);
   const sorted = view.sort && table.columns.find((c) => c.id === view.sort.column);
   const filtered = !!query.trim() || !!filter || filters.length > 0;
+  // Export and Share as Excel: only the rows the filter or search shows, when one is on; otherwise every row.
+  const toExport = filtered ? { ...entry, table: { ...table, rows: shown } } : entry;
   const showAll = () => {
     setQuery('');
     setStatus(null);
@@ -504,8 +506,8 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
               { icon: Heading, label: 'Add heading', onClick: () => add({ section: '' }) },
               '-',
               { icon: FileUp, label: 'Import Excel', onClick: () => setDialog('import') },
-              { icon: FileDown, label: 'Export to Excel', onClick: () => excel.exportTables([entry], entry.title) },
-              { icon: Share2, label: 'Share as Excel', hidden: !excel.canShare, onClick: () => excel.shareTables([entry], entry.title) },
+              { icon: FileDown, label: filtered ? 'Export the filtered rows to Excel' : 'Export to Excel', onClick: () => excel.exportTables([toExport], entry.title, filtered ? `Exported the ${plural(toExport.table.rows.filter((r) => !isSection(r)).length, 'row')} shown by the filter.` : null) },
+              { icon: Share2, label: filtered ? 'Share the filtered rows as Excel' : 'Share as Excel', hidden: !excel.canShare, onClick: () => excel.shareTables([toExport], entry.title) },
               '-',
               { icon: Pencil, label: 'Rename table', onClick: () => setDialog('rename') },
               { icon: Trash2, label: 'Delete table', danger: true, onClick: removeTable },

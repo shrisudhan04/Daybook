@@ -14,7 +14,7 @@ export function ExportButton({ tables, name, label }) {
     try {
       const { tablesExcelFile } = await import('../../services/excelExport');
       const saved = await saveFile(tablesExcelFile(tables), `${safeFileName(name)}.xlsx`);
-      if (saved !== false) toast.success(`Exported ${plural(tables.length, 'table')} to Excel.`);
+      if (saved !== false) toast.success(done || `Exported ${plural(tables.length, 'table')} to Excel.`);
     } catch (err) {
       toast.error(`Export failed: ${err.message}`);
     }
@@ -46,7 +46,7 @@ export function ShareExcelButton({ tables, name, label }) {
 /** For menus: Export to Excel and Share as Excel as plain functions, with the same messages as the buttons. */
 export function useExcelActions() {
   const toast = useToast();
-  const exportTables = async (tables, name) => {
+  const exportTables = async (tables, name, done) => {
     try {
       const { tablesExcelFile } = await import('../../services/excelExport');
       const saved = await saveFile(tablesExcelFile(tables), `${safeFileName(name)}.xlsx`);
