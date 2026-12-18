@@ -20,6 +20,7 @@ import { deleteEntry, restoreEntry } from '../services/moduleService';
 import { moduleProgress, progress } from '../utils/tables';
 import { FILE_KIND_NAMES, fileKind } from '../services/documentService';
 import { cx, plural } from '../utils/cx';
+import { GroupedLists, useGroups } from '../hooks/useGroups';
 
 /** Modules and Documents, under the page title. */
 const ViewTabs = ({ documents, onPick }) => (
@@ -54,6 +55,16 @@ export default function Modules() {
 
   // Online tables only hold a link: searching, exporting and the table tabs are for tables kept in Onedesk.
   const everything = useMemo(() => sorted.map((m) => ({ module: m, tables: tablesOf.get(m.id).filter((t) => !t.link) })), [sorted, tablesOf]);
+
+  // Categories and pins: for the modules, and for the table cards of the open module (a linked file's sheets are one card).
+  const moduleGroups = useGroups('modules', sorted);
+  const openId = params.get('id');
+  const cardTables = useMemo(() => {
+    const own = (openId && tablesOf.get(openId)) || [];
+    const firstOf = (group) => own.filter((x) => !x.link && x.excel?.group === group).sort((a, b) => (a.excel.order ?? 0) - (b.excel.order ?? 0))[0];
+    return own.filter((t) => t.link || !t.excel?.group || firstOf(t.excel.group) === t);
+  }, [openId, tablesOf]);
+  const tableGroups = useGroups(`tables:${openId}`, cardTables);
 
   if (loading) return <div className="page page--loading" aria-busy="true" />;
 
@@ -103,12 +114,14 @@ export default function Modules() {
         <ViewTabs documents={false} onPick={pickView} />
         {modules.length > 0 && <ModuleSearch modules={everything} placeholder="Search modules, tables and rows" onGo={goTo} />}
         {modules.length ? (
-          <ul className="module-cards">
-            {sorted.map((m) => {
+          <GroupedLists
+            g={moduleGroups}
+            listClass="module-cards"
+            render={(m) => {
               const own = tablesOf.get(m.id);
               const p = moduleProgress(own);
               return (
-                <li key={m.id}>
+                <li key={m.id} {...moduleGroups.item(m)}>
                   <button type="button" className="module-card" onClick={() => open(m.id)}>
                     <span className="module-card__title">{m.title}</span>
                     {m.subtitle && <span className="module-card__subtitle">{m.subtitle}</span>}
@@ -124,10 +137,11 @@ export default function Modules() {
                       </span>
                     )}
                   </button>
+                  {moduleGroups.pin(m)}
                 </li>
               );
-            })}
-          </ul>
+            }}
+          />
         ) : (
           <div className="module-empty">
             <EmptyState
@@ -194,7 +208,7 @@ export default function Modules() {
   const linkCard = (t) => {
     const kind = fileKind(t);
     return (
-      <li key={t.id} className="module-card-wrap">
+      <li key={t.id} {...tableGroups.item(t)} className={cx('module-card-wrap', tableGroups.item(t).className)}>
         <button type="button" className="module-card" onClick={() => window.open(t.link, '_blank', 'noopener')}>
           <span className="module-card__title">
             {t.title} <ExternalLink size={14} aria-hidden className="module-card__out" />
@@ -206,6 +220,7 @@ export default function Modules() {
           <IconButton tip size={16} icon={Pencil} label={`Edit ${t.title}`} onClick={() => setDialog({ edit: t })} />
           <IconButton tip size={16} icon={Trash2} tone="danger" label={`Delete ${t.title}`} onClick={() => removeTable(t)} />
         </span>
+        {tableGroups.pin(t)}
       </li>
     );
   };
@@ -218,7 +233,7 @@ export default function Modules() {
     const done = used.reduce((n, x) => n + x.done, 0);
     const counted = used.reduce((n, x) => n + x.total, 0);
     return (
-      <li key={t.id}>
+      <li key={t.id} {...tableGroups.item(t)}>
         <button type="button" className="module-card" onClick={() => open(selected.id, t.id)}>
           <span className="module-card__title">{fileTitle(t)}</span>
           <span className="module-card__facts">
@@ -236,6 +251,7 @@ export default function Modules() {
             </span>
           )}
         </button>
+        {tableGroups.pin(t)}
       </li>
     );
   };
@@ -314,13 +330,15 @@ export default function Modules() {
           )}
         </div>
       ) : own.length ? (
-        <ul className="module-cards">
-          {own.map((t) => {
+        <GroupedLists
+          g={tableGroups}
+          listClass="module-cards"
+          render={(t) => {
             if (t.link) return linkCard(t);
             if (isFile(t)) return firstOfFile(t) ? fileCard(t) : null;
             const s = progress(t.table);
             return (
-              <li key={t.id}>
+              <li key={t.id} {...tableGroups.item(t)}>
                 <button type="button" className="module-card" onClick={() => open(selected.id, t.id)}>
                   <span className="module-card__title">{t.title}</span>
                   {t.subtitle && <span className="module-card__subtitle">{t.subtitle}</span>}
@@ -339,10 +357,11 @@ export default function Modules() {
                     </span>
                   )}
                 </button>
+                {tableGroups.pin(t)}
               </li>
             );
-          })}
-        </ul>
+          }}
+        />
       ) : (
         <div className="module-empty">
           <EmptyState

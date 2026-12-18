@@ -22,6 +22,7 @@ import {
 } from '../utils/meetings';
 import { cx, plural } from '../utils/cx';
 import { useFullScreen } from '../hooks/useFullScreen';
+import { GroupedLists, useGroups } from '../hooks/useGroups';
 
 export default function Meetings() {
   const { meetings, loading } = usePlanner();
@@ -53,6 +54,8 @@ export default function Meetings() {
   );
 
   const next = useMemo(() => nextMeeting(meetings, now), [meetings, now]);
+  // Categories: what is in one shows under it; the rest stays under Upcoming and Past.
+  const meetingGroups = useGroups('meetings', view === 'upcoming' ? upcoming : view === 'past' ? past : [...upcoming, ...past]);
 
   const selected = meetings.find((m) => m.id === selectedId);
   const select = (id, questionId) => setParams(id ? { id, ...(questionId ? { q: questionId } : {}) } : {}, { replace: !id });
@@ -84,7 +87,7 @@ export default function Meetings() {
     const c = questionCounts(m);
     const people = m.meeting?.attendees || [];
     return (
-      <li key={m.id}>
+      <li key={m.id} {...meetingGroups.item(m)}>
         <button
           type="button"
           className={cx('note-item meeting-item', m.id === selectedId && 'is-selected')}
@@ -111,6 +114,7 @@ export default function Meetings() {
             )}
           </span>
         </button>
+        {meetingGroups.pin(m)}
       </li>
     );
   };
@@ -274,13 +278,26 @@ export default function Meetings() {
                       </ul>
                     </section>
                   ))
-                ) : view === 'all' ? (
-                  <>
-                    {group('Upcoming', listFor.upcoming, CalendarClock, 1)}
-                    {group('Past', listFor.past, History, 2)}
-                  </>
                 ) : (
-                  group(null, listFor[view])
+                  <GroupedLists
+                    g={meetingGroups}
+                    listClass="note-items"
+                    render={renderItem}
+                    restHeader={false}
+                    emptyHint="Drag meetings here, or right-click one (hold on a phone) and choose Move to."
+                    rest={(list) => {
+                      const left = new Set(list.map((m) => m.id));
+                      const keep = (xs) => xs.filter((m) => left.has(m.id));
+                      return view === 'all' ? (
+                        <>
+                          {group('Upcoming', keep(listFor.upcoming), CalendarClock, 1)}
+                          {group('Past', keep(listFor.past), History, 2)}
+                        </>
+                      ) : (
+                        group(null, keep(listFor[view]))
+                      );
+                    }}
+                  />
                 )}
               </div>
             )}
