@@ -84,6 +84,17 @@ const changeRow = (id, rowId, change) =>
     return next === row ? t : { ...t, rows: t.rows.map((r) => (r === row ? { ...next, updatedAt: new Date().toISOString() } : r)) };
   });
 
+/**
+ * Saves a table edited as a spreadsheet: the table it now holds and the sheet's own snapshot (formatting, formulas…).
+ */
+export function saveSheet(id, table, sheet) {
+  return db.transaction('rw', db.notes, db.activity, async () => {
+    const note = await db.notes.get(id);
+    if (note?.kind !== 'table') throw new Error('This table no longer exists.');
+    return updateNote(id, { table, sheet });
+  });
+}
+
 export const setCell = (id, rowId, columnId, value) =>
   changeRow(id, rowId, (row, t) => {
     const column = t.columns.find((c) => c.id === columnId);

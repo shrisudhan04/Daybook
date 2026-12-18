@@ -3333,3 +3333,27 @@ body.has-full-view {
   box-shadow: 0 10px 28px rgb(0 0 0 / 0.5);
   border: 1px solid rgb(255 255 255 / 0.08);
 }
+
+/* A table shown as a spreadsheet (Univer) */
+.sheet-grid {
+  position: relative;
+  margin-top: var(--space-3);
+}
+.sheet-grid__host,
+.sheet-grid__univer {
+  height: clamp(420px, calc(100vh - 300px), 1400px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.sheet-grid__univer {
+  border: 0;
+}
+.table-stage.is-full .sheet-grid__host,
+.table-stage.is-full .sheet-grid__univer {
+  height: calc(100vh - 170px);
+}
+.sheet-grid__wait {
+  position: absolute;
+  inset: var(--space-4) auto auto var(--space-4);
+}

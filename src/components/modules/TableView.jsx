@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Check, Columns3, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Search, SearchX, Share2, Table2, TableProperties, Trash2, X,
+  ArrowDown, ArrowUp, Check, Columns3, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Rows3, Search, SearchX, Share2, Sheet, Table2, TableProperties, Trash2, X,
 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useColumnResize } from '../../hooks/useColumnResize';
@@ -23,6 +23,7 @@ import { ColumnMenu, SortFilterDialog } from './ColumnMenu';
 import { ColumnsDialog } from './ColumnsDialog';
 import { useExcelActions } from './ExportButton';
 import { ActionsMenu } from '../ui/ActionsMenu';
+import { SheetGrid } from './SheetGrid';
 import { FindReplace } from './FindReplace';
 import { ImportDialog } from './ImportDialog';
 import { RenameDialog } from './ModuleDialogs';
@@ -173,6 +174,12 @@ export function RowMenu({ label, items }) {
 export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
   const toast = useToast();
   const excel = useExcelActions();
+  // Tables open as a spreadsheet (like Excel); the classic table stays one click away, remembered per device.
+  const [asSheet, setAsSheet] = useState(() => localStorage.getItem('table-view') !== 'classic');
+  const showAs = (sheet) => {
+    setAsSheet(sheet);
+    localStorage.setItem('table-view', sheet ? 'sheet' : 'classic');
+  };
   const { id, table } = entry;
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState(null);
@@ -377,6 +384,8 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
           {onFull && <IconButton tip size={18} icon={full ? Minimize2 : Maximize2} label={full ? 'Leave full screen (Esc)' : 'Full screen'} onClick={() => onFull(!full)} />}
           <ActionsMenu
             items={[
+              { icon: asSheet ? Rows3 : Sheet, label: asSheet ? 'Show as classic table' : 'Show as spreadsheet', onClick: () => showAs(!asSheet) },
+              '-',
               { icon: Columns3, label: 'Columns and statuses', onClick: () => setDialog('columns') },
               { icon: Replace, label: 'Find and replace (Ctrl+H)', hidden: !all.length, onClick: () => setFinding((n) => (n || 0) + 1) },
               { icon: Heading, label: 'Add heading', onClick: () => add({ section: '' }) },
@@ -395,6 +404,8 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
       {summary.used && summary.total > 0 && (
         <div className="module-table__progress">
           <StatusBar counts={summary.counts} total={summary.total} />
+          {/* In the spreadsheet, Data → Filter does this; the chips only filter the classic table. */}
+          {!asSheet && (
           <div className="status-filter" role="group" aria-label={`Show by ${main.name}`}>
             <button type="button" className={cx('status-chip', !filter && 'is-active')} aria-pressed={!filter} onClick={() => setStatus(null)}>
               All <CountUp value={summary.total} />
@@ -416,9 +427,14 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
               </button>
             )}
           </div>
+          )}
         </div>
       )}
 
+      {asSheet ? (
+        <SheetGrid entry={entry} />
+      ) : (
+        <>
       <div className="module-table__tools">
         {all.length > 0 && (
           <div className="notes-search module-table__search">
@@ -559,6 +575,9 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
             </button>
           )}
         </div>
+      )}
+
+        </>
       )}
 
       {cheers > 0 && <Confetti key={cheers} screen />}
