@@ -2244,3 +2244,24 @@ html.theme-fade, html.theme-fade * {
     animation: none;
   }
 }
+.try-it__user {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 6px;
+  max-width: 260px;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .try-it__user {
+    max-width: 110px;
+  }
+}
+.practice__first {
+  margin: 0 0 10px;
+  color: var(--warn-text);
+}

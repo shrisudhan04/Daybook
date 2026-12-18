@@ -1,0 +1,49 @@
+/* The demo's own touches; the rest is the app's styles. */
+.demo-recent {
+  margin-top: 18px;
+  text-align: left;
+}
+.demo-recent ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.demo-recent li {
+  display: flex;
+  align-items: center;
+}
+.demo-recent__forget {
+  border: 0;
+  background: none;
+  color: var(--text-muted, #6b7280);
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+/* Who is signed in, when the demo is open in a tab of its own. */
+.demo-user {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--surface, #fff) 85%, transparent);
+  border: 1px solid var(--border, #dde2ea);
+  color: var(--text-muted, #6b7280);
+  backdrop-filter: blur(6px);
+}
+.demo-user button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent, #2f55d4);
+  cursor: pointer;
+}

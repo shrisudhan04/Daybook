@@ -119,7 +119,8 @@ them. Run it after changing content or screenshots.
 ## The live demo (Try it)
 
 Guides and module pages have a **Try it** section: the real Onedesk in a frame, with made-up data that stays in the
-reader's browser (no cloud, no sign-in). Four guides also have a guided **Practise** exercise that watches the demo and
+reader's browser (no cloud). Readers sign in with any email, without a password: each email has its own database
+in the browser (`onedesk-demo:<email>`), filled with sample data the first time (`demo/SignIn.jsx`, `demo/main.jsx`). Four guides also have a guided **Practise** exercise that watches the demo and
 ticks each step off as it is done (`src/content/practice.js`). Which page each guide opens on is in `src/lib/demo.js`.
 
 The demo is built from the app, not committed: in the repository root run `npm run demo:build` (sources in `demo/`,

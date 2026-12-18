@@ -13,7 +13,8 @@ import * as groups from '../src/services/groupService.js';
 import * as T from '../src/utils/tables.js';
 import { samplePdf, sampleDocx, sampleCsv } from './files.js';
 
-export async function seedDemo() {
+/** Fills a new email's demo with sample data. The greeting uses the part of the email before the @. */
+export async function seedDemo(email = '') {
   const pdfBytes = samplePdf('Holiday itinerary', ['Made-up trip, for the Onedesk demo', '', 'Day 1: Goa. Arrive at 15:05, check in, dinner by the beach.', 'Day 2: Old town. Walking tour at 9:00, spice garden after lunch.', 'Day 3: Beaches. Boat trip at 10:30, sunset at the fort.']);
   const docxBytes = await sampleDocx();
   const csvBytes = sampleCsv();
@@ -29,7 +30,8 @@ export async function seedDemo() {
   };
   const out = {};
 
-  await settings.updateSettings({ name: 'Alex' });
+  const first = email.split('@')[0].split(/[._-]/)[0];
+  await settings.updateSettings({ name: first ? first[0].toUpperCase() + first.slice(1) : 'Alex' });
 
   // Tasks: today, earlier (carried over), later, no date and done.
   const t = async (draft) => (await tasks.createTask(draft)).id;
