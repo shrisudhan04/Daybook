@@ -16,7 +16,7 @@ function useTheme() {
   return [theme, toggle];
 }
 
-/** Top bar: logo, search (a button that opens it on phones), downloads and the light/dark switch. */
+/** Top bar: logo, search (a button that opens it on phones), downloads and the light/dark switch (light by default). */
 export function Navbar({ onMenu, menuOpen }) {
   const [theme, toggle] = useTheme();
   const [searching, setSearching] = useState(false);
@@ -45,8 +45,18 @@ export function Navbar({ onMenu, menuOpen }) {
         <Link to="/downloads" className="text-btn" aria-label="Download the manuals">
           <Download size={17} aria-hidden="true" /> <span className="label">Downloads</span>
         </Link>
-        <button type="button" className="icon-btn" onClick={toggle} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'}>
-          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        <button
+          type="button"
+          role="switch"
+          className="theme-switch"
+          onClick={toggle}
+          aria-checked={theme === 'dark'}
+          aria-label="Dark mode"
+          title={theme === 'dark' ? 'Dark mode is on: switch to light' : 'Light mode is on: switch to dark'}
+        >
+          <span className="theme-switch__track" aria-hidden="true">
+            <span className="theme-switch__knob">{theme === 'dark' ? <Moon size={13} /> : <Sun size={13} />}</span>
+          </span>
         </button>
       </div>
     </header>

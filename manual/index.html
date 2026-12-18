@@ -9,9 +9,8 @@
     <title>Onedesk User Manual</title>
     <script>
       try {
-        const saved = localStorage.getItem('manual-theme');
-        const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        // Light unless the reader chose dark with the switch in the top bar.
+        document.documentElement.dataset.theme = localStorage.getItem('manual-theme') === 'dark' ? 'dark' : 'light';
       } catch {}
     </script>
   </head>
