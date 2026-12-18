@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, FileSpreadsheet, LogIn, RefreshCw, TriangleAlert, Unlink } from 'lucide-react';
-import { IconButton } from '../ui/Button';
+import { Check, ExternalLink, FileSpreadsheet, Link2, LogIn, RefreshCw, TriangleAlert, Unlink } from 'lucide-react';
+import { Button, IconButton } from '../ui/Button';
 import { check as checkOnline, unlinkOnline } from '../../services/onlineExcelService';
 import { microsoftAccount, signInMicrosoft } from '../../platform/microsoft';
 import { openLink } from '../../platform/files';
@@ -23,6 +23,31 @@ async function openInExcel(where) {
     return '';
   }
   return 'This file is on your PC. Open it there, or from Onedesk on that PC.';
+}
+
+/** "Copy link": puts the original file's address (online) or its full path (on the PC) on the clipboard. */
+function CopyLink({ where, online }) {
+  const toast = useToast();
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return undefined;
+    const t = setTimeout(() => setDone(false), 1800);
+    return () => clearTimeout(t);
+  }, [done]);
+  if (!where) return null;
+  const copy = () =>
+    navigator.clipboard.writeText(where).then(
+      () => {
+        setDone(true);
+        toast.push({ message: online ? 'Link to the Excel file copied.' : 'Path to the Excel file copied. Paste it into File Explorer to open it.' });
+      },
+      () => toast.error('This window couldn’t use the clipboard.'),
+    );
+  return (
+    <Button size="sm" variant="ghost" icon={done ? Check : Link2} className="excel-bar__copy" title={where} onClick={copy}>
+      {done ? 'Copied' : 'Copy link'}
+    </Button>
+  );
 }
 
 const since = (iso) => {
@@ -80,6 +105,7 @@ function OnlineBar({ entry }) {
       </p>
       {account === null && <IconButton tip size={16} icon={LogIn} label="Sign in with Microsoft" onClick={signIn} />}
       {here && account && <IconButton tip size={16} icon={RefreshCw} label="Check the file now" onClick={() => checkOnline()} />}
+      <CopyLink where={online.url} online />
       <IconButton tip size={16} icon={ExternalLink} label="Open in Excel" onClick={() => openInExcel(online.url).then((p) => p && toast.error(p))} />
       <IconButton tip size={16} icon={Unlink} label="Unlink from the Excel file" onClick={unlink} />
     </div>
@@ -118,6 +144,7 @@ function PanelBar({ entry }) {
           </span>
         )}
       </p>
+      <CopyLink where={entry.excel.addin.url} online />
       <IconButton
         tip
         size={16}
@@ -175,6 +202,7 @@ function PcBar({ entry }) {
         )}
       </p>
       {here && <IconButton tip size={16} icon={RefreshCw} label="Check the file now" onClick={() => check()} />}
+      <CopyLink where={path || entry.excel.path} online={/^https:/i.test(path || entry.excel.path || '')} />
       {path && <IconButton tip size={16} icon={ExternalLink} label="Open in Excel" onClick={() => openInExcel(path).then((p) => p && toast.error(p))} />}
       <IconButton tip size={16} icon={Unlink} label="Unlink from the Excel file" onClick={unlink} />
     </div>

@@ -21,6 +21,7 @@ import {
   shiftUp,
 } from '../../utils/tableEdits';
 import { editTable } from '../../services/moduleService';
+import { allHave, pasteStyle, styleCells } from '../../utils/cellStyle';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const mod = (e) => e.ctrlKey || e.metaKey;
@@ -44,6 +45,9 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
   const drag = useRef(false);
   const tap = useRef(null); // a finger put on a cell: [r, c], until it is held (menu) or lifted (edit)
   const history = useRef({ undo: [], redo: [] });
+  const painter = useRef(null); // { style, armed }: armed once the click that picked it up is over
+  const [painting, setPainting] = useState(false);
+  const pickedRef = useRef(null);
   const latest = useRef(table);
   latest.current = table;
 
@@ -56,17 +60,26 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
     c1: sel.kind === 'rows' ? lastCol : clamp(Math.max(sel.a[1], sel.f[1]), 0, lastCol),
   };
   const picked = rect && rows.length ? { rows: rows.slice(rect.r0, rect.r1 + 1).map((r) => r.id), cols: columns.slice(rect.c0, rect.c1 + 1).map((c) => c.id) } : null;
+  pickedRef.current = picked;
   const active = sel && rows.length ? [clamp(sel.a[0], 0, lastRow), clamp(sel.a[1], 0, lastCol)] : null;
 
   // Clicking anywhere outside the table ends the selection, as leaving a sheet does.
   useEffect(() => {
     if (!sel) return undefined;
     const away = (e) => {
-      if (grid.current?.contains(e.target) || e.target.closest?.('[data-popup], [role="dialog"]')) return;
+      if (grid.current?.contains(e.target) || e.target.closest?.('[data-popup], [role="dialog"], [data-keeps-selection]')) return;
       setSel(null);
     };
     const up = () => {
       drag.current = false;
+      // The format painter puts its style on what you just selected.
+      const paint = painter.current;
+      if (paint && paint.armed && pickedRef.current) {
+        painter.current = null;
+        setPainting(false);
+        const target = pickedRef.current;
+        perform((t, now) => pasteStyle(t, target, paint.style, now));
+      } else if (paint) paint.armed = true;
     };
     document.addEventListener('pointerdown', away);
     document.addEventListener('pointerup', up);
@@ -197,6 +210,11 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
     if (mod(e) && k.toLowerCase() === 'z') return handled(), undo(e.shiftKey);
     if (mod(e) && k.toLowerCase() === 'y') return handled(), undo(true);
     if (!sel) return undefined;
+    if (mod(e) && !e.shiftKey && ['b', 'i', 'u'].includes(k.toLowerCase()) && picked) {
+      const key = k.toLowerCase();
+      const on = allHave(latest.current, picked, key);
+      return handled(), perform((t, now) => styleCells(t, picked, { [key]: on ? null : true }, now));
+    }
     if (mod(e) && k.toLowerCase() === 'a') return handled(), setSel({ a: [0, 0], f: [lastRow, lastCol], kind: 'cells' });
     if (mod(e) && (k === '-' || k === '_')) return handled(), askDelete();
     if (mod(e) && (k === '+' || k === '=')) return handled(), askInsert();
@@ -377,7 +395,19 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
     </>
   );
 
-  return { cellProps, rowHeadProps, colHeadProps, gridProps, ui, remember, active, selecting: !!sel, clear: () => setSel(null), move };
+  /** Format painter: picks up the active cell's style; the next cells you select get it. */
+  const startPainting = (style) => {
+    painter.current = style ? { style, armed: false } : null;
+    setPainting(!!style);
+    focusGrid();
+  };
+  const selectAll = () => setSel({ a: [0, 0], f: [lastRow, lastCol], kind: 'cells' });
+
+  return {
+    cellProps, rowHeadProps, colHeadProps, gridProps, ui, remember, active, picked, kind: sel?.kind, selecting: !!sel,
+    clear: () => setSel(null), move, perform, clearCells: () => picked && perform((t, now) => clearCells(t, picked, now)), undo, copy, paste, askInsert, askDelete, doInsert, focusGrid, startPainting, painting, selectAll,
+    canUndo: () => history.current.undo.length > 0, canRedo: () => history.current.redo.length > 0,
+  };
 }
 
 /** The right-click menu, opened where you clicked: Cut, Copy and Paste as tiles, then the rest as a short list. */

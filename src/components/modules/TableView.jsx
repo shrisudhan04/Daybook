@@ -25,6 +25,8 @@ import { useExcelActions } from './ExportButton';
 import { ActionsMenu } from '../ui/ActionsMenu';
 import { SheetGrid } from './SheetGrid';
 import { useTableSelection } from './useTableSelection';
+import { FormulaBar, TableRibbon, useTableLook } from './TableRibbon';
+import { cssFor, formatShown, styleOf } from '../../utils/cellStyle';
 import { FindReplace } from './FindReplace';
 import { ImportDialog } from './ImportDialog';
 import { RenameDialog } from './ModuleDialogs';
@@ -65,7 +67,7 @@ function useSavedView(id) {
  * In a table the selection decides when it opens (`editing`, with `seed`: a key typed over the cell) and hears when
  * it closes (`onClose(enter)`); a heading opens on a click by itself.
  */
-function EditableText({ value, label, placeholder = '', startOpen = false, numeric = false, className, search, onSave, editing, seed = null, onClose }) {
+function EditableText({ value, shown, label, placeholder = '', startOpen = false, numeric = false, className, search, onSave, editing, seed = null, onClose }) {
   const controlled = editing !== undefined;
   const [draft, setDraft] = useState(startOpen ? value : null);
   const cancelled = useRef(false);
@@ -95,7 +97,7 @@ function EditableText({ value, label, placeholder = '', startOpen = false, numer
           open();
         }}
       >
-        {value && search ? splitMatches(value, search.find, search).map((p, i) => (p.match ? <mark key={i}>{p.text}</mark> : p.text)) : value || placeholder}
+        {value && search ? splitMatches(value, search.find, search).map((p, i) => (p.match ? <mark key={i}>{p.text}</mark> : p.text)) : (shown ?? value) || placeholder}
       </div>
     );
   }
@@ -307,6 +309,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
     onError: (err) => toast.error(err.message),
     onDone: (message) => toast.push({ message }),
   });
+  const [look, setLook] = useTableLook(id);
   const resize = useColumnResize(columnWidths(table.columns), (widths) => run(setColumnWidths(id, widths)));
   const rowRef = (row) => (row.id === marked ? markedRef : row.id === added ? addedRef : undefined);
   const add = (options) => {
@@ -396,6 +399,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
     return (
       <EditableText
         value={cellText(c, value)}
+        shown={formatShown(cellText(c, value), styleOf(row, c.id))}
         label={c.name}
         numeric={c.type === 'number'}
         startOpen={added === row.id && c.id === firstTyped}
@@ -477,6 +481,25 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
         <SheetGrid entry={entry} />
       ) : (
         <>
+      <TableRibbon
+        entry={entry}
+        pick={pick}
+        rows={visible}
+        look={look}
+        onLook={setLook}
+        sorted={view.sort}
+        onSort={(column, dir) => setView({ ...view, sort: { column, dir } })}
+        filtered={filters.length > 0}
+        onClearFilters={() => setView({ ...view, sort: null, filters: {} })}
+        onFilter={() => setDialog('view')}
+        onFind={() => setFinding((n) => (n || 0) + 1)}
+        onColumns={() => setDialog('columns')}
+        onImport={() => setDialog('import')}
+        onHeading={() => add({ section: '' })}
+        onSheet={() => showAs(true)}
+        full={full}
+        onFull={onFull}
+      />
       <div className="module-table__tools">
         {all.length > 0 && (
           <div className="notes-search module-table__search">
@@ -524,6 +547,17 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
         </div>
       )}
 
+      {shown.length > 0 && (
+        <FormulaBar
+          table={table}
+          rows={visible}
+          pick={pick}
+          onSave={(rowId, colId, v) => {
+            pick.remember();
+            run(setCell(id, rowId, colId, v));
+          }}
+        />
+      )}
       {shown.length === 0 ? (
         <div className="module-table__none">
           {filtered ? (
@@ -547,7 +581,11 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
           )}
         </div>
       ) : (
-        <div className={cx('mtable-wrap', pick.selecting && 'is-selecting')} {...pick.gridProps}>
+        <div
+          className={cx('mtable-wrap', pick.selecting && 'is-selecting', pick.painting && 'is-painting', look.freezeHead && 'is-freeze-head', look.freezeCol && 'is-freeze-col', look.grid && 'has-grid')}
+          style={look.zoom && look.zoom !== 100 ? { zoom: look.zoom / 100 } : undefined}
+          {...pick.gridProps}
+        >
           <table
             className={cx('mtable', resize.widths && 'is-sized')}
             style={resize.widths && { '--table-width': `${resize.widths.reduce((a, b) => a + b, MENU_WIDTH)}px` }}
@@ -596,9 +634,9 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
                     </td>
                   </tr>
                 ) : (
-                  <tr key={row.id} data-row={row.id} className={row.id === marked ? 'is-marked' : undefined} ref={rowRef(row)}>
+                  <tr key={row.id} data-row={row.id} className={cx(row.id === marked && 'is-marked', row.fill && 'has-fill')} ref={rowRef(row)}>
                     {table.columns.map((c, ci) => (
-                      <td key={c.id} {...pick.cellProps(r, ci)} className={cx(pick.cellProps(r, ci).className, `is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', saved?.cell === `${row.id} ${c.id}` && `is-saved is-saved--${saved.n % 2}`, hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
+                      <td key={c.id} {...pick.cellProps(r, ci)} style={cssFor(styleOf(row, c.id), row.fill)} className={cx(pick.cellProps(r, ci).className, `is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', saved?.cell === `${row.id} ${c.id}` && `is-saved is-saved--${saved.n % 2}`, hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
                         {renderCell(row, c)}
                         {c.type !== 'status' && saved?.cell === `${row.id} ${c.id}` && <Check key={saved.n} size={14} strokeWidth={3} className="saved-tick" aria-hidden />}
                       </td>

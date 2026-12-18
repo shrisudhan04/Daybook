@@ -1,0 +1,389 @@
+/*
+ * The table ribbon (design 9A): coloured tabs, and groups laid out on one fixed grid so everything lines up:
+ * each group is two 32px rows (or one 68px tile) with its name on a shared baseline underneath.
+ */
+.ribbon {
+  --rb-row: 32px;
+  --rb-gap: 4px;
+  --rb-body: calc(var(--rb-row) * 2 + var(--rb-gap));
+  margin: var(--space-3) 0 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.ribbon__tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+.ribbon.is-folded .ribbon__tabs {
+  border-bottom: 0;
+}
+.ribbon__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 9px;
+  border-bottom: 2.5px solid transparent;
+  margin-bottom: -1px;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.ribbon__tab:hover {
+  color: var(--text);
+}
+.ribbon__tab.is-on {
+  color: var(--accent-text);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+.ribbon__tab-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.ribbon__spacer {
+  flex: 1;
+}
+.ribbon__fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: center;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+.ribbon__fold:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* The colours each tab and tile carries. */
+.tone--blue { background: linear-gradient(145deg, #4f6ff0, #3a5bd9); }
+.tone--green { background: linear-gradient(145deg, #2bb27c, #1f9d6b); }
+.tone--orange { background: linear-gradient(145deg, #eea33a, #d98a1c); }
+.tone--teal { background: linear-gradient(145deg, #22b3bf, #139aa6); }
+.tone--violet { background: linear-gradient(145deg, #9068e6, #7a4fd9); }
+.tone--pink { background: linear-gradient(145deg, #e8649f, #d94a8c); }
+.tone--grey { background: linear-gradient(145deg, #9aa3b8, #7d879e); }
+
+.ribbon__body {
+  display: flex;
+  align-items: stretch;
+  padding: 10px 6px 6px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 3%, var(--surface)), var(--surface));
+  overflow-x: auto;
+  scrollbar-width: thin;
+  animation: ribbon-in 0.16s var(--ease);
+}
+@keyframes ribbon-in {
+  from { opacity: 0; transform: translateY(-3px); }
+}
+.rb-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  padding: 0 12px;
+  border-right: 1px solid var(--border);
+}
+.rb-group:last-child {
+  border-right: 0;
+}
+.rb-group__body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--rb-body);
+}
+.rb-group__name {
+  margin-top: 6px;
+  font-size: 10.5px;
+  line-height: 14px;
+  color: var(--text-3);
+  letter-spacing: 0.02em;
+}
+.rb-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rb-gap);
+}
+.rb-line {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--rb-row);
+}
+
+/* Small square tools: every one the same 32px box, the same 16px icon. */
+.rb-tool {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--rb-row);
+  height: var(--rb-row);
+  border-radius: 8px;
+  color: var(--text);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.rb-tool--wide {
+  width: auto;
+  padding: 0 10px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.rb-tool:hover:not(:disabled),
+.rb-labeled:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.rb-tool.is-on,
+.rb-labeled.is-on {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.rb-tool:disabled,
+.rb-labeled:disabled,
+.rb-tile:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.rb-tool--color {
+  align-content: center;
+  gap: 2px;
+}
+.rb-tool--color svg {
+  margin-top: -2px;
+}
+.rb-swatch {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+/* Tools with their name (Insert, Data, View). */
+.rb-labeled {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--rb-row);
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.rb-labeled svg {
+  color: var(--text-2);
+}
+.rb-labeled.is-on svg {
+  color: var(--accent);
+}
+.rb-hint {
+  padding: 0 10px;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.rb-zoom {
+  min-width: 46px;
+  text-align: center;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Big tiles fill the group's full height: icon on top, name under it. */
+.rb-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 64px;
+  height: var(--rb-body);
+  padding: 0 6px;
+  border-radius: 10px;
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  transition: background var(--dur) var(--ease);
+}
+.rb-tile:hover:not(:disabled),
+.rb-tile.is-on {
+  background: var(--surface-2);
+}
+.rb-tile__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(30, 45, 90, 0.16);
+  transition: transform var(--dur) var(--ease);
+}
+.rb-tile:hover:not(:disabled) .rb-tile__icon {
+  transform: translateY(-1px);
+}
+.rb-tile__label {
+  white-space: nowrap;
+  line-height: 1.1;
+}
+
+/* The font, size and number-format pickers: same 32px height as the tools. */
+.ribbon .rb-select {
+  height: var(--rb-row);
+  min-height: var(--rb-row);
+  font-size: var(--text-sm);
+}
+.rb-select--font {
+  width: 156px;
+}
+.rb-select--size {
+  width: 70px;
+}
+.rb-select--format {
+  width: 134px;
+}
+
+/* Colour palettes. */
+.rb-palette {
+  padding: 8px;
+  width: 176px;
+}
+.rb-palette__grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.rb-palette__chip {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  transition: transform var(--dur) var(--ease);
+}
+.rb-palette__chip:hover {
+  transform: scale(1.1);
+}
+.rb-palette__chip.is-on {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.rb-palette__none {
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px;
+  border-radius: 8px;
+  font-size: var(--text-xs);
+  color: var(--text-2);
+}
+.rb-palette__none:hover {
+  background: var(--surface-2);
+}
+
+/* The formula bar: which cell, and what is in it. */
+.fx-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: var(--space-2);
+  padding: 5px 6px 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.fx-bar__name {
+  min-width: 52px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+  font-size: var(--text-xs);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.fx-bar__fx {
+  color: #7a4fd9;
+  font-style: italic;
+  font-weight: 700;
+}
+.fx-bar__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--text);
+  outline: none;
+}
+.fx-bar__input[readonly] {
+  color: var(--text-2);
+}
+.fx-bar__hint {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+
+/* How the table shows itself (View tab), and selection over coloured cells. */
+.mtable td.is-sel,
+.mtable td.mtable__menu.is-sel {
+  background: transparent;
+  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.mtable td.is-sel.is-active,
+.mtable td.is-active {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.mtable-wrap.is-painting .mtable td {
+  cursor: copy;
+}
+.mtable-wrap.has-grid .mtable td,
+.mtable-wrap.has-grid .mtable th {
+  border: 1px solid var(--border);
+}
+.mtable-wrap.is-freeze-head {
+  max-height: calc(100vh - 260px);
+  overflow: auto;
+}
+.mtable-wrap.is-freeze-head .mtable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+}
+.mtable-wrap.is-freeze-col .mtable td:first-child,
+.mtable-wrap.is-freeze-col .mtable th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.mtable-wrap.is-freeze-col .mtable thead th:first-child {
+  z-index: 3;
+}
+.mtable td .cell-text {
+  font: inherit;
+  color: inherit;
+  text-decoration: inherit;
+}
+
+@media (max-width: 720px) {
+  .ribbon__tab {
+    padding: 9px 8px 8px;
+  }
+  .ribbon__body {
+    padding-bottom: 8px;
+  }
+}
