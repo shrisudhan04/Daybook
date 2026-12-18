@@ -382,7 +382,7 @@ begin
   if exists (select 1 from unnest(p_premium_features) f where f not in ('meetings', 'tickets', 'excel')) then
     raise exception 'Unknown feature.';
   end if;
-  update public.onedesk_settings set trial_days = p_trial_days, premium_features = p_premium_features;
+  update public.onedesk_settings set trial_days = p_trial_days, premium_features = p_premium_features where only_one;
   insert into public.onedesk_admin_log (action, details)
   values ('Offers changed', jsonb_build_object('trial_days', p_trial_days, 'premium_features', p_premium_features));
 end;

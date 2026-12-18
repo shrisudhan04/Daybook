@@ -49,6 +49,7 @@ begin
   update public.onedesk_settings
      set premium_buttons = case when p_lock then array(select distinct unnest(premium_buttons || p_button))
                                 else array_remove(premium_buttons, p_button) end
+   where only_one
   returning premium_buttons into result;
   insert into public.onedesk_admin_log (action, details)
   values (case when p_lock then 'Button needs Premium' else 'Button made free' end, jsonb_build_object('button', p_button));

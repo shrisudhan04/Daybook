@@ -627,7 +627,7 @@ begin
   if exists (select 1 from unnest(p_premium_features) f where f not in ('meetings', 'tickets', 'excel')) then
     raise exception 'Unknown feature.';
   end if;
-  update public.onedesk_settings set trial_days = p_trial_days, premium_features = p_premium_features;
+  update public.onedesk_settings set trial_days = p_trial_days, premium_features = p_premium_features where only_one;
   insert into public.onedesk_admin_log (action, details)
   values ('Offers changed', jsonb_build_object('trial_days', p_trial_days, 'premium_features', p_premium_features));
 end;
@@ -775,6 +775,7 @@ begin
   update public.onedesk_settings
      set premium_buttons = case when p_lock then array(select distinct unnest(premium_buttons || p_button))
                                 else array_remove(premium_buttons, p_button) end
+   where only_one
   returning premium_buttons into result;
   insert into public.onedesk_admin_log (action, details)
   values (case when p_lock then 'Button needs Premium' else 'Button made free' end, jsonb_build_object('button', p_button));
