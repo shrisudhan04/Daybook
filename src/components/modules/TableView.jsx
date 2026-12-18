@@ -24,6 +24,7 @@ import { ColumnsDialog } from './ColumnsDialog';
 import { useExcelActions } from './ExportButton';
 import { ActionsMenu } from '../ui/ActionsMenu';
 import { SheetGrid } from './SheetGrid';
+import { useTableSelection } from './useTableSelection';
 import { FindReplace } from './FindReplace';
 import { ImportDialog } from './ImportDialog';
 import { RenameDialog } from './ModuleDialogs';
@@ -59,14 +60,25 @@ function useSavedView(id) {
   return [view, change];
 }
 
-/** Text that turns into a field when you click it. Enter saves, Shift+Enter starts a new line, Escape cancels. */
-function EditableText({ value, label, placeholder = '', startOpen = false, numeric = false, className, search, onSave }) {
+/**
+ * Text that turns into a field for typing. Enter saves, Shift+Enter starts a new line, Escape cancels.
+ * In a table the selection decides when it opens (`editing`, with `seed`: a key typed over the cell) and hears when
+ * it closes (`onClose(enter)`); a heading opens on a click by itself.
+ */
+function EditableText({ value, label, placeholder = '', startOpen = false, numeric = false, className, search, onSave, editing, seed = null, onClose }) {
+  const controlled = editing !== undefined;
   const [draft, setDraft] = useState(startOpen ? value : null);
   const cancelled = useRef(false);
-  const open = () => {
+  const entered = useRef(false);
+  const open = (from = value) => {
     cancelled.current = false;
-    setDraft(value);
+    entered.current = false;
+    setDraft(from ?? '');
   };
+  useEffect(() => {
+    if (controlled && editing && draft === null) open(seed ?? value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
   if (draft === null) {
     return (
       <div
@@ -75,10 +87,10 @@ function EditableText({ value, label, placeholder = '', startOpen = false, numer
         className={cx('cell-text', !value && 'is-empty', className)}
         aria-label={`${label}: ${value || 'empty'}`}
         onClick={() => {
-          if (window.getSelection().isCollapsed) open(); // selecting text to copy isn't a click
+          if (!controlled && window.getSelection().isCollapsed) open(); // selecting text to copy isn't a click
         }}
         onKeyDown={(e) => {
-          if (e.key !== 'Enter' && e.key !== 'F2') return;
+          if (controlled || (e.key !== 'Enter' && e.key !== 'F2')) return;
           e.preventDefault();
           open();
         }}
@@ -107,12 +119,14 @@ function EditableText({ value, label, placeholder = '', startOpen = false, numer
           e.preventDefault();
           e.stopPropagation();
           cancelled.current = e.key === 'Escape';
+          entered.current = e.key === 'Enter';
           e.target.blur();
         }
       }}
       onBlur={() => {
         setDraft(null);
         if (!cancelled.current && draft !== value) onSave(draft);
+        onClose?.(entered.current);
       }}
     />
   );
@@ -174,8 +188,8 @@ export function RowMenu({ label, items }) {
 export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
   const toast = useToast();
   const excel = useExcelActions();
-  // Tables open as a spreadsheet (like Excel); the classic table stays one click away, remembered per device.
-  const [asSheet, setAsSheet] = useState(() => localStorage.getItem('table-view') !== 'classic');
+  // Tables open in Onedesk's own look; the full spreadsheet (Univer) is one click away, remembered per device.
+  const [asSheet, setAsSheet] = useState(() => localStorage.getItem('table-view') === 'sheet');
   const showAs = (sheet) => {
     setAsSheet(sheet);
     localStorage.setItem('table-view', sheet ? 'sheet' : 'classic');
@@ -273,6 +287,26 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
   const isFound = (row, columnId) => !!foundCell && foundCell.rowId === row.id && foundCell.columnId === columnId;
 
   const run = (promise) => promise.catch((err) => toast.error(err.message));
+  // Excel's way of selecting and editing (useTableSelection): which cell is open for typing, and with what key.
+  const visible = shown.slice(0, limit);
+  const [editing, setEditing] = useState(null); // { rowId, colId, seed }
+  const pick = useTableSelection({
+    entry,
+    rows: visible,
+    onEdit: (rowId, colId, seed) => {
+      const column = table.columns.find((c) => c.id === colId);
+      if (column?.type === 'status' || column?.type === 'date') {
+        // A status or date opens its own picker.
+        const r = visible.findIndex((x) => x.id === rowId);
+        const c = table.columns.indexOf(column);
+        document.querySelector(`[data-table="${id}"] [data-cell="${r}:${c}"] button`)?.click();
+        return;
+      }
+      setEditing({ rowId, colId, seed });
+    },
+    onError: (err) => toast.error(err.message),
+    onDone: (message) => toast.push({ message }),
+  });
   const resize = useColumnResize(columnWidths(table.columns), (widths) => run(setColumnWidths(id, widths)));
   const rowRef = (row) => (row.id === marked ? markedRef : row.id === added ? addedRef : undefined);
   const add = (options) => {
@@ -353,6 +387,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
   const renderCell = (row, c) => {
     const value = row.cells[c.id];
     const save = (v) => {
+      pick.remember();
       if (c === main) statusSetAt.current = Date.now();
       run(setCell(id, row.id, c.id, v).then(() => setSaved((s) => ({ cell: `${row.id} ${c.id}`, n: (s?.n || 0) + 1 }))));
     };
@@ -366,12 +401,19 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
         startOpen={added === row.id && c.id === firstTyped}
         search={searchIn(c.id)}
         onSave={save}
+        editing={editing?.rowId === row.id && editing?.colId === c.id}
+        seed={editing?.rowId === row.id && editing?.colId === c.id ? editing.seed : null}
+        onClose={(enter) => {
+          setEditing(null);
+          if (enter) pick.move(1, 0, false);
+          document.querySelector(`[data-table="${id}"] .mtable-wrap`)?.focus({ preventScroll: true });
+        }}
       />
     );
   };
 
   return (
-    <section className="module-table" aria-label={entry.title}>
+    <section className="module-table" aria-label={entry.title} data-table={id}>
       <header className="module-table__head">
         <div className="module-table__text">
           <h2 className="module-table__title">
@@ -505,7 +547,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
           )}
         </div>
       ) : (
-        <div className="mtable-wrap">
+        <div className={cx('mtable-wrap', pick.selecting && 'is-selecting')} {...pick.gridProps}>
           <table
             className={cx('mtable', resize.widths && 'is-sized')}
             style={resize.widths && { '--table-width': `${resize.widths.reduce((a, b) => a + b, MENU_WIDTH)}px` }}
@@ -523,7 +565,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
                 {table.columns.map((c, i) => (
                   <th key={c.id} scope="col" className={`is-${c.type}`} aria-sort={sorted === c ? (view.sort.dir === 'desc' ? 'descending' : 'ascending') : undefined}>
                     <span className="mtable__name">
-                      <span>{c.name}</span>
+                      <span {...pick.colHeadProps(i)}>{c.name}</span>
                       <ColumnMenu table={table} column={c} view={view} onChange={setView} />
                     </span>
                     <span
@@ -543,25 +585,25 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
               </tr>
             </thead>
             <tbody ref={motion.ref}>
-              {shown.slice(0, limit).map((row) =>
+              {visible.map((row, r) =>
                 isSection(row) ? (
                   <tr key={row.id} data-row={row.id} className={cx('mtable__section', row.id === marked && 'is-marked')} ref={rowRef(row)}>
                     <th colSpan={table.columns.length} scope="colgroup" className={isFound(row, null) ? 'is-found' : undefined} ref={isFound(row, null) ? foundRef : undefined}>
                       <EditableText value={row.section} label="Heading" placeholder="Untitled heading" startOpen={added === row.id} search={searchIn(null)} onSave={(v) => run(setSection(id, row.id, v))} />
                     </th>
-                    <td className="mtable__menu">
+                    <td {...pick.rowHeadProps(r)} className={cx('mtable__menu', pick.rowHeadProps(r).className)}>
                       <RowMenu label="Heading actions" items={menuFor(row)} />
                     </td>
                   </tr>
                 ) : (
                   <tr key={row.id} data-row={row.id} className={row.id === marked ? 'is-marked' : undefined} ref={rowRef(row)}>
-                    {table.columns.map((c) => (
-                      <td key={c.id} className={cx(`is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', saved?.cell === `${row.id} ${c.id}` && `is-saved is-saved--${saved.n % 2}`, hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
+                    {table.columns.map((c, ci) => (
+                      <td key={c.id} {...pick.cellProps(r, ci)} className={cx(pick.cellProps(r, ci).className, `is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', saved?.cell === `${row.id} ${c.id}` && `is-saved is-saved--${saved.n % 2}`, hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
                         {renderCell(row, c)}
                         {c.type !== 'status' && saved?.cell === `${row.id} ${c.id}` && <Check key={saved.n} size={14} strokeWidth={3} className="saved-tick" aria-hidden />}
                       </td>
                     ))}
-                    <td className="mtable__menu">
+                    <td {...pick.rowHeadProps(r)} className={cx('mtable__menu', pick.rowHeadProps(r).className)}>
                       <RowMenu label="Row actions" items={menuFor(row)} />
                     </td>
                   </tr>
@@ -580,6 +622,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
         </>
       )}
 
+      {pick.ui}
       {cheers > 0 && <Confetti key={cheers} screen />}
       {finding && (
         <FindReplace

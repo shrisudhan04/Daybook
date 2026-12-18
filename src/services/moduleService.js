@@ -84,6 +84,9 @@ const changeRow = (id, rowId, change) =>
     return next === row ? t : { ...t, rows: t.rows.map((r) => (r === row ? { ...next, updatedAt: new Date().toISOString() } : r)) };
   });
 
+/** Changes a table in one step with `change(table)` (Excel-style actions: utils/tableEdits.js). */
+export const editTable = (id, change) => changeTable(id, change);
+
 /**
  * Saves a table edited as a spreadsheet: the table it now holds and the sheet's own snapshot (formatting, formulas…).
  */

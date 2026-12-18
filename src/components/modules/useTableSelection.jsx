@@ -1,0 +1,475 @@
+import { useEffect, useRef, useState } from 'react';
+import { ClipboardPaste, Columns3, Copy, Eraser, Rows3, Scissors, TableColumnsSplit, TableRowsSplit } from 'lucide-react';
+import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
+import { Popup } from '../ui/Popup';
+import { cx } from '../../utils/cx';
+import { isSection } from '../../utils/tables';
+import {
+  addColumns,
+  addRows,
+  clearCells,
+  copyText,
+  deleteColumns,
+  deleteRows,
+  parseClipboard,
+  pasteGrid,
+  restoreTable,
+  shiftDown,
+  shiftLeft,
+  shiftRight,
+  shiftUp,
+} from '../../utils/tableEdits';
+import { editTable } from '../../services/moduleService';
+
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const mod = (e) => e.ctrlKey || e.metaKey;
+
+/**
+ * Excel's way of working in a Onedesk table, without changing how it looks.
+ * A click selects a cell (a second click, a double-click, Enter, F2 or typing edits it); drag or Shift for a range;
+ * a column's name selects the column, the space at a row's end selects the row; Ctrl+A everything.
+ * Delete clears, Ctrl+C / X / V copy, cut and paste (with Excel too), Ctrl+− and Ctrl++ ask what to delete or insert,
+ * Ctrl+Z / Ctrl+Y undo and redo. Right-click (or hold on a phone) opens the same as a menu.
+ *
+ * `rows`: the rows as shown; `onEdit(rowId, colId, seed)` opens a cell for typing (seed: the key typed, or null).
+ */
+export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
+  const { id, table } = entry;
+  const columns = table.columns;
+  const [sel, setSel] = useState(null); // { a: [r, c], f: [r, c], kind: 'cells' | 'rows' | 'cols' }
+  const [menu, setMenu] = useState(null); // { x, y }
+  const [ask, setAsk] = useState(null); // 'delete' | 'insert'
+  const grid = useRef(null);
+  const drag = useRef(false);
+  const tap = useRef(null); // a finger put on a cell: [r, c], until it is held (menu) or lifted (edit)
+  const history = useRef({ undo: [], redo: [] });
+  const latest = useRef(table);
+  latest.current = table;
+
+  const lastRow = rows.length - 1;
+  const lastCol = columns.length - 1;
+  const rect = sel && {
+    r0: sel.kind === 'cols' ? 0 : clamp(Math.min(sel.a[0], sel.f[0]), 0, lastRow),
+    r1: sel.kind === 'cols' ? lastRow : clamp(Math.max(sel.a[0], sel.f[0]), 0, lastRow),
+    c0: sel.kind === 'rows' ? 0 : clamp(Math.min(sel.a[1], sel.f[1]), 0, lastCol),
+    c1: sel.kind === 'rows' ? lastCol : clamp(Math.max(sel.a[1], sel.f[1]), 0, lastCol),
+  };
+  const picked = rect && rows.length ? { rows: rows.slice(rect.r0, rect.r1 + 1).map((r) => r.id), cols: columns.slice(rect.c0, rect.c1 + 1).map((c) => c.id) } : null;
+  const active = sel && rows.length ? [clamp(sel.a[0], 0, lastRow), clamp(sel.a[1], 0, lastCol)] : null;
+
+  // Clicking anywhere outside the table ends the selection, as leaving a sheet does.
+  useEffect(() => {
+    if (!sel) return undefined;
+    const away = (e) => {
+      if (grid.current?.contains(e.target) || e.target.closest?.('[data-popup], [role="dialog"]')) return;
+      setSel(null);
+    };
+    const up = () => {
+      drag.current = false;
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('pointerup', up);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('pointerup', up);
+    };
+  }, [!!sel]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const focusGrid = () => grid.current?.focus({ preventScroll: true });
+
+  /** Runs an action as one step that Ctrl+Z can take back. */
+  const perform = async (change, message) => {
+    const before = latest.current;
+    try {
+      await editTable(id, (t) => change(t, new Date().toISOString()));
+      history.current.undo.push(before);
+      history.current.redo = [];
+      if (message) onDone?.(message);
+    } catch (err) {
+      onError(err);
+    }
+  };
+  /** For edits made in a cell itself (typing, a status), so Ctrl+Z takes them back too. */
+  const remember = () => {
+    history.current.undo.push(latest.current);
+    history.current.redo = [];
+  };
+  const undo = async (redo = false) => {
+    const from = redo ? history.current.redo : history.current.undo;
+    const to = redo ? history.current.undo : history.current.redo;
+    const target = from.pop();
+    if (!target) return;
+    const now = latest.current;
+    try {
+      await editTable(id, (t) => restoreTable(t, target, new Date().toISOString()));
+      to.push(now);
+    } catch (err) {
+      from.push(target);
+      onError(err);
+    }
+  };
+
+  const shownIds = () => rows.map((r) => r.id);
+
+  const copy = async (cut = false) => {
+    if (!picked) return;
+    const text = copyText(latest.current, picked);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      onError(new Error('Copying needs the clipboard, which this window refused.'));
+      return;
+    }
+    if (cut) perform((t, now) => clearCells(t, picked, now));
+  };
+  const paste = async (text) => {
+    if (!active) return;
+    let got = text;
+    if (got == null) {
+      try {
+        got = await navigator.clipboard.readText();
+      } catch {
+        onError(new Error('Use Ctrl+V to paste here: this window may not read the clipboard from a menu.'));
+        return;
+      }
+    }
+    if (!got) return;
+    const cells = parseClipboard(got);
+    const start = rows[active[0]];
+    const startRow = isSection(start) ? rows.slice(active[0]).find((r) => !isSection(r)) : start;
+    let skipped = 0;
+    await perform((t, now) => {
+      const done = pasteGrid(t, cells, startRow?.id ?? null, columns[active[1]].id, shownIds(), now);
+      skipped = done.skipped;
+      return done.table;
+    });
+    setSel({ a: active, f: [active[0] + cells.length - 1, active[1] + Math.max(...cells.map((r) => r.length)) - 1], kind: 'cells' });
+    if (skipped) onError(new Error(`${skipped === 1 ? '1 cell was' : `${skipped} cells were`} left out: the column doesn't take that value.`));
+  };
+
+  const doDelete = (how) => {
+    if (!picked) return;
+    setAsk(null);
+    if (how === 'up') perform((t, now) => shiftUp(t, picked, shownIds(), now));
+    if (how === 'left') perform((t, now) => shiftLeft(t, picked, now));
+    if (how === 'row') perform((t, now) => deleteRows(t, picked.rows, now), picked.rows.length === 1 ? 'Row deleted. Ctrl+Z brings it back.' : `${picked.rows.length} rows deleted. Ctrl+Z brings them back.`);
+    if (how === 'col') perform((t, now) => deleteColumns(t, picked.cols, now), picked.cols.length === 1 ? 'Column deleted. Ctrl+Z brings it back.' : `${picked.cols.length} columns deleted. Ctrl+Z brings them back.`);
+    focusGrid(); // the selection stays where it was, on what moved into its place
+  };
+  const doInsert = (how) => {
+    if (!picked) return;
+    setAsk(null);
+    const above = rect.r0 > 0 ? rows[rect.r0 - 1].id : null;
+    if (how === 'down') perform((t, now) => shiftDown(t, picked, shownIds(), now));
+    if (how === 'right') perform((t, now) => shiftRight(t, picked, now));
+    if (how === 'row') perform((t, now) => addRows(t, above, picked.rows.length, now).table);
+    if (how === 'col') perform((t, now) => addColumns(t, rect.c0, picked.cols.length, now).table);
+    focusGrid();
+  };
+  // Whole rows or columns selected: Ctrl+− and Ctrl++ act at once, as in Excel.
+  const askDelete = () => (sel?.kind === 'rows' ? doDelete('row') : sel?.kind === 'cols' ? doDelete('col') : setAsk('delete'));
+  const askInsert = () => (sel?.kind === 'rows' ? doInsert('row') : sel?.kind === 'cols' ? doInsert('col') : setAsk('insert'));
+
+  const editActive = (seed = null) => {
+    if (!active) return;
+    const row = rows[active[0]];
+    if (isSection(row)) return;
+    onEdit(row.id, columns[active[1]].id, seed);
+  };
+
+  const move = (dr, dc, extend) => {
+    if (!sel) return;
+    const base = extend ? sel.f : sel.a;
+    const next = [clamp(base[0] + dr, 0, lastRow), clamp(base[1] + dc, 0, lastCol)];
+    setSel(extend ? { ...sel, f: next, kind: sel.kind === 'cells' ? 'cells' : sel.kind } : { a: next, f: next, kind: 'cells' });
+    requestAnimationFrame(() => grid.current?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  };
+
+  const onKeyDown = (e) => {
+    if (e.target.closest('textarea, input, [data-popup]') || document.body.classList.contains('has-modal')) return;
+    const k = e.key;
+    const handled = () => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    // Undo works with or without a selection, as long as the table has the keyboard.
+    if (mod(e) && k.toLowerCase() === 'z') return handled(), undo(e.shiftKey);
+    if (mod(e) && k.toLowerCase() === 'y') return handled(), undo(true);
+    if (!sel) return undefined;
+    if (mod(e) && k.toLowerCase() === 'a') return handled(), setSel({ a: [0, 0], f: [lastRow, lastCol], kind: 'cells' });
+    if (mod(e) && (k === '-' || k === '_')) return handled(), askDelete();
+    if (mod(e) && (k === '+' || k === '=')) return handled(), askInsert();
+    if (mod(e) && k === ' ') return handled(), setSel({ ...sel, kind: 'cols' });
+    if (e.shiftKey && k === ' ' && !mod(e)) return handled(), setSel({ ...sel, kind: 'rows' });
+    if (k === 'ArrowDown') return handled(), move(mod(e) ? lastRow : 1, 0, e.shiftKey);
+    if (k === 'ArrowUp') return handled(), move(mod(e) ? -lastRow : -1, 0, e.shiftKey);
+    if (k === 'ArrowRight') return handled(), move(0, mod(e) ? lastCol : 1, e.shiftKey);
+    if (k === 'ArrowLeft') return handled(), move(0, mod(e) ? -lastCol : -1, e.shiftKey);
+    if (k === 'Tab') return handled(), move(0, e.shiftKey ? -1 : 1, false);
+    if (k === 'Enter' || k === 'F2') return handled(), editActive();
+    if (k === 'Escape') return handled(), setSel(null);
+    if (k === 'Delete' || k === 'Backspace') return handled(), picked && perform((t, now) => clearCells(t, picked, now));
+    if (k.length === 1 && !mod(e) && !e.altKey) return handled(), editActive(k);
+    return undefined;
+  };
+
+  /** Props for a cell's <td>. */
+  const cellProps = (r, c) => {
+    const isSel = !!rect && r >= rect.r0 && r <= rect.r1 && c >= rect.c0 && c <= rect.c1;
+    const isActive = !!active && active[0] === r && active[1] === c;
+    const timer = { t: null };
+    return {
+      'data-cell': `${r}:${c}`,
+      className: cx(isSel && 'is-sel', isActive && 'is-active'),
+      onPointerDown: (e) => {
+        if (e.button !== 0 && e.button !== 2) return;
+        if (e.target.closest('textarea, input, .mtable__resize')) return;
+        if (e.pointerType === 'touch') {
+          // A tap edits as before; holding selects the cell and opens the menu.
+          const { clientX: x, clientY: y } = e;
+          tap.current = [r, c];
+          clearTimeout(timer.t);
+          timer.t = setTimeout(() => {
+            tap.current = null;
+            setSel({ a: [r, c], f: [r, c], kind: 'cells' });
+            setMenu({ x, y });
+            navigator.vibrate?.(15);
+          }, 500);
+          const stop = () => clearTimeout(timer.t);
+          const moved = () => {
+            stop();
+            tap.current = null; // scrolling, not tapping
+          };
+          e.currentTarget.addEventListener('pointerup', stop, { once: true });
+          e.currentTarget.addEventListener('pointercancel', moved, { once: true });
+          return;
+        }
+        if (e.button === 2) {
+          // Right-click inside the selection keeps it; elsewhere it selects that cell first, as Excel does.
+          if (!isSel) setSel({ a: [r, c], f: [r, c], kind: 'cells' });
+          return;
+        }
+        const wasActive = isActive && rect.r0 === rect.r1 && rect.c0 === rect.c1;
+        if (e.shiftKey && sel) setSel({ ...sel, f: [r, c], kind: 'cells' });
+        else setSel({ a: [r, c], f: [r, c], kind: 'cells' });
+        drag.current = !e.shiftKey;
+        const interactive = e.target.closest('button, [role="combobox"], .status-pick, .cell-date');
+        if (!interactive) {
+          e.preventDefault(); // no text selection while dragging over cells
+          focusGrid();
+          if (wasActive && !e.shiftKey) editActive();
+        }
+      },
+      onClick: (e) => {
+        const t = tap.current;
+        tap.current = null;
+        if (!t || t[0] !== r || t[1] !== c || e.target.closest('button, textarea, input')) return;
+        const row = rows[r];
+        if (!isSection(row)) onEdit(row.id, columns[c].id, null);
+      },
+      onPointerEnter: () => {
+        if (drag.current && sel) setSel((s) => s && { ...s, f: [r, c], kind: 'cells' });
+      },
+      onDoubleClick: (e) => {
+        if (e.target.closest('button, textarea, input')) return;
+        setSel({ a: [r, c], f: [r, c], kind: 'cells' });
+        const row = rows[r];
+        if (!isSection(row)) onEdit(row.id, columns[c].id, null);
+      },
+      onContextMenu: (e) => {
+        if (e.target.closest('textarea, input')) return;
+        e.preventDefault();
+        setMenu({ x: e.clientX, y: e.clientY });
+      },
+    };
+  };
+
+  /** Props for the space at the end of a row (beside its ⋯): selects the whole row. */
+  const rowHeadProps = (r) => ({
+    className: cx(sel?.kind === 'rows' && rect && r >= rect.r0 && r <= rect.r1 && 'is-sel'),
+    onPointerDown: (e) => {
+      if (e.target.closest('button')) return;
+      e.preventDefault();
+      focusGrid();
+      if (e.shiftKey && sel) setSel({ ...sel, f: [r, sel.f[1]], kind: 'rows' });
+      else setSel({ a: [r, 0], f: [r, lastCol], kind: 'rows' });
+    },
+    onContextMenu: (e) => {
+      if (e.target.closest('button')) return;
+      e.preventDefault();
+      if (!(sel?.kind === 'rows' && r >= rect.r0 && r <= rect.r1)) setSel({ a: [r, 0], f: [r, lastCol], kind: 'rows' });
+      setMenu({ x: e.clientX, y: e.clientY });
+    },
+  });
+
+  /** Props for a column's name in the header: selects the whole column. */
+  const colHeadProps = (c) => ({
+    className: cx('mtable__pick', sel?.kind === 'cols' && rect && c >= rect.c0 && c <= rect.c1 && 'is-sel'),
+    onPointerDown: (e) => {
+      if (e.button === 2 && sel?.kind === 'cols' && c >= rect.c0 && c <= rect.c1) return;
+      e.preventDefault();
+      focusGrid();
+      if (e.shiftKey && sel) setSel({ ...sel, f: [sel.f[0], c], kind: 'cols' });
+      else setSel({ a: [0, c], f: [lastRow, c], kind: 'cols' });
+    },
+    onContextMenu: (e) => {
+      e.preventDefault();
+      setMenu({ x: e.clientX, y: e.clientY });
+    },
+  });
+
+  const gridProps = {
+    ref: grid,
+    tabIndex: -1,
+    onKeyDown,
+    onCopy: (e) => {
+      if (!picked || e.target.closest('textarea, input')) return;
+      e.preventDefault();
+      e.clipboardData.setData('text/plain', copyText(latest.current, picked));
+    },
+    onCut: (e) => {
+      if (!picked || e.target.closest('textarea, input')) return;
+      e.preventDefault();
+      e.clipboardData.setData('text/plain', copyText(latest.current, picked));
+      perform((t, now) => clearCells(t, picked, now));
+    },
+    onPaste: (e) => {
+      if (!active || e.target.closest('textarea, input')) return;
+      e.preventDefault();
+      paste(e.clipboardData.getData('text/plain'));
+    },
+  };
+
+  const many = picked && (picked.rows.length > 1 || picked.cols.length > 1);
+  const ui = (
+    <>
+      {menu && picked && (
+        <CellMenu
+          at={menu}
+          onClose={() => setMenu(null)}
+          quick={[
+            { icon: Scissors, label: 'Cut', keys: 'Ctrl+X', onClick: () => copy(true) },
+            { icon: Copy, label: 'Copy', keys: 'Ctrl+C', onClick: () => copy() },
+            { icon: ClipboardPaste, label: 'Paste', keys: 'Ctrl+V', onClick: () => paste() },
+          ]}
+          title={picked.rows.length * picked.cols.length > 1 ? `${picked.rows.length} × ${picked.cols.length} cells` : null}
+          items={[
+            { icon: TableRowsSplit, label: 'Insert…', keys: 'Ctrl++', onClick: askInsert },
+            { icon: TableColumnsSplit, label: 'Delete…', keys: 'Ctrl+−', danger: true, onClick: askDelete },
+            { icon: Eraser, label: many ? 'Clear contents' : 'Clear', keys: 'Del', onClick: () => perform((t, now) => clearCells(t, picked, now)) },
+            '-',
+            { icon: Rows3, label: picked.rows.length > 1 ? 'Select rows' : 'Select row', keys: 'Shift+Space', onClick: () => setSel({ ...sel, kind: 'rows' }) },
+            { icon: Columns3, label: picked.cols.length > 1 ? 'Select columns' : 'Select column', keys: 'Ctrl+Space', onClick: () => setSel({ ...sel, kind: 'cols' }) },
+          ]}
+        />
+      )}
+      {ask && (
+        <ShiftDialog
+          kind={ask}
+          onPick={(how) => (ask === 'delete' ? doDelete(how) : doInsert(how))}
+          onClose={() => {
+            setAsk(null);
+            focusGrid();
+          }}
+        />
+      )}
+    </>
+  );
+
+  return { cellProps, rowHeadProps, colHeadProps, gridProps, ui, remember, active, selecting: !!sel, clear: () => setSel(null), move };
+}
+
+/** The right-click menu, opened where you clicked: Cut, Copy and Paste as tiles, then the rest as a short list. */
+function CellMenu({ at, quick, title, items, onClose }) {
+  const anchor = useRef(null);
+  const pickThen = (fn) => () => {
+    onClose();
+    fn();
+  };
+  return (
+    <>
+      <span ref={anchor} className="cell-menu__anchor" style={{ left: at.x, top: at.y }} aria-hidden />
+      <Popup anchor={anchor} onClose={onClose} className="cell-menu" role="menu">
+        <div className="cell-menu__quick">
+          {quick.map((x) => (
+            <button key={x.label} type="button" role="menuitem" className="cell-menu__tile" title={`${x.label} (${x.keys})`} onClick={pickThen(x.onClick)}>
+              <x.icon size={17} aria-hidden />
+              <span>{x.label}</span>
+            </button>
+          ))}
+        </div>
+        {title && <div className="cell-menu__title">{title}</div>}
+        {items.map((x, i) =>
+          x === '-' ? (
+            <hr key={`line-${i}`} className="cell-menu__line" />
+          ) : (
+            <button
+              key={x.label}
+              type="button"
+              role="menuitem"
+              className={cx('cell-menu__item', x.danger && 'is-danger')}
+              onClick={pickThen(x.onClick)}
+            >
+              <x.icon size={15} aria-hidden />
+              <span>{x.label}</span>
+              {x.keys && <span className="cell-menu__keys">{x.keys}</span>}
+            </button>
+          ),
+        )}
+      </Popup>
+    </>
+  );
+}
+
+const CHOICES = {
+  delete: [
+    ['left', 'Shift cells left'],
+    ['up', 'Shift cells up'],
+    ['row', 'Entire row'],
+    ['col', 'Entire column'],
+  ],
+  insert: [
+    ['right', 'Shift cells right'],
+    ['down', 'Shift cells down'],
+    ['row', 'Entire row'],
+    ['col', 'Entire column'],
+  ],
+};
+
+/** Excel's Delete… and Insert… questions. */
+function ShiftDialog({ kind, onPick, onClose }) {
+  const [how, setHow] = useState(kind === 'delete' ? 'up' : 'down');
+  return (
+    <Modal
+      title={kind === 'delete' ? 'Delete' : 'Insert'}
+      onRequestClose={onClose}
+      size="sm"
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant={kind === 'delete' ? 'danger' : 'primary'} onClick={() => onPick(how)}>
+            OK
+          </Button>
+        </>
+      }
+    >
+      <div className="shift-choices" role="radiogroup" aria-label={kind === 'delete' ? 'Delete' : 'Insert'}>
+        {CHOICES[kind].map(([value, label]) => (
+          <label key={value} className="shift-choice">
+            <input
+              type="radio"
+              name="shift"
+              value={value}
+              checked={how === value}
+              onChange={() => setHow(value)}
+              onKeyDown={(e) => e.key === 'Enter' && onPick(how)}
+              autoFocus={how === value}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+    </Modal>
+  );
+}
