@@ -403,3 +403,115 @@ export function fillCells(table, source, target, direction, mode, now) {
 
 /** Whether a fill of these values has a series to offer (Excel shows "Fill Series" either way; this is its default). */
 export const fillsAsSeries = (values, type) => seriesOf(values, type, 'auto')(values.length) !== seriesOf(values, type, 'copy')(values.length);
+
+/* ---------- Headings made from rows, and merged cells ---------- */
+
+const touch = (table, ids, change, now) => {
+  const set = new Set(ids);
+  let changed = false;
+  const rows = table.rows.map((r) => {
+    if (!set.has(r.id)) return r;
+    const next = change(r);
+    if (next === r) return r;
+    changed = true;
+    return { ...next, updatedAt: now };
+  });
+  return changed ? { ...table, rows } : table;
+};
+
+/**
+ * Turn into heading: each row becomes a heading line with its first text as the heading. The row's cells are kept
+ * aside (cellsBefore), so Turn back into a row gives them back exactly.
+ */
+export function rowsToHeadings(table, rowIds, now) {
+  return touch(
+    table,
+    rowIds,
+    (r) => {
+      if (isSection(r)) return r;
+      const first = table.columns.find((c) => c.type !== 'status' && tidy(cellText(c, r.cells[c.id])));
+      const next = { ...r, section: first ? tidy(cellText(first, r.cells[first.id])) : '', cellsBefore: r.cells, cells: {} };
+      delete next.merge;
+      return next;
+    },
+    now,
+  );
+}
+
+/** Turn back into a row: the heading becomes an ordinary row again (its text in the first column, if it had none). */
+export function headingsToRows(table, rowIds, now) {
+  const first = table.columns.find((c) => c.type === 'text') || table.columns[0];
+  return touch(
+    table,
+    rowIds,
+    (r) => {
+      if (!isSection(r)) return r;
+      const { section, cellsBefore, ...rest } = r;
+      const cells = cellsBefore && Object.keys(cellsBefore).length ? cellsBefore : section && first ? { [first.id]: section } : {};
+      return { ...rest, cells };
+    },
+    now,
+  );
+}
+
+/**
+ * Merge cells: the selection becomes one cell, shown with the top-left cell's value (the others are kept, hidden,
+ * and come back with Unmerge). Saved on the top-left cell's row: row.merge[colId] = { rows: [ids], cols: [ids] }.
+ * Merges inside the selection are replaced. Headings can't be part of one.
+ */
+export function mergeCells(table, { rows, cols }, now) {
+  const all = byId(table);
+  const ids = rows.filter((id) => all.get(id) && !isSection(all.get(id)));
+  if (!ids.length || (ids.length < 2 && cols.length < 2)) return table;
+  let t = unmergeCells(table, { rows: ids, cols }, now);
+  t = touch(t, [ids[0]], (r) => ({ ...r, merge: { ...(r.merge || {}), [cols[0]]: { rows: ids, cols } } }), now);
+  return t;
+}
+
+/** Unmerge: every merge that starts in or covers the selection is split back into its cells. */
+export function unmergeCells(table, { rows, cols }, now) {
+  const rowSet = new Set(rows);
+  const colSet = new Set(cols);
+  const hit = (m) => m.rows.some((id) => rowSet.has(id)) && m.cols.some((id) => colSet.has(id));
+  const owners = table.rows.filter((r) => r.merge && Object.values(r.merge).some(hit)).map((r) => r.id);
+  return touch(
+    table,
+    owners,
+    (r) => {
+      const merge = Object.fromEntries(Object.entries(r.merge).filter(([, m]) => !hit(m)));
+      const next = { ...r, merge };
+      if (!Object.keys(merge).length) delete next.merge;
+      return next;
+    },
+    now,
+  );
+}
+
+/**
+ * How merges look in the rows and columns as shown now: Map "r:c" → { rowSpan, colSpan } for the cell that shows a
+ * merge, and "r:c" → 'covered' for the cells under it. A merge spans the rows and columns of it that follow on
+ * one after another in this view (a sort or filter that breaks it up shows less of it); a heading ends it.
+ */
+export function mergeLayout(rows, columns) {
+  const out = new Map();
+  const colAt = new Map(columns.map((c, i) => [c.id, i]));
+  rows.forEach((row, r) => {
+    if (!row.merge || isSection(row)) return;
+    for (const [colId, m] of Object.entries(row.merge)) {
+      const c = colAt.get(colId);
+      if (c === undefined || out.has(`${r}:${c}`)) continue;
+      const mCols = new Set(m.cols);
+      const mRows = new Set(m.rows);
+      let colSpan = 1;
+      while (c + colSpan < columns.length && mCols.has(columns[c + colSpan].id)) colSpan += 1;
+      let rowSpan = 1;
+      while (r + rowSpan < rows.length && mRows.has(rows[r + rowSpan].id) && !isSection(rows[r + rowSpan])) rowSpan += 1;
+      if (rowSpan === 1 && colSpan === 1) continue;
+      out.set(`${r}:${c}`, { rowSpan, colSpan });
+      for (let i = 0; i < rowSpan; i += 1) {
+        for (let j = 0; j < colSpan; j += 1) if (i || j) out.set(`${r + i}:${c + j}`, 'covered');
+      }
+    }
+  });
+  return out;
+}

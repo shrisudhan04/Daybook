@@ -101,3 +101,49 @@ describe('fill handle', () => {
     expect(liveRows(across)[0].cells[b]).toBe('a1');
   });
 });
+
+import { headingsToRows, mergeCells, mergeLayout, rowsToHeadings, unmergeCells } from '../src/utils/tableEdits';
+
+describe('headings from rows and merged cells', () => {
+  const base = () => ({
+    columns: [
+      { id: 'a', name: 'A', type: 'text' },
+      { id: 'b', name: 'B', type: 'text' },
+      { id: 'c', name: 'C', type: 'text' },
+    ],
+    rows: [
+      { id: 'r1', order: 1, cells: { a: 'Eligibility and business rules' } },
+      { id: 'r2', order: 2, cells: { a: '1', b: 'x', c: 'y' } },
+      { id: 'r3', order: 3, cells: { a: '2', b: 'z' } },
+    ],
+  });
+
+  it('turns a row into a heading and back, keeping its cells', () => {
+    const t = rowsToHeadings(base(), ['r1', 'r2'], 'now');
+    expect(t.rows[0].section).toBe('Eligibility and business rules');
+    expect(t.rows[1].section).toBe('1');
+    const back = headingsToRows(t, ['r1', 'r2'], 'now');
+    expect(back.rows[1].cells).toEqual({ a: '1', b: 'x', c: 'y' });
+    expect(back.rows[1].section).toBeUndefined();
+  });
+
+  it('merges a block of cells and lays it out, and unmerges it', () => {
+    const t = mergeCells(base(), { rows: ['r2', 'r3'], cols: ['b', 'c'] }, 'now');
+    expect(t.rows[1].merge).toEqual({ b: { rows: ['r2', 'r3'], cols: ['b', 'c'] } });
+    const layout = mergeLayout(t.rows, t.columns);
+    expect(layout.get('1:1')).toEqual({ rowSpan: 2, colSpan: 2 });
+    expect(layout.get('1:2')).toBe('covered');
+    expect(layout.get('2:1')).toBe('covered');
+    expect(layout.get('2:2')).toBe('covered');
+    expect(layout.has('2:0')).toBe(false);
+    // Shown without r3 (filtered): only the columns stay merged.
+    expect(mergeLayout([t.rows[0], t.rows[1]], t.columns).get('1:1')).toEqual({ rowSpan: 1, colSpan: 2 });
+    const back = unmergeCells(t, { rows: ['r3'], cols: ['c'] }, 'now');
+    expect(back.rows[1].merge).toBeUndefined();
+  });
+
+  it('does not merge a single cell', () => {
+    const t = base();
+    expect(mergeCells(t, { rows: ['r2'], cols: ['b'] }, 'now')).toBe(t);
+  });
+});

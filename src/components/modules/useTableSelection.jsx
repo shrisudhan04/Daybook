@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, ClipboardPaste, Columns3, Copy, Eraser, Grid2x2Plus, ImagePlus, Rows3, Scissors, TableColumnsSplit, TableRowsSplit } from 'lucide-react';
+import { Check, ChevronDown, ClipboardPaste, Columns3, Copy, Eraser, Grid2x2Plus, Heading, ImagePlus, TableCellsMerge, TableCellsSplit, Rows3, Scissors, TableColumnsSplit, TableRowsSplit } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { Popup } from '../ui/Popup';
@@ -13,6 +13,10 @@ import {
   deleteColumns,
   deleteRows,
   fillCells,
+  headingsToRows,
+  mergeCells,
+  rowsToHeadings,
+  unmergeCells,
   parseClipboard,
   pasteGrid,
   restoreTable,
@@ -464,6 +468,13 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
   };
 
   const many = picked && (picked.rows.length > 1 || picked.cols.length > 1);
+  const merged = !!picked && rows.some((r) => r.merge && Object.values(r.merge).some((m) => m.rows.some((x) => picked.rows.includes(x)) && m.cols.some((x) => picked.cols.includes(x))));
+  const pickedRows = picked ? rows.filter((r) => picked.rows.includes(r.id)) : [];
+  const allHeadings = pickedRows.length > 0 && pickedRows.every(isSection);
+  const merge = () => picked && perform((t, now) => mergeCells(t, picked, now), 'Cells merged.');
+  const unmerge = () => picked && perform((t, now) => unmergeCells(t, picked, now), 'Cells unmerged.');
+  const toHeading = () => picked && perform((t, now) => rowsToHeadings(t, picked.rows, now), picked.rows.length > 1 ? 'Rows turned into headings.' : 'Row turned into a heading.');
+  const toRow = () => picked && perform((t, now) => headingsToRows(t, picked.rows, now), 'Turned back into a row.');
   const ui = (
     <>
       {menu && picked && (
@@ -481,6 +492,13 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
             { icon: ImagePlus, label: 'Insert picture…', onClick: chooseImages },
             { icon: TableColumnsSplit, label: 'Delete…', keys: 'Ctrl+−', danger: true, onClick: askDelete },
             { icon: Eraser, label: many ? 'Clear contents' : 'Clear', keys: 'Del', onClick: () => perform((t, now) => clearCells(t, picked, now)) },
+            '-',
+            merged
+              ? { icon: TableCellsSplit, label: 'Unmerge cells', onClick: unmerge }
+              : { icon: TableCellsMerge, label: 'Merge cells', disabled: !many || allHeadings, onClick: merge },
+            allHeadings
+              ? { icon: Heading, label: pickedRows.length > 1 ? 'Turn back into rows' : 'Turn back into a row', onClick: toRow }
+              : { icon: Heading, label: pickedRows.length > 1 ? 'Turn into headings' : 'Turn into heading', onClick: toHeading },
             '-',
             { icon: Rows3, label: picked.rows.length > 1 ? 'Select rows' : 'Select row', keys: 'Shift+Space', onClick: () => setSel({ ...sel, kind: 'rows' }) },
             { icon: Columns3, label: picked.cols.length > 1 ? 'Select columns' : 'Select column', keys: 'Ctrl+Space', onClick: () => setSel({ ...sel, kind: 'cols' }) },
@@ -529,7 +547,7 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
 
   return {
     cellProps, rowHeadProps, colHeadProps, gridProps, ui, remember, active, picked, kind: sel?.kind, selecting: !!sel,
-    clear: () => setSel(null), move, perform, clearCells: () => picked && perform((t, now) => clearCells(t, picked, now)), corner, chooseImages, addImages, undo, copy, paste, askInsert, askDelete, doInsert, focusGrid, startPainting, painting, selectAll,
+    clear: () => setSel(null), move, perform, clearCells: () => picked && perform((t, now) => clearCells(t, picked, now)), corner, chooseImages, addImages, undo, copy, paste, askInsert, askDelete, doInsert, focusGrid, startPainting, painting, selectAll, merge, unmerge, merged, toHeading, toRow, allHeadings,
     canUndo: () => history.current.undo.length > 0, canRedo: () => history.current.redo.length > 0,
   };
 }
@@ -563,6 +581,7 @@ function CellMenu({ at, quick, title, items, onClose }) {
               type="button"
               role="menuitem"
               className={cx('cell-menu__item', x.danger && 'is-danger')}
+              disabled={x.disabled}
               onClick={pickThen(x.onClick)}
             >
               <MenuIcon icon={x.icon} label={x.label} danger={x.danger} tone={x.tone} />

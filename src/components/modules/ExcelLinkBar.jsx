@@ -119,10 +119,28 @@ export const EXCEL_PANEL_URL = 'https://shrisudhan04.github.io/Daybook/excel/';
 function PanelBar({ entry }) {
   const toast = useToast();
   const [, tick] = useState(0);
+  const [path, setPath] = useState(null); // the workbook on this PC, once found (the Onedesk app on a PC only)
   useEffect(() => {
+    pathOnThisPc(entry).then(setPath);
     const t = setInterval(() => tick((n) => n + 1), 30000);
     return () => clearInterval(t);
-  }, []);
+  }, [entry]);
+  const find = () =>
+    findOnThisPc(entry).then(
+      (where) => {
+        if (!where) return null;
+        setPath(where);
+        toast.success('Found. Open in Excel and Show in folder now use the file on this PC.');
+        return where;
+      },
+      (err) => toast.error(err.message),
+    );
+  const open = async () => {
+    const where = path || entry.excel.addin.url || (desktopExcel?.locate ? await find() : null);
+    if (where) return openInExcel(where).then((p) => p && toast.error(p));
+    if (!desktopExcel?.locate) toast.push({ message: 'Open the workbook once in Excel with the Onedesk panel, so Onedesk learns where it is. Then this button opens it.', duration: 7000 });
+    return null;
+  };
   const { name, sheet, problem, syncedAt } = entry.excel;
   const unlink = () =>
     updateNote(entry.id, { excel: null })
@@ -144,18 +162,16 @@ function PanelBar({ entry }) {
           </span>
         )}
       </p>
-      <CopyLink where={entry.excel.addin.url} online />
-      <IconButton
-        tip
-        size={16}
-        icon={ExternalLink}
-        label="Open in Excel"
-        onClick={() =>
-          entry.excel.addin.url
-            ? openInExcel(entry.excel.addin.url).then((p) => p && toast.error(p))
-            : toast.push({ message: 'Open the workbook once in Excel with the Onedesk panel, so Onedesk learns where it is. Then this button opens it.', duration: 7000 })
-        }
-      />
+      <CopyLink where={entry.excel.addin.url || path} online={/^https:/i.test(entry.excel.addin.url || path || '')} />
+      <Button size="sm" variant="ghost" icon={ExternalLink} className="excel-bar__copy" onClick={open}>
+        Open in Excel
+      </Button>
+      {path && desktopExcel?.reveal && <IconButton tip size={16} icon={FolderOpen} label="Show in folder" onClick={() => desktopExcel.reveal(path).then((p) => p && toast.error(p))} />}
+      {!path && !entry.excel.addin.url && desktopExcel?.locate && (
+        <Button size="sm" variant="ghost" icon={FileSearch} className="excel-bar__copy" onClick={find}>
+          Find on this PC
+        </Button>
+      )}
       <IconButton tip size={16} icon={Unlink} label="Unlink from the Excel file" onClick={unlink} />
     </div>
   );

@@ -946,3 +946,16 @@
 .ribbon__body {
   scrollbar-color: color-mix(in srgb, var(--accent) 18%, var(--border)) transparent;
 }
+
+/* A merged cell: one cell over several rows or columns, its text in the middle unless aligned otherwise. */
+.mtable td.is-merged {
+  vertical-align: middle;
+  background-clip: padding-box;
+}
+.mtable td.is-merged + td {
+  border-left: 1px solid var(--border);
+}
+.cell-menu__item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

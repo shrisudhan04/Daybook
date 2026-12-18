@@ -4,7 +4,7 @@ import {
   ArrowUpDown, Banknote, Baseline, BetweenHorizontalEnd, BetweenHorizontalStart, BetweenVerticalEnd, BetweenVerticalStart, Bold, ChevronDown,
   ChevronUp, ClipboardPaste, ImagePlus, Columns3, Copy, DecimalsArrowLeft, DecimalsArrowRight, Eraser, Eye, FileUp, FilterX, Grid3x3, Heading, Italic,
   ListFilter, Maximize2, Minimize2, PaintBucket, Paintbrush, PaintRoller, PanelLeft, PanelTop, Percent, Plus, Redo2, RemoveFormatting, Replace,
-  Scissors, Sheet, Sparkles, Square, Strikethrough, TableColumnsSplit, TableRowsSplit, Underline, Undo2, WrapText, ZoomIn, ZoomOut,
+  Scissors, Sheet, Sparkles, Square, Strikethrough, TableCellsMerge, TableCellsSplit, TableColumnsSplit, TableRowsSplit, Underline, Undo2, WrapText, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { Popup } from '../ui/Popup';
 import { Select } from '../ui/Select';
@@ -338,6 +338,7 @@ export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, f
                     <Tool icon={AlignVerticalJustifyCenter} label="Middle" on={style.valign === 'middle'} disabled={none} onClick={() => align('valign', 'middle')} />
                     <Tool icon={AlignVerticalJustifyEnd} label="Bottom" on={style.valign === 'bottom'} disabled={none} onClick={() => align('valign', 'bottom')} />
                     <Tool icon={Square} label="Border around the cells" on={has('border')} disabled={none} onClick={() => toggle('border')} />
+                    <Tool icon={pick.merged ? TableCellsSplit : TableCellsMerge} label={pick.merged ? 'Unmerge cells' : 'Merge cells'} on={pick.merged} disabled={!pick.merged && !(pick.picked && pick.picked.rows.length * pick.picked.cols.length > 1)} onClick={() => (pick.merged ? pick.unmerge() : pick.merge())} />
                   </Line>
                 </Stack>
               </Group>

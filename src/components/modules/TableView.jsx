@@ -28,6 +28,7 @@ import { useTableSelection } from './useTableSelection';
 import { FormulaBar, TableRibbon, useTableLook } from './TableRibbon';
 import { CellImageViewer } from './CellImageViewer';
 import { withoutImage } from '../../services/cellImageService';
+import { headingsToRows, mergeLayout, rowsToHeadings } from '../../utils/tableEdits';
 import { cssFor, formatShown, styleOf } from '../../utils/cellStyle';
 import { FindReplace } from './FindReplace';
 import { ImportDialog } from './ImportDialog';
@@ -317,6 +318,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
   const run = (promise) => promise.catch((err) => toast.error(err.message));
   // Excel's way of selecting and editing (useTableSelection): which cell is open for typing, and with what key.
   const visible = shown.slice(0, limit);
+  const merges = mergeLayout(visible, table.columns); // merged cells as shown now
   const [editing, setEditing] = useState(null); // { rowId, colId, seed }
   const pick = useTableSelection({
     entry,
@@ -391,6 +393,9 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
     return [
       { icon: Plus, label: 'Add row below', onClick: () => add({ afterId: row.id }) },
       { icon: Heading, label: 'Add heading above', onClick: () => add({ afterId: all[i - 1]?.id ?? null, section: '' }) },
+      isSection(row)
+        ? { icon: Rows3, label: 'Turn back into a row', onClick: () => pick.perform((t, now) => headingsToRows(t, [row.id], now), 'Turned back into a row.') }
+        : { icon: Heading, label: 'Turn into heading', onClick: () => pick.perform((t, now) => rowsToHeadings(t, [row.id], now), 'Row turned into a heading.') },
       { icon: ArrowUp, label: 'Move up', disabled: !!sorted || i === 0, onClick: () => move(row, -1) },
       { icon: ArrowDown, label: 'Move down', disabled: !!sorted || i === all.length - 1, onClick: () => move(row, 1) },
       { icon: Trash2, label: isSection(row) ? 'Delete heading' : 'Delete row', danger: true, onClick: () => remove(row) },
@@ -557,7 +562,11 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
         onFind={() => setFinding((n) => (n || 0) + 1)}
         onColumns={() => setDialog('columns')}
         onImport={() => setDialog('import')}
-        onHeading={() => add({ section: '' })}
+        onHeading={() => {
+          const at = pick.active ? visible[pick.active[0]] : null;
+          const i = at ? all.findIndex((x) => x.id === at.id) : -1;
+          add(i >= 0 ? { afterId: all[i - 1]?.id ?? null, section: '' } : { section: '' });
+        }}
         onSheet={() => showAs(true)}
         full={full}
         onFull={onFull}
@@ -697,8 +706,11 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
                   </tr>
                 ) : (
                   <tr key={row.id} data-row={row.id} className={cx(row.id === marked && 'is-marked', row.fill && 'has-fill')} ref={rowRef(row)}>
-                    {table.columns.map((c, ci) => (
-                      <td key={c.id} {...pick.cellProps(r, ci)} style={cssFor(styleOf(row, c.id), row.fill)} className={cx(pick.cellProps(r, ci).className, `is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', saved?.cell === `${row.id} ${c.id}` && `is-saved is-saved--${saved.n % 2}`, hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
+                    {table.columns.map((c, ci) => {
+                      const merge = merges.get(`${r}:${ci}`);
+                      if (merge === 'covered') return null;
+                      return (
+                      <td key={c.id} {...pick.cellProps(r, ci)} rowSpan={merge?.rowSpan} colSpan={merge?.colSpan} style={cssFor(styleOf(row, c.id), row.fill)} className={cx(pick.cellProps(r, ci).className, merge && 'is-merged', `is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', saved?.cell === `${row.id} ${c.id}` && `is-saved is-saved--${saved.n % 2}`, hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
                         {renderCell(row, c)}
                         {row.images?.[c.id]?.length > 0 && (
                           <button
@@ -720,7 +732,8 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
                         {pick.corner(r, ci)}
                         {c.type !== 'status' && saved?.cell === `${row.id} ${c.id}` && <Check key={saved.n} size={14} strokeWidth={3} className="saved-tick" aria-hidden />}
                       </td>
-                    ))}
+                      );
+                    })}
                     <td {...pick.rowHeadProps(r)} className={cx('mtable__menu', pick.rowHeadProps(r).className)}>
                       <RowMenu label="Row actions" items={menuFor(row)} />
                     </td>
