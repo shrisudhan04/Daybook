@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Welcome to Onedesk</title>
+</head>
+<body style="margin:0;padding:0;background:#f2f4f8;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Welcome to Onedesk. Your sign-in code is inside.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f2f4f8;">
+  <tr>
+    <td align="center" style="padding:32px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;">
+        <tr>
+          <td style="padding:0 4px 18px;font-family:'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;">
+            <img src="https://dailiassist.vercel.app/icon-192.png" width="32" height="32" alt="" style="vertical-align:middle;border-radius:8px;border:0;">
+            <span style="vertical-align:middle;margin-left:8px;font-size:18px;font-weight:700;color:#182034;">Onedesk</span>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#ffffff;border:1px solid #dde2ea;border-radius:16px;padding:32px 28px;font-family:'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;">
+            <h1 style="margin:0 0 8px;font-family:Georgia, 'Times New Roman', serif;font-size:26px;line-height:1.25;font-weight:600;color:#182034;">Welcome to Onedesk</h1>
+            <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#4a5468;">Your account is ready. Use this code to sign in for the first time.</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td align="center" style="background:#e6ecfc;border-radius:12px;padding:20px 12px;">
+                  <div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#2442a8;font-weight:600;margin-bottom:6px;">Your code</div>
+                  <div style="font-family:Consolas, 'SF Mono', Menlo, monospace;font-size:34px;line-height:1.2;font-weight:700;letter-spacing:8px;color:#2f55d4;">{{ .Token }}</div>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:24px 0 0;font-size:14px;line-height:1.6;color:#4a5468;">Type it in the sign-in box in Onedesk. It works for a short time and only once.</p>
+            <p style="margin:12px 0 0;font-size:14px;line-height:1.6;color:#6f788b;">Didn't ask for this? Someone may have typed your email by mistake. You can ignore this email; nobody can sign in without the code.</p>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:20px 8px 0;font-family:'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;font-size:12px;line-height:1.7;color:#6f788b;">
+            Sent to {{ .Email }} by Onedesk, your tasks, notes and plans in one place.<br>
+            <a href="mailto:onedesk.supportteam@gmail.com" style="color:#6f788b;">Help</a> &nbsp;·&nbsp;
+            <a href="https://dailiassist.vercel.app/privacy" style="color:#6f788b;">Privacy</a> &nbsp;·&nbsp;
+            <a href="https://dailiassist.vercel.app/terms" style="color:#6f788b;">Terms</a>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>
