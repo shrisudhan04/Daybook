@@ -25,3 +25,10 @@ describe('ticket dates', () => {
     expect(findDates('2026-04-31').map((d) => d.key)).toEqual([]);
   });
 });
+
+describe('note previews', () => {
+  it('show checkboxes and bullets instead of their typed marks', async () => {
+    const { noteExcerpt } = await import('../src/utils/notes');
+    expect(noteExcerpt({ contentText: '- eggs\n[ ] bread\n[x] milk\n- [ ] jam\nplain text' })).toBe('• eggs ☐ bread ☑ milk ☐ jam plain text');
+  });
+});

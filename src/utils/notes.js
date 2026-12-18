@@ -53,8 +53,15 @@ export function noteFromPlainText(text) {
 
 export const noteTitle = (note) => note.title?.trim() || 'Untitled note';
 
+/** A line of a quick note as the preview shows it: "[ ] milk" as ☐ milk, "[x] milk" as ☑ milk, "- milk" as • milk. */
+const previewLine = (line) =>
+  line
+    .replace(/^\s*(?:[-*]\s+)?\[\s?\]\s*/, '☐ ')
+    .replace(/^\s*(?:[-*]\s+)?\[[xX]\]\s*/, '☑ ')
+    .replace(/^\s*[-*]\s+/, '• ');
+
 export function noteExcerpt(note, length = 140) {
-  const text = (note.contentText || '').replace(/\s+/g, ' ').trim();
+  const text = (note.contentText || '').split('\n').map(previewLine).join(' ').replace(/\s+/g, ' ').trim();
   return text.length > length ? `${text.slice(0, length).trimEnd()}…` : text;
 }
 
