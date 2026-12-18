@@ -1,6 +1,7 @@
 import { ArrowRight, Download, FileDown, Monitor, PlayCircle, Smartphone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ModuleCard } from '../components/FeatureCard';
+import { HeroArt } from '../components/Illustrations';
 import { SearchBar } from '../components/SearchBar';
 import { VideoCard } from '../components/VideoCard';
 import { FEATURES, GETTING_STARTED, MANUALS, MODULES, POPULAR, RECENT, SITE, VIDEO_LIST, featureById, featuresOf, moduleById } from '../content';
@@ -18,7 +19,8 @@ export default function Home() {
   return (
     <div className="home">
       <section className="hero">
-        <div className="hero__inner">
+        <div className="hero__inner hero__inner--art">
+          <div className="hero__text">
           <div className="hero__logo">
             <img src="/icon-192.png" alt="" width="44" height="44" /> Onedesk {SITE.version} · User Manual
           </div>
@@ -32,6 +34,10 @@ export default function Home() {
                 {p}
               </Link>
             ))}
+          </div>
+          </div>
+          <div className="hero__art">
+            <HeroArt />
           </div>
         </div>
       </section>

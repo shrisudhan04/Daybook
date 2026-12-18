@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { SITE } from '../content';
+import { useReveal } from '../lib/useReveal';
 import { Navbar } from './Navbar';
 import { Sidebar } from './Sidebar';
 
@@ -8,6 +9,7 @@ import { Sidebar } from './Sidebar';
 export function Layout() {
   const [menu, setMenu] = useState(false);
   const { pathname, hash } = useLocation();
+  const mainRef = useRef(null);
   useEffect(() => {
     setMenu(false);
     if (hash) {
@@ -20,14 +22,19 @@ export function Layout() {
     }
     window.scrollTo(0, 0);
   }, [pathname, hash]);
+  // After the jump to the top above, so it knows what is on screen on the new page.
+  useReveal(mainRef, pathname);
   return (
     <>
       <a href="#main" className="skip-link">Skip to the content</a>
       <Navbar onMenu={() => setMenu(true)} menuOpen={menu} />
       <div className="shell">
         <Sidebar open={menu} onClose={() => setMenu(false)} />
-        <main className="main" id="main" tabIndex={-1}>
-          <Outlet />
+        <main className="main" id="main" tabIndex={-1} ref={mainRef}>
+          {/* A new page fades in (keyed by its address). */}
+          <div className="route" key={pathname}>
+            <Outlet />
+          </div>
           <footer className="footer no-print">
             Onedesk User Manual · for Onedesk {SITE.version} · {SITE.platforms}
           </footer>

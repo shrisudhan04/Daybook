@@ -1,6 +1,7 @@
 import { BookOpen, CircleHelp, CornerDownLeft, LayoutGrid, MousePointerClick, PlayCircle, Rocket, Search, Wrench, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { SearchArt } from './Illustrations';
 import { POPULAR, search } from '../content';
 import { highlight, snippet } from '../lib/search';
 
@@ -174,7 +175,7 @@ export function SearchBar({ hero = false, autoFocus = false, onDone, shortcut = 
 export function NoResults({ q, go }) {
   return (
     <div className="empty" role="status">
-      <Search size={26} aria-hidden="true" />
+      <SearchArt />
       <strong>Nothing found for “{q.trim()}”</strong>
       <p>Try a shorter word, or the name of the button as it appears in Onedesk (for example “Add row” or “Quick note”).</p>
       <div className="suggestions" style={{ justifyContent: 'center' }}>

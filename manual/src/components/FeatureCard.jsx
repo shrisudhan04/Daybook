@@ -1,6 +1,7 @@
 import { ArrowRight, Monitor, PlayCircle, Smartphone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../lib/icons';
+import { ModuleArt } from './Illustrations';
 
 /** A feature in a grid of cards: opens its documentation page. */
 export function FeatureCard({ feature, module }) {
@@ -27,8 +28,8 @@ export function FeatureCard({ feature, module }) {
 export function ModuleCard({ module, count }) {
   return (
     <Link to={`/features/${module.id}`} className="card">
-      <span className="card__icon">
-        <Icon name={module.icon} size={20} />
+      <span className="card__art">
+        <ModuleArt id={module.id} />
       </span>
       <h3>{module.title}</h3>
       <p>{module.summary}</p>

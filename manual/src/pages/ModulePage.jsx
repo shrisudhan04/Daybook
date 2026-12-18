@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { FeatureCard } from '../components/FeatureCard';
+import { ModuleArt } from '../components/Illustrations';
 import { Screenshot } from '../components/Screenshot';
 import { featuresOf, moduleById } from '../content';
 import { Paras, Rich } from '../lib/Rich';
@@ -19,12 +20,15 @@ export default function ModulePage() {
         <nav className="crumbs" aria-label="You are here">
           <Link to="/">Home</Link> › <Link to="/features">Features</Link>
         </nav>
-        <header className="page-head">
-          <span className="card__icon" style={{ width: 48, height: 48, marginBottom: 12 }}>
-            <Icon name={m.icon} size={24} />
-          </span>
-          <h1>{m.title}</h1>
-          <p className="lead">{m.summary}</p>
+        <header className="page-head page-head--art">
+          <div>
+            <span className="card__icon" style={{ width: 48, height: 48, marginBottom: 12 }}>
+              <Icon name={m.icon} size={24} />
+            </span>
+            <h1>{m.title}</h1>
+            <p className="lead">{m.summary}</p>
+          </div>
+          <ModuleArt id={m.id} />
         </header>
         <div className="split" style={{ alignItems: 'start' }}>
           <div className="prose">

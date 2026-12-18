@@ -1866,3 +1866,194 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* ---------- Illustrations (components/Illustrations.jsx) ---------- */
+.ill {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  --ill-warm: #f2a33a;
+  --ill-green: #2fa36b;
+  --ill-pink: #ef6b73;
+  --ill-white: #ffffff;
+}
+
+.ill text { font-family: var(--font-ui); }
+.ill .i-blob { fill: var(--accent-soft); }
+.ill .i-blob-hole { fill: var(--accent-soft); }
+.ill .i-dot, .ill .i-sparkle { fill: var(--accent); opacity: 0.55; }
+.ill .i-card { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.5; }
+.ill .i-card--thick { stroke-width: 3; }
+.ill .i-shadow { filter: drop-shadow(0 10px 18px rgba(24, 32, 52, 0.14)); }
+.ill .i-soft { fill: var(--surface-sunken); }
+.ill .i-soft-2 { fill: var(--border-strong); opacity: 0.7; }
+.ill .i-side { fill: var(--surface-sunken); opacity: 0.6; }
+.ill .i-row { fill: var(--surface); stroke: var(--border); stroke-width: 1.2; }
+.ill .i-line-fill { fill: var(--border-strong); }
+.ill .i-ink, .ill .i-ink-dot { fill: var(--text); }
+.ill .i-ink-soft { fill: var(--text); opacity: 0.8; }
+.ill .i-accent { fill: var(--accent); }
+.ill .i-accent-soft { fill: var(--accent-soft); }
+.ill .i-transparent { fill: transparent; }
+.ill .i-warm, .ill .i-sun { fill: var(--ill-warm); }
+.ill .i-green { fill: var(--ill-green); }
+.ill .i-pink { fill: var(--ill-pink); }
+.ill .i-pdf { fill: var(--ill-pink); }
+.ill .i-white { fill: var(--ill-white); }
+.ill .i-white-stroke { stroke: var(--ill-white); stroke-width: 3; stroke-linecap: round; fill: none; }
+.ill .i-check { fill: var(--ill-green); }
+.ill .i-check-sq { fill: var(--ill-green); }
+.ill .i-box { fill: var(--surface); stroke: var(--border-strong); stroke-width: 2; }
+.ill .i-box-sq { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.6; }
+.ill .i-tick { fill: none; stroke: var(--ill-white); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ill .i-track { fill: none; stroke: var(--surface-sunken); stroke-width: 7; }
+.ill .i-ring-arc { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; }
+.ill .i-num { fill: var(--text); font-size: 11px; font-weight: 700; }
+.ill .i-bar { fill: var(--border-strong); }
+.ill .i-track-bar { fill: var(--surface-sunken); }
+.ill .i-q { fill: var(--accent); font-size: 24px; font-weight: 800; }
+.ill .i-q--big { font-size: 44px; }
+.ill .i-head { fill: var(--accent-soft); }
+.ill .i-grid { stroke: var(--border); stroke-width: 1; }
+.ill .i-select { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.ill .i-folder { fill: var(--accent); }
+.ill .i-folder-back { fill: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
+.ill .i-folder-2 { fill: var(--ill-warm); }
+.ill .i-shield { fill: var(--accent); }
+.ill .i-warm-ring { fill: none; stroke: var(--ill-warm); stroke-width: 6; }
+.ill .i-bell-ear { fill: var(--ill-warm); }
+.ill .i-hand { stroke: var(--text); stroke-width: 4; stroke-linecap: round; fill: none; }
+.ill .i-wave { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; }
+.ill .i-ticket { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.5; }
+.ill .i-dash { stroke: var(--border-strong); stroke-width: 2; stroke-dasharray: 4 4; }
+.ill .i-route { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 4; stroke-linecap: round; }
+.ill .i-day { fill: var(--ill-white); font-size: 10px; font-weight: 700; }
+.ill .i-day-big { fill: var(--text); font-size: 30px; font-weight: 700; font-family: var(--font-display); }
+.ill .i-switch-off { fill: var(--border-strong); }
+.ill .i-screen { fill: var(--surface-sunken); }
+.ill .i-sync { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; }
+.ill .i-lens { fill: color-mix(in srgb, var(--accent-soft) 60%, transparent); stroke: var(--text); stroke-width: 6; }
+.ill .i-note { fill: #fff4cf; stroke: #ecd58a; stroke-width: 1.5; }
+.ill .i-note-line { fill: #e6cf86; }
+.ill .i-note-box { fill: #fffaf0; stroke: #d9bd66; stroke-width: 1.5; }
+
+[data-theme='dark'] .ill .i-note { fill: #3a3320; stroke: #6b5b2c; }
+[data-theme='dark'] .ill .i-note-line { fill: #7a6730; }
+[data-theme='dark'] .ill .i-note-box { fill: #2c2718; stroke: #7a6730; }
+[data-theme='dark'] .ill .i-shadow { filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45)); }
+
+/* Motion inside the drawings. Everything stops when the computer asks for less motion (see the rule above). */
+.ill .i-float, .ill .i-spin, .ill .i-ring, .ill .i-pulse, .ill .i-pulse-sq, .ill .i-twinkle, .ill .i-grow, .ill .i-search, .ill .i-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ill .i-float { animation: ill-float 6s ease-in-out infinite; }
+.ill .i-delay-2 { animation-delay: -2s; }
+.ill .i-delay-3 { animation-delay: -4s; }
+.ill .i-twinkle { animation: ill-twinkle 3.2s ease-in-out infinite; }
+.ill .i-spin { animation: ill-spin 16s linear infinite; }
+.ill .i-spin--back { animation-direction: reverse; animation-duration: 11s; }
+.ill .i-ring { animation: ill-ring 3.6s ease-in-out infinite; }
+.ill .i-pulse { animation: ill-pulse 2.4s ease-in-out infinite; }
+.ill .i-pulse-sq { animation: ill-pulse 1.8s ease-in-out infinite; }
+.ill .i-blink { animation: ill-blink 2.4s ease-in-out infinite; }
+.ill .i-search { animation: ill-search 5s ease-in-out infinite; }
+.ill .i-draw { stroke-dasharray: var(--len, 20); animation: ill-draw 0.9s var(--ease) 0.4s backwards; }
+.ill .i-grow { transform-origin: bottom; animation: ill-grow 0.8s var(--ease) 0.3s backwards; }
+.ill .i-grow-x { transform-box: fill-box; transform-origin: left; animation: ill-grow-x 1.4s var(--ease) 0.5s backwards; }
+.ill .i-rise { animation: ill-rise 0.8s var(--ease) backwards; }
+
+@keyframes ill-float { 50% { transform: translateY(-7px); } }
+@keyframes ill-twinkle { 0%, 100% { opacity: 0.25; transform: scale(0.8); } 50% { opacity: 0.8; transform: scale(1.15); } }
+@keyframes ill-spin { to { transform: rotate(360deg); } }
+@keyframes ill-ring {
+  0%, 62%, 100% { transform: rotate(0); }
+  66% { transform: rotate(-10deg); }
+  70% { transform: rotate(9deg); }
+  74% { transform: rotate(-7deg); }
+  78% { transform: rotate(5deg); }
+  82% { transform: rotate(0); }
+}
+@keyframes ill-pulse { 0%, 100% { opacity: 0.55; transform: scale(0.94); } 50% { opacity: 1; transform: scale(1.06); } }
+@keyframes ill-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes ill-search { 0%, 100% { transform: translate(0, 0); } 33% { transform: translate(-14px, -6px); } 66% { transform: translate(-4px, 8px); } }
+@keyframes ill-draw { from { stroke-dashoffset: var(--len, 20); } }
+@keyframes ill-grow { from { transform: scaleY(0); } }
+@keyframes ill-grow-x { from { transform: scaleX(0); } }
+@keyframes ill-rise { from { opacity: 0; transform: translateY(16px); } }
+
+/* Where the drawings sit */
+.hero__inner--art {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 32px;
+  align-items: center;
+}
+.hero__art { max-width: 470px; justify-self: end; width: 100%; }
+@media (max-width: 1100px) {
+  .hero__inner--art { grid-template-columns: 1fr; }
+  .hero__art { display: none; }
+}
+
+.card__art {
+  margin: -6px -6px 6px;
+  padding: 6px 10px 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-soft) 45%, transparent), transparent);
+}
+.card__art .ill { max-height: 118px; transition: transform 0.35s var(--ease); }
+.card:hover .card__art .ill { transform: translateY(-3px) scale(1.04) rotate(-1deg); }
+/* Cards keep their drawings still until you point at them, so a page of cards stays calm. */
+.card .ill .i-float, .card .ill .i-spin, .card .ill .i-ring, .card .ill .i-pulse, .card .ill .i-pulse-sq,
+.card .ill .i-twinkle, .card .ill .i-blink { animation-play-state: paused; }
+.card:hover .ill .i-float, .card:hover .ill .i-spin, .card:hover .ill .i-ring, .card:hover .ill .i-pulse,
+.card:hover .ill .i-pulse-sq, .card:hover .ill .i-twinkle, .card:hover .ill .i-blink { animation-play-state: running; }
+
+.page-head--art {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 24px;
+  align-items: center;
+}
+@media (max-width: 700px) {
+  .page-head--art { grid-template-columns: 1fr; }
+  .page-head--art .ill { max-width: 220px; }
+}
+
+.empty .ill--empty { max-width: 240px; margin: 0 auto 4px; }
+
+/* ---------- Page motion ---------- */
+.route { animation: page-in 0.4s var(--ease) both; }
+@keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* Hero text comes in line by line. */
+.hero__text > * { animation: ill-rise 0.6s var(--ease) backwards; }
+.hero__text > :nth-child(2) { animation-delay: 0.08s; }
+.hero__text > :nth-child(3) { animation-delay: 0.16s; }
+.hero__text > :nth-child(4) { animation-delay: 0.24s; }
+.hero__text > :nth-child(5) { animation-delay: 0.32s; }
+
+/* Cards, list rows and steps rise into view as you scroll to them (lib/useReveal.js). */
+.reveal-on [data-reveal]:not(.is-in) { opacity: 0; }
+.reveal-on [data-reveal].is-in { animation: reveal-up 0.55s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
+@keyframes reveal-up { from { opacity: 0; transform: translateY(18px); } }
+.steps > li.is-in::before { animation: step-pop 0.5s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 60ms + 0.15s); }
+@keyframes step-pop { from { transform: scale(0.3); opacity: 0; } 60% { transform: scale(1.15); } }
+
+/* Small touches on things you point at. */
+.card__icon { transition: transform 0.3s var(--ease); }
+.card:hover .card__icon { transform: translateY(-2px) rotate(-8deg); }
+.card__foot svg:last-child { transition: transform 0.25s var(--ease); }
+.card:hover .card__foot svg:last-child { transform: translateX(4px); }
+.btn svg { transition: transform 0.25s var(--ease); }
+.btn:hover svg { transform: translateX(3px); }
+
+/* Switching theme blends the colours instead of flashing. */
+html.theme-fade, html.theme-fade * {
+  transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease, fill 0.35s ease, stroke 0.35s ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-on [data-reveal]:not(.is-in) { opacity: 1; }
+}

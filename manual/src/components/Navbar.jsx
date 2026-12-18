@@ -7,7 +7,11 @@ function useTheme() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
   const toggle = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
+    // Colours blend for a moment instead of flashing.
+    const root = document.documentElement;
+    root.classList.add('theme-fade');
+    window.setTimeout(() => root.classList.remove('theme-fade'), 400);
+    root.dataset.theme = next;
     try {
       localStorage.setItem('manual-theme', next);
     } catch {}
