@@ -110,7 +110,13 @@ const loadCheckout = () =>
  */
 export async function buyPremium(planId) {
   const user = getSyncState().user;
-  const [{ subscription_id: subscriptionId, key_id: key }] = await Promise.all([call({ action: 'subscribe', plan: planId }), loadCheckout()]);
+  const [started] = await Promise.all([call({ action: 'subscribe', plan: planId }), loadCheckout()]);
+  // The last checkout went through after all (UPI can confirm late): Premium is on, nothing more to pay.
+  if (started.already) {
+    await refreshPremium();
+    return true;
+  }
+  const { subscription_id: subscriptionId, key_id: key } = started;
   return new Promise((resolve, reject) => {
     const checkout = new window.Razorpay({
       key,

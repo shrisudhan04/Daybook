@@ -27,7 +27,19 @@ Deno.serve(async (req) => {
       if (!PERIOD[id]) return json({ error: 'Choose monthly or yearly.' }, 400);
       if (mine && ['active', 'cancelling', 'granted'].includes(mine.status) && (!mine.current_end || new Date(mine.current_end) > new Date()))
         return json({ error: 'This account already has premium.' }, 409);
-      const { data: plan } = await db.from('onedesk_plans').select('*').eq('id', id).single();
+      // A checkout that looked failed may still have been paid (UPI often confirms late). Settle the last unfinished
+      // subscription first: use it if it was paid, cancel it if not, so one account never ends up with two.
+      if (mine?.status === 'pending' && mine.razorpay_subscription_id) {
+        const old = await razorpay(`/subscriptions/${mine.razorpay_subscription_id}`).catch(() => null);
+        if (old && (old.status === 'active' || (old.status === 'authenticated' && old.paid_count > 0))) {
+          await recordSubscription(old, 'active', user.id);
+          return json({ already: true });
+        }
+        if (old && ['created', 'authenticated', 'pending'].includes(old.status))
+          await razorpay(`/subscriptions/${old.id}/cancel`, { cancel_at_cycle_end: 0 }).catch(() => null);
+      }
+      const { data: plan, error: planError } = await db.from('onedesk_plans').select('*').eq('id', id).single();
+      if (planError) throw new Error(planError.message);
       if (!plan?.active) return json({ error: 'This plan is not offered right now.' }, 400);
 
       // A Razorpay plan per price: when the admin changes the price, the next subscription gets a new plan.

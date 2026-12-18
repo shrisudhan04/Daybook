@@ -1,6 +1,6 @@
 // Razorpay calls this when a subscription changes: paid, renewed, retrying, cancelled or finished. Deployed with
 // --no-verify-jwt (Razorpay has no Supabase token); instead every call must carry Razorpay's signature.
-import { cors, env, hmacHex, json, recordSubscription, sameText } from '../_shared/razorpay.ts';
+import { admin, cors, env, hmacHex, json, razorpay, recordSubscription, sameText } from '../_shared/razorpay.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -25,7 +25,30 @@ Deno.serve(async (req) => {
   } as Record<string, 'active' | 'ended'>)[event.event];
   if (!status) return json({ ignored: event.event });
   try {
-    await recordSubscription(sub, status);
+    const recorded = await recordSubscription(sub, status);
+    const userId = sub.notes?.user_id;
+    if (!recorded && status === 'active' && userId) {
+      // Paid, but the account had moved on to a newer checkout (the first looked failed). If that account still has
+      // no Premium, this paid one becomes its subscription and the newer, unpaid one is cancelled; otherwise this
+      // one is a duplicate and is cancelled (its payment shows in Razorpay to refund).
+      const db = admin();
+      const { data: row } = await db.from('onedesk_premium').select('*').eq('user_id', userId).maybeSingle();
+      const hasPremium = row && ['active', 'cancelling', 'granted'].includes(row.status) && (!row.current_end || new Date(row.current_end) > new Date());
+      if (!hasPremium) {
+        if (row?.razorpay_subscription_id && row.razorpay_subscription_id !== sub.id)
+          await razorpay(`/subscriptions/${row.razorpay_subscription_id}/cancel`, { cancel_at_cycle_end: 0 }).catch(() => null);
+        await db.from('onedesk_premium').upsert({
+          user_id: userId,
+          status: 'active',
+          plan: sub.notes?.plan ?? row?.plan ?? null,
+          razorpay_subscription_id: sub.id,
+          current_end: sub.current_end ? new Date(sub.current_end * 1000).toISOString() : null,
+          updated_at: new Date().toISOString(),
+        });
+      } else if (row.razorpay_subscription_id !== sub.id) {
+        await razorpay(`/subscriptions/${sub.id}/cancel`, { cancel_at_cycle_end: 0 }).catch(() => null);
+      }
+    }
     return json({ ok: true, status });
   } catch (error) {
     // Razorpay retries when the answer isn't 2xx.

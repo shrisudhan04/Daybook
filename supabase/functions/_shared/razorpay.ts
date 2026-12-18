@@ -51,11 +51,11 @@ export async function recordSubscription(
   if (status === 'ended') row.current_end = new Date().toISOString();
   const db = admin();
   const who = userId || sub.notes?.user_id;
-  const { error } = who
-    ? await db.from('onedesk_premium').update(row).eq('user_id', who).eq('razorpay_subscription_id', sub.id)
-    : await db.from('onedesk_premium').update(row).eq('razorpay_subscription_id', sub.id);
+  const { data, error } = who
+    ? await db.from('onedesk_premium').update(row).eq('user_id', who).eq('razorpay_subscription_id', sub.id).select('user_id')
+    : await db.from('onedesk_premium').update(row).eq('razorpay_subscription_id', sub.id).select('user_id');
   if (error) throw new Error(error.message);
-  return status;
+  return data?.length ? status : null; // null: no account follows this subscription
 }
 
 export const cors = {
