@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Crown, FileSpreadsheet, Sparkles, Ticket, Users } from 'lucide-react';
 import { Modal } from '../components/ui/Modal';
 import { Button } from '../components/ui/Button';
+import { Segmented } from '../components/ui/Segmented';
 import { PageHeader } from '../components/layout/PageHeader';
 import { useToast } from '../context/ToastContext';
 import { cx } from '../utils/cx';
 import { SITE_URL } from '../utils/links';
-import { PREMIUM_FEATURES, buyPremium, checkCoupon, discounted, formatPrice, isUnlocked, loadPlans, redeemCoupon } from './premiumService';
+import { PREMIUM_FEATURES, buyOnce, buyPremium, checkCoupon, discounted, formatPrice, isUnlocked, loadPlans, redeemCoupon } from './premiumService';
 import { closeUpgrade, openUpgrade, usePremium, useUpgradeRequest } from './usePremium';
 
 const ICONS = { meetings: Users, tickets: Ticket, excel: FileSpreadsheet };
@@ -64,6 +65,11 @@ function UpgradeDialog({ feature, onClose }) {
   const [code, setCode] = useState('');
   const [coupon, setCoupon] = useState(null); // a percent coupon that applies
   const [codeBusy, setCodeBusy] = useState(false);
+  const modes = premium.paymentModes || ['once', 'subscription'];
+  // Someone with time paid once can only add more time; otherwise the admin's choice, pay once first.
+  const extending = premium.status === 'paid' && premium.premium;
+  const [mode, setMode] = useState(() => (extending || modes.includes('once') ? 'once' : 'subscription'));
+  const wasPremium = useRef(premium.premium);
 
   useEffect(() => {
     loadPlans()
@@ -75,8 +81,9 @@ function UpgradeDialog({ feature, onClose }) {
       .catch((e) => setError(`The prices couldn't load: ${e.message}`));
   }, []);
 
+  // Close once Premium turns on (not when it was already on, as when adding more time).
   useEffect(() => {
-    if (premium.premium) onClose();
+    if (premium.premium && !wasPremium.current) onClose();
   }, [premium.premium, onClose]);
 
   const monthly = plans?.find((p) => p.id === 'monthly');
@@ -89,7 +96,12 @@ function UpgradeDialog({ feature, onClose }) {
     setError('');
     try {
       const code = coupon && coupon.plans.includes(chosen) ? coupon.code : null;
-      if (await buyPremium(chosen, code)) toast.success('Welcome to Premium. Everything is unlocked.');
+      if (mode === 'once') {
+        if (await buyOnce(chosen, code)) {
+          toast.success(extending ? 'Thank you: more Premium time added.' : 'Welcome to Premium. Everything is unlocked.');
+          onClose();
+        }
+      } else if (await buyPremium(chosen, code)) toast.success('Welcome to Premium. Everything is unlocked.');
     } catch (e) {
       setError(e.message);
     } finally {
@@ -133,7 +145,9 @@ function UpgradeDialog({ feature, onClose }) {
             ? `${PREMIUM_FEATURES[feature].title} needs Premium.`
             : feature?.startsWith('button:')
               ? `${feature.slice(7)} needs Premium.`
-              : 'Unlock everything Onedesk can do.'}
+              : extending
+                ? `You have Premium until ${new Date(premium.currentEnd).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. Add more time.`
+                : 'Unlock everything Onedesk can do.'}
         </p>
       </div>
       <ul className="upgrade__features">
@@ -152,6 +166,19 @@ function UpgradeDialog({ feature, onClose }) {
 
       {!plans && !error && <p className="hint">Loading the prices…</p>}
       {plans && plans.length === 0 && <p className="hint">Premium isn't on sale right now.</p>}
+      {plans && plans.length > 0 && modes.length > 1 && !extending && (
+        <div className="upgrade__mode">
+          <Segmented
+            value={mode}
+            onChange={setMode}
+            label="How to pay"
+            options={[
+              { value: 'once', label: 'Pay once' },
+              { value: 'subscription', label: 'Renews automatically' },
+            ]}
+          />
+        </div>
+      )}
       {plans && plans.length > 0 && (
         <div className="upgrade__plans" role="radiogroup" aria-label="Plan">
           {plans.map((p) => {
@@ -217,7 +244,12 @@ function UpgradeDialog({ feature, onClose }) {
           {busy ? 'Opening checkout…' : 'Continue to payment'}
         </Button>
       </div>
-      <p className="hint upgrade__note">Paid securely with Razorpay: UPI, cards or net banking. Renews each {chosen === 'yearly' ? 'year' : 'month'}; stop it any time in Settings. By continuing you agree to the{' '}
+      <p className="hint upgrade__note">
+        Paid securely with Razorpay: UPI, cards or net banking.{' '}
+        {mode === 'once'
+          ? `One payment for a ${chosen === 'yearly' ? 'year' : 'month'} of Premium; it doesn't renew. Pay again any time to add more time.`
+          : `Renews each ${chosen === 'yearly' ? 'year' : 'month'}; stop it any time in Settings.`}{' '}
+        By continuing you agree to the{' '}
         <a href={`${SITE_URL}/terms`} target="_blank" rel="noopener noreferrer">
           Terms
         </a>{' '}

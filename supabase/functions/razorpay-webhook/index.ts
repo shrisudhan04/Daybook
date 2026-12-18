@@ -10,6 +10,34 @@ Deno.serve(async (req) => {
   if (!sameText(expected, signature)) return json({ error: 'Bad signature.' }, 401);
 
   const event = JSON.parse(raw);
+
+  // Pay once: an order was paid (also when the app was closed before it could confirm).
+  if (event.event === 'order.paid') {
+    const order = event?.payload?.order?.entity;
+    const payment = event?.payload?.payment?.entity;
+    if (!order?.id || order.notes?.kind !== 'once') return json({ ignored: 'order not from Onedesk' });
+    try {
+      const db = admin();
+      if (payment?.id)
+        await db.from('onedesk_payments').upsert({
+          id: payment.id,
+          user_id: order.notes?.user_id || null,
+          email: payment.email || order.notes?.email || null,
+          subscription_id: null,
+          amount: payment.amount,
+          refunded: payment.amount_refunded ?? 0,
+          status: payment.status,
+          method: payment.method ?? null,
+          created_at: new Date((payment.created_at ?? Date.now() / 1000) * 1000).toISOString(),
+        });
+      const { data: until, error } = await db.rpc('onedesk_order_paid', { p_order: order.id, p_payment: payment?.id ?? null });
+      if (error) throw new Error(error.message);
+      return json({ ok: true, until });
+    } catch (error) {
+      return json({ error: (error as Error).message }, 500);
+    }
+  }
+
   const sub = event?.payload?.subscription?.entity;
   if (!sub?.id || !String(event.event).startsWith('subscription.')) return json({ ignored: event?.event ?? 'unknown' });
   // Only these change premium; others (created, authenticated, updated) leave it as it is.

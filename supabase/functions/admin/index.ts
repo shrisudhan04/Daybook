@@ -70,6 +70,25 @@ async function keepPayments(sub: string, userId: string | null, email: string | 
   return found;
 }
 
+/** Keeps the payments of Onedesk's one-time orders (all, or one account's); returns how many. */
+async function keepOrderPayments(userId?: string) {
+  const db = admin();
+  let query = db.from('onedesk_orders').select('id, user_id');
+  if (userId) query = query.eq('user_id', userId);
+  const { data: orders } = await query;
+  let found = 0;
+  for (const o of orders ?? []) {
+    const list = await razorpay(`/orders/${o.id}/payments`).catch(() => ({ items: [] }));
+    for (const p of list.items ?? []) {
+      await db.from('onedesk_payments').upsert({ ...paymentRow(p, o.user_id, null, null), user_id: o.user_id });
+      // A paid order the app never confirmed (closed too soon, webhook missed): turn its Premium on now.
+      if (p.status === 'captured') await db.rpc('onedesk_order_paid', { p_order: o.id, p_payment: p.id });
+      found++;
+    }
+  }
+  return found;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
@@ -97,6 +116,7 @@ Deno.serve(async (req) => {
       const subs = new Set([premium?.razorpay_subscription_id, ...(known ?? []).map((k) => k.subscription_id), ...theirs].filter(Boolean));
       let found = 0;
       for (const sub of subs) found += await keepPayments(sub as string, target!, email);
+      found += await keepOrderPayments(target);
       return json({ found });
     }
 
@@ -104,6 +124,7 @@ Deno.serve(async (req) => {
       const subs = await allSubscriptions();
       let found = 0;
       for (const sub of subs) found += await keepPayments(sub.id, sub.notes.user_id, sub.notes.email || null);
+      found += await keepOrderPayments();
       await log('Payments fetched', null, { subscriptions: subs.length, found });
       return json({ found, subscriptions: subs.length });
     }

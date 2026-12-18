@@ -917,3 +917,10 @@
     flex-basis: calc(100% - 100px);
   }
 }
+
+/* Upgrade pop-up: pay once or renew */
+.upgrade__mode {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}

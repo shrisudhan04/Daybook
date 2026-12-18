@@ -19,6 +19,7 @@ import {
   adminSavePlan,
   adminSaveSettings,
   adminLockButton,
+  adminPaymentModes,
   adminSetPremium,
   adminSettings,
   adminSummary,
@@ -36,7 +37,7 @@ const size = (bytes) =>
   bytes > 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : bytes > 1e3 ? `${Math.round(bytes / 1e3)} KB` : `${bytes || 0} B`;
 
 function premiumNow(a) {
-  return ['active', 'cancelling', 'granted'].includes(a.status) && (!a.current_end || new Date(a.current_end) > new Date());
+  return ['active', 'cancelling', 'granted', 'paid'].includes(a.status) && (!a.current_end || new Date(a.current_end) > new Date());
 }
 const paying = (a) => premiumNow(a) && ['active', 'cancelling'].includes(a.status);
 
@@ -44,6 +45,7 @@ function statusText(a) {
   if (!a.status || a.status === 'ended' || !premiumNow(a)) return a.status === 'pending' ? 'Free (payment not finished)' : 'Free';
   if (a.status === 'granted') return a.plan === 'coupon' ? `Code, until ${day(a.current_end)}` : a.current_end ? `Given, until ${day(a.current_end)}` : 'Given, no end';
   if (a.status === 'cancelling') return `Paid ${a.plan}, ends ${day(a.current_end)}`;
+  if (a.status === 'paid') return `Paid once, until ${day(a.current_end)}`;
   return `Paid ${a.plan}${a.current_end ? `, renews ${day(a.current_end)}` : ''}`;
 }
 
@@ -141,7 +143,7 @@ function Overview() {
       <div className="admin__stats">
         <Stat label="Income this month" value={rupees(s.income_month)} note={change === null ? `Last month ${rupees(s.income_last_month)}` : `${change >= 0 ? '+' : ''}${change}% on last month (${rupees(s.income_last_month)})`} />
         <Stat label="Income in all" value={rupees(s.income_total)} note="After refunds" />
-        <Stat label="Paying accounts" value={s.paying} note={`${s.paying_monthly} monthly, ${s.paying_yearly} yearly${s.stopping ? `, ${s.stopping} stopping` : ''}`} />
+        <Stat label="Paying accounts" value={s.paying} note={`${s.paying_monthly} monthly, ${s.paying_yearly} yearly${s.paying_once ? `, ${s.paying_once} paid once` : ''}${s.stopping ? `, ${s.stopping} stopping` : ''}`} />
         <Stat label="Premium given" value={s.given} note="By you or by codes" />
         <Stat label="Accounts" value={s.accounts} note={`${s.new_accounts_month} new this month`} />
         <Stat label="Subscriptions this month" value={`+${s.new_subs_month} / −${s.ended_subs_month}`} note="Started / ended" />
@@ -862,8 +864,46 @@ function Offers() {
           {busy ? 'Saving…' : 'Save'}
         </Button>
       </div>
+      <PaymentModes />
       <PremiumButtons />
     </Panel>
+  );
+}
+
+/** Which ways to pay the Premium pop-up offers. */
+function PaymentModes() {
+  const toast = useToast();
+  const { paymentModes = ['once', 'subscription'] } = usePremium();
+  const [busy, setBusy] = useState(false);
+  const toggle = async (mode) => {
+    const next = paymentModes.includes(mode) ? paymentModes.filter((m) => m !== mode) : [...paymentModes, mode];
+    if (!next.length) return toast.error('Keep at least one way to pay.');
+    setBusy(true);
+    try {
+      await adminPaymentModes(next);
+      toast.success('Saved. The Premium pop-up shows it the next time it opens.');
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <h3 className="admin__h3">Ways to pay</h3>
+      <p className="hint">
+        Pay once: one ordinary payment for a month or a year, no renewal; paying again adds the time on. Renews automatically: a Razorpay subscription
+        (UPI AutoPay or a card or bank mandate), which needs recurring payments switched on in your Razorpay account. Offer both and people choose.
+      </p>
+      <div className="admin__until">
+        <label>
+          <input type="checkbox" checked={paymentModes.includes('once')} disabled={busy} onChange={() => toggle('once')} /> Pay once
+        </label>
+        <label>
+          <input type="checkbox" checked={paymentModes.includes('subscription')} disabled={busy} onChange={() => toggle('subscription')} /> Renews automatically
+        </label>
+      </div>
+    </>
   );
 }
 
@@ -1032,6 +1072,7 @@ function detailText(d) {
   if (d.plan) parts.push(`${d.plan}: ${d.from !== undefined ? `${rupees(d.from)} → ` : ''}${rupees(d.to)}${d.on_sale === false ? ', not on sale' : ''}`);
   if (d.code) parts.push(d.code);
   if (d.button) parts.push(describeButton(d.button));
+  if (d.payment_modes) parts.push(d.payment_modes.map((m) => (m === 'once' ? 'Pay once' : 'Renews automatically')).join(' and '));
   if (d.amount) parts.push(rupees(d.amount));
   if (d.until) parts.push(`until ${day(d.until)}`);
   if (d.reason) parts.push(`“${d.reason}”`);

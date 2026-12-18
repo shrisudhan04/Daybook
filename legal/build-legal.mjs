@@ -58,7 +58,7 @@ const BODIES = {
   <section><h2>Premium, monthly</h2><p class="price" data-plan="monthly">${monthly}<small>/month</small></p><ul><li>Everything in Free</li><li>Meetings</li><li>Tickets</li><li>Excel import and export</li><li>Tables linked to Excel files</li><li>The Excel panel</li></ul></section>
   <section><h2>Premium, yearly</h2><p class="price" data-plan="yearly">${yearly}<small>/year</small></p><ul><li>Everything in Premium, monthly</li><li data-saving>${saving > 0 ? `Save ${rupees(saving)} a year compared with paying monthly` : 'Billed once a year'}</li></ul></section>
 </div>
-<p>Prices are in Indian rupees. The price shown at checkout in Onedesk is the one you pay. A subscription renews automatically at the end of each period until you stop it; see <a href="/refunds">Refunds and Cancellation</a>.</p>
+<p>Prices are in Indian rupees. The price shown at checkout in Onedesk is the one you pay. You can <strong>pay once</strong> for a month or a year, which doesn't renew (paying again adds the time on), or, where offered, <strong>subscribe</strong>, which renews automatically at the end of each period until you stop it; see <a href="/refunds">Refunds and Cancellation</a>.</p>
 <p data-trial hidden></p>
 <p>Payments are handled by Razorpay: UPI, debit and credit cards, and net banking.</p>
 <script>
@@ -99,7 +99,7 @@ fetch('https://pibhkkaxktofwvskbvgv.supabase.co/functions/v1/prices')
 <h2>3. Your content</h2>
 <p>What you put into Onedesk stays yours. You allow us to store and copy it only as needed to run the service for you, for example to sync it between your devices. We don't sell it and we don't look at it, except where the law requires it.</p>
 <h2>4. Premium and payments</h2>
-<p>Some features need Onedesk Premium, a paid subscription described on the <a href="/pricing">Pricing</a> page. Payments are processed by Razorpay; we never see or store your card or bank details. A subscription renews automatically at the end of each period and is charged to the payment method you chose, until you stop it in Onedesk under Settings › Premium › Stop renewing. Premium then stays on until the end of the period already paid for.</p>
+<p>Some features need Onedesk Premium, paid for once per month or year or as a subscription, as described on the <a href="/pricing">Pricing</a> page. Premium paid once ends at the end of the time paid for, unless you pay again. Payments are processed by Razorpay; we never see or store your card or bank details. A subscription renews automatically at the end of each period and is charged to the payment method you chose, until you stop it in Onedesk under Settings › Premium › Stop renewing. Premium then stays on until the end of the period already paid for.</p>
 <p>We may change prices. A new price applies to new subscriptions; we will tell you before a change applies to yours. If a renewal payment fails, Razorpay may retry it; if it keeps failing, Premium ends.</p>
 <p>Refunds are covered by our <a href="/refunds">Refunds and Cancellation</a> policy.</p>
 <h2>5. Availability</h2>
@@ -145,7 +145,7 @@ fetch('https://pibhkkaxktofwvskbvgv.supabase.co/functions/v1/prices')
 <h2>Cancelling</h2>
 <p>You can stop Onedesk Premium at any time, in Onedesk: <strong>Settings › Premium › Stop renewing</strong>. It won't renew again, and Premium stays on until the end of the period you have already paid for. Nothing you made in Onedesk is deleted when Premium ends.</p>
 <h2>Refunds</h2>
-<p>Payments for a period that has started are not refunded, including for the part of a month or year that is left after you stop renewing.</p>
+<p>Payments for a period that has started are not refunded, including for the part of a month or year that is left after you stop renewing. The same applies to Premium paid once: it isn't refunded once it has started, and it simply ends at the end of the time paid for.</p>
 <p>We do refund in full:</p>
 <ul>
 <li>a payment charged twice by mistake;</li>

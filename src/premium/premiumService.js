@@ -20,7 +20,7 @@ export const PREMIUM_FEATURES = {
 const CACHE = 'onedesk-premium';
 /** The features that need Premium until the admin changes it (Admin › Offers). */
 export const DEFAULT_LOCKED = ['meetings', 'tickets', 'excel'];
-const open = { loading: false, premium: true, admin: false, status: null, plan: null, currentEnd: null, locked: [], lockedButtons: [], blocked: false, error: null };
+const open = { loading: false, premium: true, admin: false, status: null, plan: null, currentEnd: null, locked: [], lockedButtons: [], paymentModes: ['once', 'subscription'], blocked: false, error: null };
 
 let state = syncConfigured ? { ...open, premium: false, loading: true, locked: DEFAULT_LOCKED } : open;
 const subscribers = new Set();
@@ -73,6 +73,7 @@ export async function refreshPremium() {
     currentEnd: data?.current_end ?? null,
     locked: Array.isArray(data?.locked) ? data.locked : DEFAULT_LOCKED,
     lockedButtons: Array.isArray(data?.locked_buttons) ? data.locked_buttons : [],
+    paymentModes: Array.isArray(data?.payment_modes) && data.payment_modes.length ? data.payment_modes : ['once', 'subscription'],
     blocked: !!data?.blocked,
   };
   localStorage.setItem(CACHE, JSON.stringify({ userId: user.id, value }));
@@ -166,6 +167,39 @@ export async function buyPremium(planId, coupon = null) {
   });
 }
 
+/**
+ * Pay once: a month or a year of Premium with one ordinary payment, no renewal. Paying again adds the time on.
+ * Resolves true when paid, false when the checkout was closed.
+ */
+export async function buyOnce(planId, coupon = null) {
+  const user = getSyncState().user;
+  const [order] = await Promise.all([call({ action: 'order', plan: planId, coupon }), loadCheckout()]);
+  return new Promise((resolve, reject) => {
+    const checkout = new window.Razorpay({
+      key: order.key_id,
+      order_id: order.order_id,
+      amount: order.amount,
+      currency: order.currency,
+      name: 'Onedesk',
+      description: `Onedesk Premium for a ${planId === 'yearly' ? 'year' : 'month'}, paid once`,
+      prefill: { email: user?.email || '' },
+      theme: { color: '#2f55d4' },
+      handler: async (paid) => {
+        try {
+          await call({ action: 'verify_order', ...paid });
+          await refreshPremium();
+          resolve(true);
+        } catch (error) {
+          reject(error);
+        }
+      },
+      modal: { ondismiss: () => resolve(false) },
+    });
+    checkout.on('payment.failed', (e) => reject(new Error(e?.error?.description || 'The payment failed.')));
+    checkout.open();
+  });
+}
+
 /** Stops renewing; premium stays until the paid period ends. */
 export async function cancelPremium() {
   await call({ action: 'cancel' });
@@ -223,6 +257,11 @@ export async function adminLockButton(key, lock) {
   const list = await rpc('onedesk_admin_lock_button', { p_button: key, p_lock: lock });
   set({ lockedButtons: list || [] });
   return list || [];
+}
+/** Which ways to pay are offered: 'once', 'subscription' or both. */
+export async function adminPaymentModes(modes) {
+  await rpc('onedesk_admin_payment_modes', { p_modes: modes });
+  set({ paymentModes: modes });
 }
 export const adminDeleteCoupon = (code) => rpc('onedesk_admin_delete_coupon', { p_code: code });
 export const adminSaveAnnouncement = (a) =>

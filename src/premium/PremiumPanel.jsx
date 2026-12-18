@@ -24,6 +24,7 @@ export function PremiumPanel() {
   else if (p.status === 'granted' && p.plan === 'coupon' && p.premium) line = `Premium from a code, until ${day(p.currentEnd)}.`;
   else if (p.status === 'granted' && p.premium) line = p.currentEnd ? `Premium, given by the admin, until ${day(p.currentEnd)}.` : 'Premium, given by the admin.';
   else if (p.status === 'active' && p.premium) line = `Premium (${p.plan === 'yearly' ? 'yearly' : 'monthly'}).${p.currentEnd ? ` Renews on ${day(p.currentEnd)}.` : ''}`;
+  else if (p.status === 'paid' && p.premium) line = `Premium until ${day(p.currentEnd)}, paid once. It doesn't renew: add more time whenever you like.`;
   else if (p.status === 'cancelling' && p.premium) line = `Premium until ${day(p.currentEnd)}. It won't renew.`;
   else if (p.status === 'pending') line = 'Payment not finished. Start again whenever you like.';
   else {
@@ -55,6 +56,11 @@ export function PremiumPanel() {
           {!p.premium && (
             <Button size="sm" variant="primary" icon={Sparkles} onClick={() => openUpgrade()}>
               Get Premium
+            </Button>
+          )}
+          {p.status === 'paid' && p.premium && !p.admin && (
+            <Button size="sm" icon={Sparkles} onClick={() => openUpgrade()}>
+              Add more time
             </Button>
           )}
           {p.status === 'active' && p.premium && !p.admin && (

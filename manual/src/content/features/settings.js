@@ -85,7 +85,7 @@ export const SETTINGS = [
     id: 'premium',
     module: 'settings',
     title: 'Onedesk Premium',
-    summary: 'Unlock Meetings, Tickets and the Excel features with a monthly or yearly plan, and stop renewing any time.',
+    summary: 'Unlock Meetings, Tickets and the Excel features: pay once for a month or a year, or subscribe and stop renewing any time.',
     platforms: ['desktop', 'phone'],
     updated: '2026-12-19',
     keywords: ['premium', 'upgrade', 'subscription', 'pay', 'payment', 'price', 'plan', 'renew', 'cancel', 'razorpay', 'upi', 'locked', 'crown', 'code', 'coupon', 'discount', 'trial', 'free months'],
@@ -97,15 +97,23 @@ export const SETTINGS = [
     steps: {
       all: [
         'Choose [[Get Premium]]: in [[Settings]] › **Premium**, on the Meetings or Tickets page, or where an Excel import would be.',
+        'If both are offered, choose **Pay once** (one payment, no renewal) or **Renews automatically** (a subscription) at the top of the plans.',
         'Pick **Monthly** or **Yearly**. The yearly card shows what you save.',
         'Choose [[Continue to payment]] and pay with UPI, a card or net banking in the Razorpay window.',
-        'Premium turns on as soon as the payment is confirmed. [[Settings]] › **Premium** shows your plan and when it renews.',
+        'Premium turns on as soon as the payment is confirmed. [[Settings]] › **Premium** shows until when, or when it renews.',
       ],
     },
     extra: [
       {
         heading: 'Stop renewing',
         list: ['[[Settings]] › **Premium** › [[Stop renewing]], then confirm.', 'Premium stays on until the end of the period you paid for, then the account goes back to the free plan.'],
+      },
+      {
+        heading: 'Paid once: add more time',
+        list: [
+          'Premium paid once ends at the end of the month or year you paid for; nothing renews or is charged again.',
+          '[[Settings]] › **Premium** › [[Add more time]] pays again: the new month or year starts when the current one ends.',
+        ],
       },
       {
         heading: 'Use a code',
@@ -178,7 +186,7 @@ export const SETTINGS = [
         '**Accounts**: find an account by email and open it to see when it joined and last signed in, how many items and files it keeps (never their content), its devices, its Premium and its payments. From there: [[Give Premium]], [[Remove Premium]], [[Cancel subscription]] (now or at the end of the paid period), [[Refund]] a payment (all or part), [[Block]] or [[Unblock]], and [[Delete account]].',
         '**Prices**: the monthly and yearly price, and whether each is on sale. New prices apply to new subscriptions; the public Pricing page follows them.',
         '**Coupons**: [[New code]] for a percent discount or free months, with an optional limit and last day. Turn a code off, edit it or delete it.',
-        '**Offers**: the free trial in days (0 for none), and which features need Premium. Untick a feature to make it free for everyone.',
+        '**Offers**: the free trial in days (0 for none), and which features need Premium. Untick a feature to make it free for everyone. Under **Ways to pay**, tick **Pay once**, **Renews automatically** or both; subscriptions need recurring payments switched on in your Razorpay account.',
         '**Offers** › [[Choose buttons in the app]]: a bar appears at the bottom of Onedesk. Click any button or menu item to make it need Premium, or click it again to make it free. Use [[Pause]] to move to another page, then [[Pick]] to carry on, and [[Finish]] when done. The bar floats: drag it anywhere by an empty part or by the dotted grip on its left (or focus the grip and use the arrow keys; Shift moves further) so it never covers the button you want. The button at its right end makes it small, showing only how many buttons are locked; tap the small bar to open it again. It stays where you left it, on every page and after a reload. The list under **Buttons that need Premium** shows them all, each with [[Make free]]. Menu items count on every page; other buttons on the page you chose them on. Buttons to pay, close, go back or sign out, and the Settings and Admin pages, always stay free.',
         '**Announcements**: [[New announcement]] with a message, an optional link, and who sees it: everyone, free accounts or Premium accounts.',
         '**Activity**: everything changed from this page, newest first.',
