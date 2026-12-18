@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
+  Info,
   Cloud,
   CloudOff,
   Copy,
@@ -443,6 +446,12 @@ function SettingsDialog({ fingerprint, canFingerprint, onFingerprint, onChangeMa
 export default function Passwords() {
   const toast = useToast();
   const vault = useVault();
+  // The notes over the list (sync, filling, logins from another vault) can be shrunk to one line; kept per device.
+  const [notesShrunk, setNotesShrunk] = useState(() => localStorage.getItem('pw-notes-shrunk') === '1');
+  const shrinkNotes = (on) => {
+    setNotesShrunk(on);
+    localStorage.setItem('pw-notes-shrunk', on ? '1' : '0');
+  };
   const rows = useLiveQuery(() => db.secrets.toArray(), []);
   const hasVault = rows?.some((r) => r.kind === 'vault');
   const [opened, setOpened] = useState({ logins: [], ids: [], folders: [], unreadable: 0 });
@@ -866,6 +875,27 @@ export default function Passwords() {
         }
       />
       <div className="pw-page">
+        <div className={cx('pw-notes', notesShrunk && 'is-shrunk')}>
+          <IconButton
+            tip
+            size={16}
+            icon={notesShrunk ? ChevronDown : ChevronUp}
+            className="pw-notes__toggle"
+            label={notesShrunk ? 'Show the notes' : 'Shrink the notes'}
+            aria-expanded={!notesShrunk}
+            onClick={() => shrinkNotes(!notesShrunk)}
+          />
+          {notesShrunk ? (
+            <button type="button" className="hint pw-notes__folded" onClick={() => shrinkNotes(false)}>
+              <Info size={14} aria-hidden /> Sync and filling notes
+              {unreadable > 0 && (
+                <span className="pw-notes__warn">
+                  <TriangleAlert size={14} aria-hidden /> {plural(unreadable, 'item')} can't be opened here yet
+                </span>
+              )}
+            </button>
+          ) : (
+            <div className="pw-notes__lines">
         <SyncLine />
         <FillLine fill={fill} onTurnOn={turnOnFilling} />
         <BrowserFillLine onSetUp={() => setDialog('browser')} />
@@ -878,6 +908,9 @@ export default function Passwords() {
             </button>
           </p>
         )}
+            </div>
+          )}
+        </div>
         <Segmented
           label="Passwords or IDs"
           className="pw-tabs"

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Check, ChevronRight, Download, ListChecks, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, Replace, FileUp, Folder, FolderInput, FolderPlus, Link2, NotebookPen, Pencil, Search, Share2, Table2, Trash2, Users, X,
+  Check, CheckCheck, ChevronRight, Download, ListChecks, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, Replace, FileUp, Folder, FolderInput, FolderPlus, Link2, NotebookPen, Pencil, Search, Share2, Table2, Trash2, Users, X,
 } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useToast } from '../../context/ToastContext';
@@ -23,6 +23,7 @@ import { platform } from '../../platform/alerts';
 import { noteTitle } from '../../utils/notes';
 import { meetingTitle } from '../../utils/meetings';
 import { cx, plural } from '../../utils/cx';
+import { useHoldToSelect } from '../../hooks/useHoldToSelect';
 
 const MOVE_TYPE = 'application/x-onedesk-move';
 
@@ -189,6 +190,9 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
   const [renaming, setRenaming] = useState(null); // the file being renamed
   const [selectingIn, setSelectingIn] = useState(null); // the folder whose files are being selected
   const [picked, setPicked] = useState(() => new Set());
+  const lastPicked = useRef(null); // for Shift-click: the file ticked last
+  // A right click or a long press on a file starts selecting with that file ticked (or ticks it when already selecting).
+  const holdProps = useHoldToSelect((id) => holdPick(id));
   const [fetching, setFetching] = useState(null); // the file being fetched from the cloud
   const [dialog, setDialog] = useState(null); // 'folder' | 'rename' | 'pick'
   const [over, setOver] = useState(false);
@@ -484,7 +488,8 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
           className="docs-row"
           aria-pressed={selecting ? isPicked : undefined}
           aria-label={selecting ? `Select ${name}` : undefined}
-          onClick={() => (selecting ? pick(d.id) : showFile(d, shownFiles))}
+          onClick={(e) => (selecting ? (e.shiftKey ? pickRange(d.id) : pick(d.id)) : showFile(d, shownFiles))}
+          {...holdProps(d.id)}
         >
           {selecting && (
             <span className="docs-check" aria-hidden>
@@ -524,13 +529,47 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
     setPicked(new Set());
     setSelectingIn(here);
   };
-  const pick = (id) =>
+  const holdPick = (id) => {
+    if (!here) return;
+    lastPicked.current = id;
+    if (selecting) {
+      setPicked((now) => new Set(now).add(id));
+      return;
+    }
+    setPicked(new Set([id]));
+    setSelectingIn(here);
+  };
+  const pickRange = (id) => {
+    const ids = shownFiles.map((d) => d.id);
+    const from = ids.indexOf(lastPicked.current);
+    const to = ids.indexOf(id);
+    if (from < 0 || to < 0) return pick(id);
+    const [a, b] = from < to ? [from, to] : [to, from];
     setPicked((now) => {
+      const next = new Set(now);
+      ids.slice(a, b + 1).forEach((x) => next.add(x));
+      return next;
+    });
+    lastPicked.current = id;
+  };
+  const pick = (id) => {
+    lastPicked.current = id;
+    return setPicked((now) => {
       const next = new Set(now);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+  };
+  useEffect(() => {
+    if (!selecting) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || document.querySelector('[role="dialog"]')) return;
+      setSelectingIn(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [selecting]);
   const pickAll = () => setPicked(allPicked ? new Set() : new Set(shownFiles.map((d) => d.id)));
   const deletePicked = async () => {
     const ids = pickedFiles.map((d) => d.id);
@@ -706,6 +745,19 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
             </Button>
             <Button onClick={() => setSelectingIn(null)}>Cancel</Button>
           </span>
+        </div>
+      )}
+      {selecting && (
+        /* On a phone: a small dark bar floating above the menu, icons only (each says what it does on hold). */
+        <div className="docs-select-pill" role="toolbar" aria-label="Selected files" data-popup>
+          <IconButton tip size={20} icon={X} label="Stop selecting" onClick={() => setSelectingIn(null)} />
+          <span className="docs-select-pill__count" aria-live="polite">
+            {pickedFiles.length}
+          </span>
+          <IconButton tip size={20} icon={CheckCheck} label={allPicked ? 'Untick all' : 'Select all'} aria-pressed={allPicked} onClick={pickAll} />
+          {canShare() && <IconButton tip size={20} icon={Share2} label="Share" disabled={!pickedFiles.length} onClick={sharePicked} />}
+          <IconButton tip size={20} icon={FolderInput} label="Move" disabled={!pickedFiles.length} onClick={() => setMoving(true)} />
+          <IconButton tip size={20} icon={Trash2} tone="danger" label="Delete" disabled={!pickedFiles.length} onClick={deletePicked} />
         </div>
       )}
       {nothingFound ? (
