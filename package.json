@@ -19,7 +19,8 @@
     "ios:open": "cap open ios",
     "addin:build": "vite build --config vite.addin.config.js",
     "addin:publish": "node scripts/publish-addin.mjs",
-    "demo:build": "vite build --config vite.demo.config.js"
+    "demo:build": "vite build --config vite.demo.config.js",
+    "legal": "node legal/build-legal.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",

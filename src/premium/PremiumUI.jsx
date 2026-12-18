@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/layout/PageHeader';
 import { useToast } from '../context/ToastContext';
 import { cx } from '../utils/cx';
+import { SITE_URL } from '../utils/links';
 import { PREMIUM_FEATURES, buyPremium, formatPrice, loadPlans } from './premiumService';
 import { closeUpgrade, openUpgrade, usePremium, useUpgradeRequest } from './usePremium';
 
@@ -154,7 +155,16 @@ function UpgradeDialog({ feature, onClose }) {
           {busy ? 'Opening checkout…' : 'Continue to payment'}
         </Button>
       </div>
-      <p className="hint upgrade__note">Paid securely with Razorpay: UPI, cards or net banking. Renews each {chosen === 'yearly' ? 'year' : 'month'}; stop it any time in Settings.</p>
+      <p className="hint upgrade__note">Paid securely with Razorpay: UPI, cards or net banking. Renews each {chosen === 'yearly' ? 'year' : 'month'}; stop it any time in Settings. By continuing you agree to the{' '}
+        <a href={`${SITE_URL}/terms`} target="_blank" rel="noopener noreferrer">
+          Terms
+        </a>{' '}
+        and{' '}
+        <a href={`${SITE_URL}/refunds`} target="_blank" rel="noopener noreferrer">
+          Refunds and Cancellation
+        </a>
+        .
+      </p>
     </Modal>
   );
 }

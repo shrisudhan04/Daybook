@@ -1,0 +1,9 @@
+{
+  "_comment": "Fill these in, then run `npm run legal` and deploy. Leave a value empty to show a highlighted placeholder.",
+  "seller": "",
+  "location": "",
+  "email": "",
+  "phone": "",
+  "updated": "19 December 2026",
+  "prices": { "monthly": 99, "yearly": 999 }
+}

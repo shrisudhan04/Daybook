@@ -5,3 +5,13 @@ export const MANUAL_URL = 'https://onedesk-manual.vercel.app';
 export function openManual(path = '') {
   window.open(`${MANUAL_URL}${path}`, '_blank', 'noopener');
 }
+
+/** The public policy pages (made by legal/build-legal.mjs), on the web app's site so they open without signing in. */
+export const SITE_URL = 'https://dailiassist.vercel.app';
+export const LEGAL_PAGES = [
+  { path: '/pricing', label: 'Pricing' },
+  { path: '/terms', label: 'Terms' },
+  { path: '/privacy', label: 'Privacy' },
+  { path: '/refunds', label: 'Refunds' },
+  { path: '/contact', label: 'Contact' },
+];

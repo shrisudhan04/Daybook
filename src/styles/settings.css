@@ -586,3 +586,24 @@
   justify-content: center;
   height: 42px;
 }
+
+.welcome__legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+
+.welcome__legal a {
+  color: var(--text-3);
+  text-decoration: none;
+}
+
+.welcome__legal a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}

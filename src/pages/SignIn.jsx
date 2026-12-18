@@ -4,7 +4,7 @@ import { SignInForm } from '../components/sync/SignInForm';
 import { Modal } from '../components/ui/Modal';
 import { platform } from '../platform/alerts';
 import { RELEASES_PAGE } from '../platform/updates';
-import { MANUAL_URL } from '../utils/links';
+import { MANUAL_URL, LEGAL_PAGES, SITE_URL } from '../utils/links';
 
 const FEATURES = [
   { icon: ListTodo, title: 'Tasks', text: 'Type a task in one line: the day, time and priority are read from it.' },
@@ -77,6 +77,13 @@ export default function SignIn() {
             </a>
           </p>
         )}
+        <nav className="welcome__legal" aria-label="About Onedesk">
+          {LEGAL_PAGES.map((p) => (
+            <a key={p.path} href={`${SITE_URL}${p.path}`} target="_blank" rel="noopener noreferrer">
+              {p.label}
+            </a>
+          ))}
+        </nav>
       </main>
 
       {open && (
