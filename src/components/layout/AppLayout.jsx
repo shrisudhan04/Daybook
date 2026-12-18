@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useMemo } from 'react';
 import {
-  AlarmClock, CalendarDays, KeyRound, LayoutDashboard, ListTodo, Mic, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, StickyNote, Sun, Table2, Ticket, Users,
+  AlarmClock, BookOpen, CalendarDays, KeyRound, LayoutDashboard, ListTodo, Mic, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, StickyNote, Sun, Table2, Ticket, Users,
 } from 'lucide-react';
 import { WAKE_PHRASE } from '../../utils/voice';
 import { usePlanner } from '../../context/plannerContextObject';
@@ -14,6 +14,7 @@ import { cx } from '../../utils/cx';
 import { MENU_SHORTCUTS, menuKeys } from '../../utils/shortcuts';
 import { IconButton } from '../ui/Button';
 import { MobileNav } from './MobileNav';
+import { openManual } from '../../utils/links';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -134,6 +135,10 @@ export function AppLayout() {
               <span>{voice.status === 'speaking' ? 'Speaking…' : `Say “${WAKE_PHRASE}”`}</span>
             </button>
           )}
+          <button type="button" className={cx('theme-toggle', closed && 'tip tip--right')} onClick={() => openManual()} aria-label="User manual (opens in the browser)">
+            <BookOpen size={16} aria-hidden />
+            <span>User manual</span>
+          </button>
           <button type="button" className={cx('theme-toggle', closed && 'tip tip--right')} onClick={toggleTheme} aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}>
             {isDark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
             <span>{isDark ? 'Light theme' : 'Dark theme'}</span>

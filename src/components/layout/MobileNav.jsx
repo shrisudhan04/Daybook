@@ -1,8 +1,9 @@
 import { NavLink, matchPath, useLocation } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
-import { Menu, Plus } from 'lucide-react';
+import { BookOpen, Menu, Plus } from 'lucide-react';
 import { cx } from '../../utils/cx';
 import { Popup } from '../ui/Popup';
+import { openManual } from '../../utils/links';
 
 const IN_BAR = ['/', '/tasks', '/modules'];
 const SHORT = { 'My Tasks': 'Tasks', Dashboard: 'Today' };
@@ -78,6 +79,18 @@ export function MobileNav({ items, onAdd }) {
             {others.map((n) => (
               <Item key={n.to} {...n} onClick={() => setOpen(false)} />
             ))}
+            <button
+              type="button"
+              className="mobile-nav__link"
+              aria-label="User manual (opens in the browser)"
+              onClick={() => {
+                setOpen(false);
+                openManual();
+              }}
+            >
+              <BookOpen size={22} aria-hidden />
+              <span>Manual</span>
+            </button>
           </nav>
         </Popup>
       )}

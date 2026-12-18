@@ -1,4 +1,5 @@
-import { Component } from 'react';
+import { Component, createContext, useContext } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { cx } from '../../utils/cx';
 
 export function EmptyState({ icon: Icon, picture, title, children, action, compact = false }) {
@@ -52,7 +53,34 @@ export function SectionBadge({ icon: Icon, tone = 1, small = false }) {
   );
 }
 
+/**
+ * Inside a <PanelFolds> (the Settings page) each titled panel is a fold of an accordion: its header opens and
+ * closes it. Elsewhere a panel is always open.
+ */
+export const PanelFoldContext = createContext(null);
+
 export function Panel({ title, icon, tone, action, children, className, id }) {
+  const fold = useContext(PanelFoldContext);
+  if (fold && title && id) {
+    const open = fold.isOpen(id);
+    return (
+      <section id={id} className={cx('panel panel--fold', open && 'is-open', className)} aria-labelledby={`${id}-title`}>
+        <header className="panel__header">
+          <h2 className="panel__title" id={`${id}-title`}>
+            <button type="button" className="panel__fold" aria-expanded={open} aria-controls={`${id}-body`} onClick={() => fold.toggle(id)}>
+              {icon && <SectionBadge icon={icon} tone={tone} />}
+              <span className="panel__fold-label">{title}</span>
+              <ChevronDown size={18} className="panel__chevron" aria-hidden />
+            </button>
+          </h2>
+          {open && action}
+        </header>
+        <div className="panel__body" id={`${id}-body`} hidden={!open}>
+          {children}
+        </div>
+      </section>
+    );
+  }
   return (
     <section className={cx('panel', className)} aria-labelledby={title ? `${id}-title` : undefined}>
       {title && (

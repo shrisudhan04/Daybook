@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  BellRing, Check, Database, Download, History, Info, Keyboard, Mic, Monitor, Moon, Palette, Pencil, Plus, RotateCcw, Smartphone, Sun, Tags, Trash2, Upload, User, Volume2, X,
+  BellRing, BookOpen, Check, ChevronsDownUp, ChevronsUpDown, Database, Download, History, Info, Keyboard, Mic, Monitor, Moon, Palette, Pencil, Plus, RotateCcw, Smartphone, Sun, Tags, Trash2, Upload, User, Volume2, X,
 } from 'lucide-react';
 import { db } from '../db/database';
 import { usePlanner } from '../context/plannerContextObject';
@@ -16,7 +16,9 @@ import { Select } from '../components/ui/Select';
 import { MenuKeys } from '../components/settings/MenuKeys';
 import { AlarmSound } from '../components/reminders/AlarmSound';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
-import { CategoryDot, Panel } from '../components/ui/misc';
+import { CategoryDot, Panel, PanelFoldContext } from '../components/ui/misc';
+import { usePanelFolds } from '../hooks/usePanelFolds';
+import { MANUAL_URL, openManual } from '../utils/links';
 import { addCategory, removeCategory, renameCategory, updateSettings } from '../services/settingsService';
 import { downloadJson, exportBackup, importBackup } from '../services/backupService';
 import { notificationPermission } from '../services/notificationService';
@@ -183,7 +185,11 @@ function updateHint(update) {
   }
 }
 
+/** The sections of Settings, in page order: each one opens and closes (an accordion), remembered on this device. */
+const FOLDS = ['profile', 'sync', 'phone-app', 'appearance', 'notifications', 'home-screen', 'voice', 'categories', 'data', 'trash', 'about', 'shortcuts'];
+
 export default function Settings() {
+  const folds = usePanelFolds(FOLDS, ['profile']);
   const { settings, tasks, reminders, notes, voice, update } = usePlanner();
   const { todayKey } = useClock();
   const toast = useToast();
@@ -310,8 +316,16 @@ export default function Settings() {
 
   return (
     <div className="page page--settings">
-      <PageHeader title="Settings" />
+      <PageHeader
+        title="Settings"
+        actions={
+          <Button size="sm" variant="ghost" icon={folds.anyOpen ? ChevronsDownUp : ChevronsUpDown} onClick={() => folds.setAll(!folds.anyOpen)}>
+            {folds.anyOpen ? 'Close all' : 'Open all'}
+          </Button>
+        }
+      />
 
+      <PanelFoldContext.Provider value={folds}>
       <div className="settings">
         <Panel id="profile" title="Profile" icon={User} tone={1}>
           <NameField key={settings.name} value={settings.name} />
@@ -579,6 +593,17 @@ export default function Settings() {
         <Panel id="about" title="About Onedesk" icon={Info} tone={2}>
           <div className="settings-row settings-row--split">
             <div>
+              <p className="settings-row__title">User manual</p>
+              <p className="hint">How to use every part of Onedesk, with pictures and short videos. Opens {MANUAL_URL.replace('https://', '')} in your browser.</p>
+            </div>
+            <div className="settings-row__actions">
+              <Button size="sm" icon={BookOpen} onClick={() => openManual()}>
+                Open the manual
+              </Button>
+            </div>
+          </div>
+          <div className="settings-row settings-row--split">
+            <div>
               <p className="settings-row__title">Version {update.current}</p>
               <p className="hint">{updateHint(update)}</p>
             </div>
@@ -613,6 +638,7 @@ export default function Settings() {
           </dl>
         </Panel>
       </div>
+      </PanelFoldContext.Provider>
 
       {pendingImport && (
         <Modal
