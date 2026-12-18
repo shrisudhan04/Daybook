@@ -6,6 +6,9 @@ import '../styles/index.css';
 import '../styles/addin.css';
 import Panel from './Panel';
 import { ToastProvider } from '../context/ToastContext';
+import { setDevicePlatform } from '../premium/premiumService';
+
+setDevicePlatform('excel');
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

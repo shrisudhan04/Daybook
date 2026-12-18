@@ -79,14 +79,19 @@ export async function refreshPremium() {
   return state;
 }
 
-// Which kinds of device this account uses (web, Windows, Android), for the admin; once per start.
+// Which kinds of device this account uses (web, Windows, Android, Excel panel), for the admin; once per start.
 let touched = false;
+let devicePlatform = ['web', 'electron', 'android', 'ios'].includes(platform) ? platform : 'web';
+/** The Excel panel calls this, so it shows as its own device. */
+export const setDevicePlatform = (name) => {
+  devicePlatform = name;
+};
 function touchDevice() {
   if (touched) return;
   touched = true;
   const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '';
   Promise.resolve()
-    .then(() => supabase().rpc('onedesk_touch_device', { p_platform: ['web', 'electron', 'android', 'ios'].includes(platform) ? platform : 'web', p_version: version }))
+    .then(() => supabase().rpc('onedesk_touch_device', { p_platform: devicePlatform, p_version: version }))
     .catch(() => {});
 }
 
@@ -249,8 +254,11 @@ if (syncConfigured) {
     if (saved) set({ ...saved, loading: false });
     refreshPremium();
   });
-  if (typeof document !== 'undefined')
+  if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && getSyncState().user && refreshPremium());
+    // While open, look again every few minutes: a block or a change the admin makes shows without a restart.
+    setInterval(() => document.visibilityState === 'visible' && getSyncState().user && refreshPremium(), 5 * 60 * 1000);
+  }
 }
 
 /** A price in paise as text: 9900 → ₹99. */

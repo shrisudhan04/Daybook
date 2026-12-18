@@ -549,8 +549,25 @@ begin
         select kind, count(*) n from public.daybook_records where user_id = target and not deleted and kind <> 'settings' group by kind) k), '{}'::jsonb),
       'files', (select jsonb_build_object('count', count(*), 'bytes', coalesce(sum((metadata ->> 'size')::bigint), 0))
         from storage.objects where bucket_id = 'onedesk-files' and (storage.foldername(name))[1] = target::text),
-      'devices', coalesce((select jsonb_agg(jsonb_build_object('platform', platform, 'version', app_version, 'last_seen', last_seen) order by last_seen desc)
-        from public.onedesk_devices where user_id = target), '[]'::jsonb),
+      -- Devices: what Onedesk reports (1.30.16 and later), and before that, the sign-ins Supabase keeps.
+      'devices', coalesce((select jsonb_agg(jsonb_build_object('platform', platform, 'version', version, 'last_seen', last_seen) order by last_seen desc)
+        from (
+          select platform, (array_agg(version order by version is null, last_seen desc))[1] version, max(last_seen) last_seen
+          from (
+            select platform, app_version version, last_seen from public.onedesk_devices where user_id = target
+            union all
+            select case
+                     when s.ua ilike '%electron%' then 'electron'
+                     when s.ua ilike '%android%' then 'android'
+                     when s.ua ~* 'iphone|ipad' then 'ios'
+                     else 'web' end,
+                   null, s.seen
+            from (select to_jsonb(x) ->> 'user_agent' ua,
+                         coalesce((to_jsonb(x) ->> 'refreshed_at')::timestamptz, (to_jsonb(x) ->> 'updated_at')::timestamptz, (to_jsonb(x) ->> 'created_at')::timestamptz) seen
+                  from auth.sessions x where x.user_id = target) s
+            where s.ua is not null
+          ) d group by platform
+        ) g), '[]'::jsonb),
       'premium', (select to_jsonb(p) - 'user_id' from public.onedesk_premium p where p.user_id = target),
       'payments', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc) from public.onedesk_payments x where x.user_id = target), '[]'::jsonb),
       'coupons', coalesce((select jsonb_agg(code) from public.onedesk_coupon_uses where user_id = target), '[]'::jsonb)
@@ -682,3 +699,29 @@ end;
 $$;
 revoke all on function public.onedesk_admin_activity() from public, anon;
 grant execute on function public.onedesk_admin_activity() to authenticated;
+
+
+-- Onedesk 1.30.16: a blocked account is shut out at once, not when its sign-in runs out.
+create or replace function public.onedesk_is_blocked() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select banned_until > now() from auth.users where id = (select auth.uid())), false);
+$$;
+revoke all on function public.onedesk_is_blocked() from public, anon;
+grant execute on function public.onedesk_is_blocked() to authenticated;
+
+drop policy if exists "blocked accounts: nothing" on public.daybook_records;
+create policy "blocked accounts: nothing" on public.daybook_records as restrictive for all to authenticated
+  using (not public.onedesk_is_blocked()) with check (not public.onedesk_is_blocked());
+
+drop policy if exists "blocked accounts: no files" on storage.objects;
+create policy "blocked accounts: no files" on storage.objects as restrictive for all to authenticated
+  using (bucket_id <> 'onedesk-files' or not public.onedesk_is_blocked())
+  with check (bucket_id <> 'onedesk-files' or not public.onedesk_is_blocked());
+
+-- Ends every sign-in of an account (the admin function calls it when blocking).
+create or replace function public.onedesk_end_sessions(target uuid) returns void
+language sql security definer set search_path = '' as $$
+  delete from auth.sessions where user_id = target;
+$$;
+revoke all on function public.onedesk_end_sessions(uuid) from public, anon, authenticated;
+grant execute on function public.onedesk_end_sessions(uuid) to service_role;

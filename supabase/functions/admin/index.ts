@@ -1,5 +1,6 @@
 // Onedesk admin actions that need Razorpay or Supabase's own account controls. Only the super admin may call it.
 //   { action: 'payments', user_id }                     → fetches the account's payments from Razorpay into onedesk_payments
+//   { action: 'payments_all' }                          → the same for every Onedesk subscription Razorpay has
 //   { action: 'refund', payment_id, amount?, reason }   → refunds a payment (all of it, or `amount` paise)
 //   { action: 'cancel_subscription', user_id, now }     → cancels the account's subscription, now or at the period end
 //   { action: 'block', user_id, reason } / { action: 'unblock', user_id }
@@ -42,6 +43,33 @@ const paymentRow = (p: Record<string, any>, userId: string, email: string | null
   created_at: new Date(p.created_at * 1000).toISOString(),
 });
 
+/** Every subscription in Razorpay that Onedesk made (its notes carry the account), page by page. */
+async function allSubscriptions() {
+  const out: Record<string, any>[] = [];
+  for (let skip = 0; ; skip += 100) {
+    const page = await razorpay(`/subscriptions?count=100&skip=${skip}`);
+    out.push(...(page.items ?? []).filter((s: any) => s.notes?.user_id));
+    if (!page.items || page.items.length < 100) return out;
+  }
+}
+
+/** Keeps each paid or failed payment of a subscription; returns how many. */
+async function keepPayments(sub: string, userId: string | null, email: string | null) {
+  const db = admin();
+  let found = 0;
+  // A deleted account's payments stay, without the account.
+  const owner = userId && (await db.auth.admin.getUserById(userId)).data?.user ? userId : null;
+  const invoices = await razorpay(`/invoices?subscription_id=${sub}&count=100`).catch(() => ({ items: [] }));
+  for (const inv of invoices.items ?? []) {
+    if (!inv.payment_id) continue;
+    const p = await razorpay(`/payments/${inv.payment_id}`).catch(() => null);
+    if (!p) continue;
+    await db.from('onedesk_payments').upsert({ ...paymentRow(p, owner as string, email, sub), user_id: owner });
+    found++;
+  }
+  return found;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
@@ -65,19 +93,19 @@ Deno.serve(async (req) => {
     if (body.action === 'payments') {
       // The subscriptions this account has had: the current one and any its payments came from.
       const { data: known } = await db.from('onedesk_payments').select('subscription_id').eq('user_id', target);
-      const subs = new Set([premium?.razorpay_subscription_id, ...(known ?? []).map((k) => k.subscription_id)].filter(Boolean));
+      const theirs = (await allSubscriptions()).filter((s) => s.notes.user_id === target).map((s) => s.id);
+      const subs = new Set([premium?.razorpay_subscription_id, ...(known ?? []).map((k) => k.subscription_id), ...theirs].filter(Boolean));
       let found = 0;
-      for (const sub of subs) {
-        const invoices = await razorpay(`/invoices?subscription_id=${sub}&count=100`).catch(() => ({ items: [] }));
-        for (const inv of invoices.items ?? []) {
-          if (!inv.payment_id) continue;
-          const p = await razorpay(`/payments/${inv.payment_id}`).catch(() => null);
-          if (!p) continue;
-          await db.from('onedesk_payments').upsert(paymentRow(p, target!, email, sub as string));
-          found++;
-        }
-      }
+      for (const sub of subs) found += await keepPayments(sub as string, target!, email);
       return json({ found });
+    }
+
+    if (body.action === 'payments_all') {
+      const subs = await allSubscriptions();
+      let found = 0;
+      for (const sub of subs) found += await keepPayments(sub.id, sub.notes.user_id, sub.notes.email || null);
+      await log('Payments fetched', null, { subscriptions: subs.length, found });
+      return json({ found, subscriptions: subs.length });
     }
 
     if (body.action === 'refund') {
@@ -118,6 +146,11 @@ Deno.serve(async (req) => {
       if (target === who.user.id) return json({ error: "You can't block your own account." }, 400);
       const { error } = await db.auth.admin.updateUserById(target!, { ban_duration: body.action === 'block' ? '876000h' : 'none' });
       if (error) throw new Error(error.message);
+      // Sign them out everywhere now (their open sessions can't be renewed); the database also stops serving them.
+      if (body.action === 'block') {
+        const { error: outError } = await db.rpc('onedesk_end_sessions', { target });
+        if (outError) throw new Error(outError.message);
+      }
       await log(body.action === 'block' ? 'Account blocked' : 'Account unblocked', email, body.reason ? { reason: body.reason } : null);
       return json({ ok: true });
     }

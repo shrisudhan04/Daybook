@@ -422,7 +422,14 @@
 }
 
 .admin__foot {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
   margin-top: var(--space-4, 16px);
+}
+
+.admin__foot .hint {
+  margin: 0;
 }
 
 .admin__tag {

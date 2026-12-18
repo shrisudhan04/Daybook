@@ -116,7 +116,21 @@ function Stat({ label, value, note }) {
 }
 
 function Overview() {
-  const [s] = useLoad(adminSummary);
+  const toast = useToast();
+  const [s, reload] = useLoad(adminSummary);
+  const [fetching, setFetching] = useState(false);
+  const fetchAll = async () => {
+    setFetching(true);
+    try {
+      const { found, subscriptions } = await adminAction('payments_all');
+      toast.success(`Checked ${subscriptions} subscription${subscriptions === 1 ? '' : 's'} in Razorpay: ${found} payment${found === 1 ? '' : 's'}.`);
+      reload();
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      setFetching(false);
+    }
+  };
   if (!s) return <p className="hint">Loading…</p>;
   const change = s.income_last_month ? Math.round(((s.income_month - s.income_last_month) / s.income_last_month) * 100) : null;
   return (
@@ -130,7 +144,12 @@ function Overview() {
         <Stat label="Subscriptions this month" value={`+${s.new_subs_month} / −${s.ended_subs_month}`} note="Started / ended" />
         <Stat label="Failed renewals this month" value={s.failed_month} note="Razorpay retries them" />
       </div>
-      <p className="hint admin__foot">Income counts the payments Onedesk has heard of from Razorpay since this page was added. For earlier ones, open an account and choose Fetch from Razorpay.</p>
+      <div className="admin__foot">
+        <Button size="sm" icon={RefreshCw} onClick={fetchAll} disabled={fetching}>
+          {fetching ? 'Fetching from Razorpay…' : 'Fetch all payments from Razorpay'}
+        </Button>
+        <p className="hint">Payments arrive by themselves as they happen. Fetch brings in any from before, or ones that were missed; doing it twice counts nothing twice.</p>
+      </div>
     </>
   );
 }
@@ -264,12 +283,12 @@ function AccountDialog({ account, onClose, onChanged, onDeleted }) {
           <section>
             <h3>Devices</h3>
             {d.devices.length === 0 ? (
-              <p className="hint">Not seen since devices started reporting (Onedesk 1.30.16).</p>
+              <p className="hint">No sign-ins on record.</p>
             ) : (
               <ul className="admin__list">
                 {d.devices.map((v) => (
                   <li key={v.platform}>
-                    <strong>{PLATFORMS[v.platform] || v.platform}</strong> {v.version && <span className="hint">{v.version}</span>}
+                    <strong>{PLATFORMS[v.platform] || v.platform}</strong> {v.version ? <span className="hint">{v.version}</span> : <span className="hint">version not known</span>}
                     <span className="hint"> · last seen {when(v.last_seen)}</span>
                   </li>
                 ))}
@@ -390,7 +409,7 @@ function AccountDialog({ account, onClose, onChanged, onDeleted }) {
       {ask === 'block' && (
         <TypeToConfirm
           title={`Block ${d.email}?`}
-          text="They are signed out within the hour and can't sign in again until you unblock them. Their data is kept. Any subscription keeps running: cancel it first if they shouldn't be charged."
+          text="They are signed out on every device, Onedesk stops syncing for them at once, and they can't sign in again until you unblock them. Their data is kept. Any subscription keeps running: cancel it first if they shouldn't be charged."
           reasonLabel="Reason (for the activity log)"
           confirmLabel="Block"
           busy={busy === 'block'}
