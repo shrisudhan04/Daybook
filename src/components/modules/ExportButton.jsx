@@ -4,8 +4,26 @@ import { useToast } from '../../context/ToastContext';
 import { canShare, safeFileName, saveFile, shareFile } from '../../platform/files';
 import { plural } from '../../utils/cx';
 import { IconButton } from '../ui/Button';
+import { usableFilters, viewRows } from '../../utils/tableView';
 
-/** Saves tables as an Excel file named `name`, one sheet per table. Every row goes in, also when you are filtering. */
+/**
+ * A table as it is filtered: with a column filter saved on it (the Filtered by … chips), only the rows those filters
+ * show; otherwise the table as it is. Every Excel export and share goes through this, so filters always apply.
+ */
+export function asFiltered(entry) {
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(`daybook-table-view-${entry.id}`)) || {};
+  } catch {
+    // no saved view
+  }
+  if (!entry.table || !usableFilters(entry.table, saved.filters).length) return entry;
+  return { ...entry, table: { ...entry.table, rows: viewRows(entry.table, { filters: saved.filters }) } };
+}
+const filteredAll = (tables) => tables.map(asFiltered);
+const anyFiltered = (tables, shown) => shown.some((t, i) => t !== tables[i]);
+
+/** Saves tables as an Excel file named `name`, one sheet per table: the rows their filters show, or every row. */
 export function ExportButton({ tables, name, label }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -13,8 +31,8 @@ export function ExportButton({ tables, name, label }) {
     setBusy(true);
     try {
       const { tablesExcelFile } = await import('../../services/excelExport');
-      const saved = await saveFile(tablesExcelFile(tables), `${safeFileName(name)}.xlsx`);
-      if (saved !== false) toast.success(done || `Exported ${plural(tables.length, 'table')} to Excel.`);
+      const saved = await saveFile(tablesExcelFile(filteredAll(tables)), `${safeFileName(name)}.xlsx`);
+      if (saved !== false) toast.success(done || (anyFiltered(tables, filteredAll(tables)) ? `Exported ${plural(tables.length, 'table')} to Excel, with their filters applied.` : `Exported ${plural(tables.length, 'table')} to Excel.`));
     } catch (err) {
       toast.error(`Export failed: ${err.message}`);
     }
@@ -34,7 +52,7 @@ export function ShareExcelButton({ tables, name, label }) {
     setBusy(true);
     try {
       const { tablesExcelFile } = await import('../../services/excelExport');
-      await shareFile(tablesExcelFile(tables), `${safeFileName(name)}.xlsx`, name);
+      await shareFile(tablesExcelFile(filteredAll(tables)), `${safeFileName(name)}.xlsx`, name);
     } catch (err) {
       toast.error(`Sharing failed: ${err.message}`);
     }
@@ -49,7 +67,7 @@ export function useExcelActions() {
   const exportTables = async (tables, name, done) => {
     try {
       const { tablesExcelFile } = await import('../../services/excelExport');
-      const saved = await saveFile(tablesExcelFile(tables), `${safeFileName(name)}.xlsx`);
+      const saved = await saveFile(tablesExcelFile(filteredAll(tables)), `${safeFileName(name)}.xlsx`);
       if (saved !== false) toast.success(`Exported ${plural(tables.length, 'table')} to Excel.`);
     } catch (err) {
       toast.error(`Export failed: ${err.message}`);
@@ -58,7 +76,7 @@ export function useExcelActions() {
   const shareTables = async (tables, name) => {
     try {
       const { tablesExcelFile } = await import('../../services/excelExport');
-      await shareFile(tablesExcelFile(tables), `${safeFileName(name)}.xlsx`, name);
+      await shareFile(tablesExcelFile(filteredAll(tables)), `${safeFileName(name)}.xlsx`, name);
     } catch (err) {
       toast.error(`Sharing failed: ${err.message}`);
     }
