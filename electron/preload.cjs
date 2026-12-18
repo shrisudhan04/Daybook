@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('daybookDesktop', {
     /** Asks where a file is on this PC (Open dialog); resolves with its path or null. */
     locate: (name) => ipcRenderer.invoke('excel:locate', String(name || '')),
     exists: (where) => ipcRenderer.invoke('excel:exists', String(where)),
+    webLink: (where) => ipcRenderer.invoke('excel:webLink', String(where)),
     watch: (files) => ipcRenderer.invoke('excel:watch', files.map(String)),
     onChanged(callback) {
       const handler = (_event, file) => callback(file);

@@ -7,6 +7,43 @@
 const { BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFile } = require('node:child_process');
+
+/**
+ * The folders OneDrive syncs on this PC, with their web addresses (OneDrive for work, SharePoint libraries):
+ * [{ mount: 'C:\\Users\\…\\OneDrive - Org', url: 'https://org-my.sharepoint.com/personal/…/Documents/' }].
+ */
+const syncedFolders = () =>
+  new Promise((resolve) => {
+    if (process.platform !== 'win32') return resolve([]);
+    execFile('reg', ['query', 'HKCU\\Software\\SyncEngines\\Providers\\OneDrive', '/s'], { windowsHide: true }, (err, out) => {
+      if (err) return resolve([]);
+      const found = [];
+      let now = {};
+      for (const line of String(out).split(/\r?\n/)) {
+        if (/^HKEY_/.test(line)) {
+          if (now.mount && now.url) found.push(now);
+          now = {};
+          continue;
+        }
+        const m = line.match(/^\s+(MountPoint|UrlNamespace)\s+REG_\w+\s+(.*)$/);
+        if (m) now[m[1] === 'MountPoint' ? 'mount' : 'url'] = m[2].trim();
+      }
+      if (now.mount && now.url) found.push(now);
+      resolve(found);
+    });
+  });
+
+/** The web address of a file in a folder OneDrive syncs (it opens in Excel for the web), or null for a file only on this PC. */
+async function webLink(file) {
+  const full = path.resolve(String(file || ''));
+  const folder = (await syncedFolders())
+    .filter((f) => full.toLowerCase().startsWith(path.resolve(f.mount).toLowerCase() + path.sep))
+    .sort((a, b) => b.mount.length - a.mount.length)[0];
+  if (!folder) return null;
+  const rest = path.relative(path.resolve(folder.mount), full).split(path.sep).map(encodeURIComponent).join('/');
+  return `${folder.url.replace(/\/?$/, '/')}${rest}?web=1`;
+}
 
 const KEEP_BACKUPS = 30;
 const WATCH_WAIT_MS = 1500;
@@ -68,6 +105,7 @@ function setUpExcelFiles({ app, send }) {
     });
     return picked.canceled ? null : picked.filePaths[0] || null;
   });
+  ipcMain.handle('excel:webLink', (_event, where) => webLink(where).catch(() => null));
   ipcMain.handle('excel:exists', (_event, where) => fs.existsSync(String(where || '')));
   ipcMain.handle('excel:pick', async (event) => {
     const owner = BrowserWindow.fromWebContents(event.sender);

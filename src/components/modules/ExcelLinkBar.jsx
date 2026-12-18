@@ -7,7 +7,7 @@ import { openLink } from '../../platform/files';
 import { updateNote } from '../../services/noteService';
 import { useToast } from '../../context/ToastContext';
 import { thisDevice } from '../../services/documentService';
-import { check, findOnThisPc, pathOnThisPc, unlinkExcel } from '../../services/excelLinkService';
+import { check, findOnThisPc, onlineLink, pathOnThisPc, unlinkExcel } from '../../services/excelLinkService';
 
 const desktopExcel = typeof window !== 'undefined' ? window.daybookDesktop?.excel : undefined;
 
@@ -26,25 +26,46 @@ async function openInExcel(where) {
 }
 
 /** "Copy link": puts the original file's address (online) or its full path (on the PC) on the clipboard. */
-function CopyLink({ where, online }) {
+/**
+ * Copy link: the file's online link (OneDrive or SharePoint), never a path on a PC. A file kept only on a PC has none:
+ * the button says how to get one.
+ */
+function CopyLink({ entry, path }) {
   const toast = useToast();
   const [done, setDone] = useState(false);
+  const [link, setLink] = useState(null);
+  useEffect(() => {
+    let live = true;
+    onlineLink(entry, path).then((l) => live && setLink(l));
+    return () => {
+      live = false;
+    };
+  }, [entry, path]);
   useEffect(() => {
     if (!done) return undefined;
     const t = setTimeout(() => setDone(false), 1800);
     return () => clearTimeout(t);
   }, [done]);
-  if (!where) return null;
-  const copy = () =>
+  const copy = async () => {
+    const where = link || (await onlineLink(entry, path));
+    if (!where) {
+      toast.push({
+        message: 'This file is kept only on a PC, so it has no online link. Move it into your OneDrive folder (or open it from OneDrive or SharePoint), then Copy link gives its link.',
+        duration: 8000,
+      });
+      return;
+    }
+    setLink(where);
     navigator.clipboard.writeText(where).then(
       () => {
         setDone(true);
-        toast.push({ message: online ? 'Link to the Excel file copied.' : 'Path to the Excel file copied. Paste it into File Explorer to open it.' });
+        toast.push({ message: 'Online link to the Excel file copied.' });
       },
       () => toast.error('This window couldn’t use the clipboard.'),
     );
+  };
   return (
-    <Button size="sm" variant="ghost" icon={done ? Check : Link2} className="excel-bar__copy" title={where} onClick={copy}>
+    <Button size="sm" variant="ghost" icon={done ? Check : Link2} className="excel-bar__copy" title={link || 'Copy the online link'} onClick={copy}>
       {done ? 'Copied' : 'Copy link'}
     </Button>
   );
@@ -105,7 +126,7 @@ function OnlineBar({ entry }) {
       </p>
       {account === null && <IconButton tip size={16} icon={LogIn} label="Sign in with Microsoft" onClick={signIn} />}
       {here && account && <IconButton tip size={16} icon={RefreshCw} label="Check the file now" onClick={() => checkOnline()} />}
-      <CopyLink where={online.url} online />
+      <CopyLink entry={entry} />
       <IconButton tip size={16} icon={ExternalLink} label="Open in Excel" onClick={() => openInExcel(online.url).then((p) => p && toast.error(p))} />
       <IconButton tip size={16} icon={Unlink} label="Unlink from the Excel file" onClick={unlink} />
     </div>
@@ -162,7 +183,7 @@ function PanelBar({ entry }) {
           </span>
         )}
       </p>
-      <CopyLink where={entry.excel.addin.url || path} online={/^https:/i.test(entry.excel.addin.url || path || '')} />
+      <CopyLink entry={entry} path={path} />
       <Button size="sm" variant="ghost" icon={ExternalLink} className="excel-bar__copy" onClick={open}>
         Open in Excel
       </Button>
@@ -224,7 +245,7 @@ function PcBar({ entry }) {
         )}
       </p>
       {here && <IconButton tip size={16} icon={RefreshCw} label="Check the file now" onClick={() => check()} />}
-      <CopyLink where={path || entry.excel.path} online={/^https:/i.test(path || entry.excel.path || '')} />
+      <CopyLink entry={entry} path={path} />
       {path && (
         <Button size="sm" variant="ghost" icon={ExternalLink} className="excel-bar__copy" onClick={() => openInExcel(path).then((p) => p && toast.error(p))}>
           Open in Excel

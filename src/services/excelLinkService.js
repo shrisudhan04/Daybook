@@ -404,3 +404,21 @@ export function stopExcelLinks() {
   stops = [];
   started = false;
 }
+
+const isWeb = (x) => typeof x === 'string' && /^https:\/\//i.test(x);
+
+/**
+ * The file's online link (OneDrive or SharePoint, opens in Excel for the web), never a path on a PC:
+ * the online link it was linked with, else the one the Excel panel saw, else the one worked out on a PC from where
+ * OneDrive syncs it (saved on the table as excel.web, so the phone and other PCs have it too). null when it has none.
+ */
+export async function onlineLink(entry, path) {
+  const excel = entry.excel || {};
+  const known = [excel.online?.url, excel.addin?.url, excel.web].find(isWeb);
+  if (known) return known;
+  const where = path || (await pathOnThisPc(entry));
+  const web = where && desktop?.webLink ? await desktop.webLink(where) : null;
+  if (!isWeb(web)) return null;
+  if (excel.web !== web) await updateNote(entry.id, { excel: { ...excel, web } }).catch(() => {});
+  return web;
+}
