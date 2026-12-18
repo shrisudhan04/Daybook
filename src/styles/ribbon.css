@@ -3,6 +3,7 @@
  * each group is two 32px rows (or one 68px tile) with its name on a shared baseline underneath.
  */
 .ribbon {
+  flex: none; /* never squeezed by a long table below it */
   --rb-row: 32px;
   --rb-gap: 4px;
   --rb-body: calc(var(--rb-row) * 2 + var(--rb-gap));
@@ -293,6 +294,7 @@
 
 /* The formula bar: which cell, and what is in it. */
 .fx-bar {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -858,4 +860,89 @@
   color: var(--text-3);
   font-size: var(--text-xs);
   white-space: nowrap;
+}
+
+/* Full screen with the top part folded away: only the title row stays above the table. */
+.module-table.is-top-folded :is(.module-table__subtitle, .module-table__progress, .ribbon, .module-table__tools, .view-chips, .fx-bar) {
+  display: none;
+}
+.module-table.is-top-folded .module-table__head {
+  padding-bottom: var(--space-2);
+}
+
+/* Where a dragged item will land inside a category: a blue bar beside the card (grid) or above/below the row (list). */
+.grouped-item[class*='is-drop-']::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  pointer-events: none;
+  animation: drop-bar 0.14s var(--ease);
+}
+.grouped-item.is-drop-before::after,
+.grouped-item.is-drop-after::after {
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+}
+.grouped-item.is-drop-before::after { left: -9px; }
+.grouped-item.is-drop-after::after { right: -9px; }
+.grouped-item.is-drop-before-row::after,
+.grouped-item.is-drop-after-row::after {
+  left: 6px;
+  right: 6px;
+  height: 4px;
+}
+.grouped-item.is-drop-before-row::after { top: -4px; }
+.grouped-item.is-drop-after-row::after { bottom: -4px; }
+@keyframes drop-bar {
+  from { opacity: 0; transform: scale(0.6); }
+}
+
+.sheet-tab,
+.module-tab {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* Typing in a text cell whose parts can be styled. */
+.cell-rich {
+  min-height: 1.5em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+  outline: none;
+}
+
+/* Scrollbars everywhere: thin and light, in the app's blue (stronger while hovered). */
+:root {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 22%, var(--border)) transparent;
+}
+:where(*) {
+  scrollbar-width: thin;
+}
+:where(*):hover {
+  scrollbar-color: color-mix(in srgb, var(--accent) 45%, var(--border)) transparent;
+}
+/* Older web views (Android) that only know the -webkit- scrollbars. */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--accent) 22%, var(--border)) padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.ribbon__body {
+  scrollbar-color: color-mix(in srgb, var(--accent) 18%, var(--border)) transparent;
 }

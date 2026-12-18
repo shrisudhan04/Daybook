@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink, FileDown, FileSpreadsheet, FileUp, Pencil, Plus, Share2, Table2, Trash2 } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
@@ -21,6 +21,8 @@ import { moduleProgress, progress } from '../utils/tables';
 import { FILE_KIND_NAMES, fileKind } from '../services/documentService';
 import { cx, plural } from '../utils/cx';
 import { GroupedLists, useGroups } from '../hooks/useGroups';
+import { Popup } from '../components/ui/Popup';
+import { MenuIcon } from '../components/ui/MenuIcon';
 
 /** Modules and Documents, under the page title. */
 const ViewTabs = ({ documents, onPick }) => (
@@ -43,6 +45,8 @@ export default function Modules() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const [dialog, setDialog] = useState(null); // 'module' | 'table' | 'upload' | 'rename'
+  const [tabMenu, setTabMenu] = useState(null); // { table, x, y }: right-click or hold on a sheet or table tab
+  const tabHold = useRef({ timer: null, fired: false });
   // A table can fill the whole window; it stays so while moving between its sheets and tables.
   const [full, setFull] = useFullScreen(!!params.get('table'));
 
@@ -256,6 +260,53 @@ export default function Modules() {
     );
   };
 
+  /** Right-click (computer) or hold (phone) on a sheet or table tab: Rename, Delete. */
+  const tabProps = (t) => ({
+    onContextMenu: (e) => {
+      e.preventDefault();
+      setTabMenu({ table: t, x: e.clientX, y: e.clientY });
+    },
+    onPointerDown: (e) => {
+      if (e.pointerType === 'mouse') return;
+      tabHold.current.fired = false;
+      const { clientX, clientY } = e;
+      clearTimeout(tabHold.current.timer);
+      tabHold.current.timer = setTimeout(() => {
+        tabHold.current.fired = true;
+        navigator.vibrate?.(15);
+        setTabMenu({ table: t, x: clientX, y: clientY });
+      }, 500);
+    },
+    onPointerUp: () => clearTimeout(tabHold.current.timer),
+    onPointerMove: (e) => Math.abs(e.movementX) + Math.abs(e.movementY) > 4 && clearTimeout(tabHold.current.timer),
+    onPointerCancel: () => clearTimeout(tabHold.current.timer),
+    onClickCapture: (e) => {
+      if (!tabHold.current.fired) return;
+      tabHold.current.fired = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+  });
+
+  const deleteTab = async (t) => {
+    const sheets = t.excel ? sheetsOf(t) : [t];
+    const isSheet = !!t.excel && !t.link;
+    // Deleting the open one: go to the sheet beside it, or back to the module.
+    if (current && sheets.length > 1 && current.id === t.id) {
+      const i = sheets.indexOf(t);
+      open(selected.id, (sheets[i + 1] || sheets[i - 1]).id);
+    } else if (current?.id === t.id) open(selected.id);
+    try {
+      await deleteEntry(t.id);
+      toast.push({
+        message: isSheet ? `Deleted the sheet "${t.title}". It stays in the Excel file.` : `Moved "${t.title}" to trash.`,
+        action: { label: 'Undo', onClick: () => restoreEntry(t.id).catch((err) => toast.error(err.message)) },
+      });
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
   return (
     <div className="page page--modules page--module">
       <button type="button" className="module-back" onClick={() => open(current && selected.id)}>
@@ -298,7 +349,7 @@ export default function Modules() {
           {tabs.map((t) => {
             const active = sheetsOf(t).includes(current);
             return (
-              <button key={t.id} type="button" className={cx('module-tab', active && 'is-active')} aria-current={active ? 'true' : undefined} onClick={() => !active && open(selected.id, t.id)}>
+              <button key={t.id} {...(isFile(t) ? {} : tabProps(t))} type="button" className={cx('module-tab', active && 'is-active')} aria-current={active ? 'true' : undefined} onClick={() => !active && open(selected.id, t.id)}>
                 {isFile(t) ? fileTitle(t) : t.title}
               </button>
             );
@@ -320,7 +371,7 @@ export default function Modules() {
           {currentSheets && (
             <nav className="sheet-tabs" aria-label={`Sheets of ${current.excel.name}`}>
               {currentSheets.map((t) => (
-                <button key={t.id} type="button" className={cx('sheet-tab', t === current && 'is-active')} aria-current={t === current ? 'true' : undefined} onClick={() => open(selected.id, t.id)}>
+                <button key={t.id} {...tabProps(t)} type="button" className={cx('sheet-tab', t === current && 'is-active')} aria-current={t === current ? 'true' : undefined} onClick={() => open(selected.id, t.id)}>
                   {t.title}
                   {t.excel?.newSheet && <span className="sheet-tab__new" title="Not in the file yet" aria-label="(not in the file yet)" />}
                 </button>
@@ -397,6 +448,34 @@ export default function Modules() {
         />
       )}
       {dialog?.edit && <RenameDialog entry={dialog.edit} onClose={close} />}
+      {tabMenu && <TabMenu menu={tabMenu} onClose={() => setTabMenu(null)} onRename={(t) => setDialog({ edit: t })} onDelete={deleteTab} />}
     </div>
+  );
+}
+
+/** The menu of a sheet or table tab, at the pointer. */
+function TabMenu({ menu, onClose, onRename, onDelete }) {
+  const anchor = useRef(null);
+  const t = menu.table;
+  const sheet = !!t.excel;
+  const pick = (fn) => () => {
+    onClose();
+    fn(t);
+  };
+  return (
+    <>
+      <span ref={anchor} className="cell-menu__anchor" style={{ left: menu.x, top: menu.y }} aria-hidden />
+      <Popup anchor={anchor} onClose={onClose} className="cell-menu" role="menu">
+        <div className="cell-menu__title">{t.title}</div>
+        <button type="button" role="menuitem" className="cell-menu__item" onClick={pick(onRename)}>
+          <MenuIcon icon={Pencil} tone="orange" />
+          <span>{sheet ? 'Rename sheet' : 'Rename table'}</span>
+        </button>
+        <button type="button" role="menuitem" className="cell-menu__item is-danger" onClick={pick(onDelete)}>
+          <MenuIcon icon={Trash2} tone="red" />
+          <span>{sheet ? 'Delete sheet' : 'Delete table'}</span>
+        </button>
+      </Popup>
+    </>
   );
 }

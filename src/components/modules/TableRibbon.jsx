@@ -14,6 +14,8 @@ import {
 } from '../../utils/cellStyle';
 import { addColumns, addRows } from '../../utils/tableEdits';
 import { isSection } from '../../utils/tables';
+import { richEditing } from './RichCellEditor';
+import { RUN_KEYS } from '../../utils/textRuns';
 
 const PHONE = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches;
 
@@ -212,8 +214,16 @@ export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, f
   const text = activeRow && activeCol && !isSection(activeRow) ? String(activeRow.cells[activeCol.id] ?? '') : '';
   const has = (key, value = true) => !!sel && allHave(table, sel, key, value);
 
-  const set = (patch) => sel && pick.perform((t, now) => styleCells(t, sel, patch, now));
-  const toggle = (key) => set({ [key]: has(key) ? null : true });
+  // While a cell is being typed in with part of its text selected, these style only that part.
+  const runOnly = (keys) => keys.every((k) => RUN_KEYS.includes(k)) && richEditing.current?.hasRange();
+  const set = (patch) => {
+    if (runOnly(Object.keys(patch))) return richEditing.current.apply(patch);
+    return sel && pick.perform((t, now) => styleCells(t, sel, patch, now));
+  };
+  const toggle = (key) => {
+    if (runOnly([key])) return richEditing.current.toggle(key);
+    return set({ [key]: has(key) ? null : true });
+  };
   const align = (key, value) => set({ [key]: style[key] === value ? null : value });
 
   const insertRows = (below) =>

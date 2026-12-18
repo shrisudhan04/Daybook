@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, ExternalLink, FileSpreadsheet, Link2, LogIn, RefreshCw, TriangleAlert, Unlink } from 'lucide-react';
+import { Check, ExternalLink, FileSearch, FileSpreadsheet, FolderOpen, Link2, LogIn, RefreshCw, TriangleAlert, Unlink } from 'lucide-react';
 import { Button, IconButton } from '../ui/Button';
 import { check as checkOnline, unlinkOnline } from '../../services/onlineExcelService';
 import { microsoftAccount, signInMicrosoft } from '../../platform/microsoft';
@@ -7,7 +7,7 @@ import { openLink } from '../../platform/files';
 import { updateNote } from '../../services/noteService';
 import { useToast } from '../../context/ToastContext';
 import { thisDevice } from '../../services/documentService';
-import { check, linkedPath, unlinkExcel } from '../../services/excelLinkService';
+import { check, findOnThisPc, pathOnThisPc, unlinkExcel } from '../../services/excelLinkService';
 
 const desktopExcel = typeof window !== 'undefined' ? window.daybookDesktop?.excel : undefined;
 
@@ -174,10 +174,16 @@ function PcBar({ entry }) {
   const [, tick] = useState(0);
   useEffect(() => {
     thisDevice().then((id) => setHere(id === entry.excel.device));
-    linkedPath(entry.id).then(setPath);
+    pathOnThisPc(entry).then(setPath);
     const t = setInterval(() => tick((n) => n + 1), 30000);
     return () => clearInterval(t);
-  }, [entry.excel.device, entry.id]);
+  }, [entry, entry.excel.device, entry.excel.path]);
+  const find = () =>
+    findOnThisPc(entry).then(
+      (where) => where && (setPath(where), toast.success('Found. Open in Excel and Show in folder now use the file on this PC.')),
+      (err) => toast.error(err.message),
+    );
+  const reveal = () => desktopExcel.reveal(path).then((p) => p && toast.error(p));
   const { name, sheet, problem, syncedAt } = entry.excel;
   const unlink = () =>
     unlinkExcel(entry.id)
@@ -203,7 +209,17 @@ function PcBar({ entry }) {
       </p>
       {here && <IconButton tip size={16} icon={RefreshCw} label="Check the file now" onClick={() => check()} />}
       <CopyLink where={path || entry.excel.path} online={/^https:/i.test(path || entry.excel.path || '')} />
-      {path && <IconButton tip size={16} icon={ExternalLink} label="Open in Excel" onClick={() => openInExcel(path).then((p) => p && toast.error(p))} />}
+      {path && (
+        <Button size="sm" variant="ghost" icon={ExternalLink} className="excel-bar__copy" onClick={() => openInExcel(path).then((p) => p && toast.error(p))}>
+          Open in Excel
+        </Button>
+      )}
+      {path && desktopExcel?.reveal && <IconButton tip size={16} icon={FolderOpen} label="Show in folder" onClick={reveal} />}
+      {!path && desktopExcel?.locate && (
+        <Button size="sm" variant="ghost" icon={FileSearch} className="excel-bar__copy" onClick={find}>
+          Find on this PC
+        </Button>
+      )}
       <IconButton tip size={16} icon={Unlink} label="Unlink from the Excel file" onClick={unlink} />
     </div>
   );

@@ -7,11 +7,20 @@ import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { Popup } from '../components/ui/Popup';
 import { SectionBadge } from '../components/ui/misc';
-import { addGroup, deleteGroup, GROUP_NAME_LIMIT, moveGroup, putInGroup, renameGroup, setPinned } from '../services/groupService';
+import { addGroup, deleteGroup, GROUP_NAME_LIMIT, moveGroup, placeInGroup, putInGroup, renameGroup, setPinned } from '../services/groupService';
 import { cx } from '../utils/cx';
 import { MenuIcon } from '../components/ui/MenuIcon';
 
-const pinnedFirst = (list) => [...list.filter((x) => x.pinned), ...list.filter((x) => !x.pinned)];
+// Inside a category: pinned first, then the order you dragged them into (groupRank); items never placed keep the
+// page's own order, ahead of the placed ones (so a new item shows at the top).
+const ordered = (list) => {
+  const placed = list.filter((x) => Number.isFinite(x.groupRank)).sort((a, b) => a.groupRank - b.groupRank);
+  return [...list.filter((x) => !Number.isFinite(x.groupRank)), ...placed];
+};
+const pinnedFirst = (list) => {
+  const all = ordered(list);
+  return [...all.filter((x) => x.pinned), ...all.filter((x) => !x.pinned)];
+};
 const TONES = [1, 2, 3, 4];
 
 /**
@@ -60,12 +69,29 @@ export function useGroups(scope, items) {
     const name = groupId ? groups.find((g) => g.id === groupId)?.name : 'Other';
     run(putInGroup(item.id, groupId), `Moved "${item.title || 'it'}" to ${name}.`);
   };
+  /** Puts an item before or after another in a category (or last), in its category or moved from another. */
+  const placeItem = (item, groupId, at) => {
+    const list = (groupId ? sections.find((s) => s.group.id === groupId)?.items : rest) || [];
+    const ids = list.map((x) => x.id).filter((id) => id !== item.id);
+    let i = at ? ids.indexOf(at.id) + (at.after ? 1 : 0) : ids.length;
+    if (i < 0) i = ids.length;
+    ids.splice(i, 0, item.id);
+    const before = list.map((x) => x.id);
+    const sameGroup = (known.has(item.groupId) ? item.groupId : null) === (groupId || null);
+    if (sameGroup && before.join() === ids.join()) return;
+    const name = groupId ? groups.find((g) => g.id === groupId)?.name : 'Other';
+    run(
+      placeInGroup(item.id, groupId, ids, new Map(items.map((x) => [x.id, x]))),
+      sameGroup ? null : `Moved "${item.title || 'it'}" to ${name}.`,
+    );
+  };
   const togglePin = (item) => run(setPinned(item.id, !item.pinned), item.pinned ? 'Unpinned.' : 'Pinned to the top of its category.');
 
   /** Props for a category's area (its header and list): an item let go over it moves into it. */
-  const zone = (groupId) => ({
+  const zone = (groupId, canOrder = true) => ({
     className: cx('group-zone', drag && drag.over === groupId && 'is-over', drag && 'is-dragging'),
     'data-group-zone': groupId ?? '',
+    'data-group-order': canOrder ? '1' : '0',
   });
 
   // Dragging with the pointer (mouse, pen or finger), not the browser's drag and drop: that never starts on a phone
@@ -74,6 +100,20 @@ export function useGroups(scope, items) {
   const zoneAt = (x, y) => {
     const el = document.elementFromPoint(x, y)?.closest('[data-group-zone]');
     return el ? el.getAttribute('data-group-zone') || null : undefined;
+  };
+  // Where in the category the item would go: before or after the item under the pointer (left/right half of a card
+  // in a grid, top/bottom half of a row in a list). Null when the category keeps its own order or the pointer is
+  // over no item (then it goes last).
+  const placeAt = (x, y, selfId) => {
+    const zoneEl = document.elementFromPoint(x, y)?.closest('[data-group-zone]');
+    if (!zoneEl || zoneEl.getAttribute('data-group-order') !== '1') return null;
+    const li = document.elementFromPoint(x, y)?.closest('[data-group-item]');
+    if (!li || !zoneEl.contains(li)) return null;
+    const id = li.getAttribute('data-group-item');
+    if (id === selfId) return { id, after: false, self: true };
+    const r = li.getBoundingClientRect();
+    const wide = r.width > (li.parentElement?.getBoundingClientRect().width || r.width) * 0.7;
+    return { id, after: wide ? y > r.top + r.height / 2 : x > r.left + r.width / 2, wide };
   };
   const startPress = (e, x) => {
     if (e.button !== 0 || e.target.closest('.group-pin, .module-card__tools, [data-popup]')) return;
@@ -107,7 +147,7 @@ export function useGroups(scope, items) {
         begin(ev.clientX, ev.clientY);
       }
       if (far) p.moved = true;
-      setDrag((d) => d && { ...d, x: ev.clientX, y: ev.clientY, over: zoneAt(ev.clientX, ev.clientY) });
+      setDrag((d) => d && { ...d, x: ev.clientX, y: ev.clientY, over: zoneAt(ev.clientX, ev.clientY), at: placeAt(ev.clientX, ev.clientY, d.id) });
     }
     function noScroll(ev) {
       if (press.current?.live && ev.cancelable) ev.preventDefault();
@@ -123,7 +163,12 @@ export function useGroups(scope, items) {
         return;
       }
       const target = zoneAt(ev.clientX, ev.clientY);
-      if (target !== undefined) moveTo(p.item, target);
+      if (target === undefined) return;
+      const at = placeAt(ev.clientX, ev.clientY, p.item.id);
+      if (at?.self) return;
+      const zoneEl = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-group-zone]');
+      if (zoneEl?.getAttribute('data-group-order') !== '1') return moveTo(p.item, target);
+      placeItem(p.item, target, at);
     }
     function cancel() {
       clearTimeout(hold.current.timer);
@@ -146,7 +191,13 @@ export function useGroups(scope, items) {
 
   /** Props for an item's <li>: drag it, right-click or hold it for its menu. */
   const item = (x) => ({
-    className: cx('grouped-item', x.pinned && 'is-pinned', dragging === x.id && 'is-dragged'),
+    className: cx(
+      'grouped-item',
+      x.pinned && 'is-pinned',
+      dragging === x.id && 'is-dragged',
+      drag?.at && !drag.at.self && drag.at.id === x.id && `is-drop-${drag.at.after ? 'after' : 'before'}${drag.at.wide ? '-row' : ''}`,
+    ),
+    'data-group-item': x.id,
     onPointerDown: (e) => startPress(e, x),
     onContextMenu: (e) => {
       e.preventDefault();
@@ -352,7 +403,7 @@ export function GroupedLists({ g, render, listClass, emptyHint = 'Drag items her
         </section>
       ))}
       {(g.rest.length > 0 || g.has) && (
-        <section {...g.zone(null)}>
+        <section {...g.zone(null, !rest)}>
           {g.has && restHeader && g.header(null, g.rest.length)}
           {!(g.has && restHeader && g.isFolded(null)) &&
             (rest ? rest(g.rest) : g.rest.length ? <ul className={listClass}>{g.rest.map(render)}</ul> : <p className="group-empty">{emptyHint}</p>)}

@@ -50,6 +50,25 @@ function setUpExcelFiles({ app, send }) {
     if (!fs.existsSync(target)) return "The Excel file isn't where it was on this PC.";
     return shell.openPath(target);
   });
+  // Show in folder: File Explorer opens on the file's folder with the file picked out.
+  ipcMain.handle('excel:reveal', (_event, where) => {
+    const target = String(where || '');
+    if (!/\.xls[xmb]?$/i.test(target)) return 'Only Excel files show this way.';
+    if (!fs.existsSync(target)) return "The Excel file isn't where it was on this PC.";
+    shell.showItemInFolder(target);
+    return '';
+  });
+  // Find on this PC: where a file linked on another PC is on this one, for opening it; nothing is read or written.
+  ipcMain.handle('excel:locate', async (event, name) => {
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const picked = await dialog.showOpenDialog(owner, {
+      title: name ? `Find ${name} on this PC` : 'Find the Excel file on this PC',
+      properties: ['openFile'],
+      filters: [{ name: 'Excel workbooks', extensions: ['xlsx', 'xlsm', 'xls'] }],
+    });
+    return picked.canceled ? null : picked.filePaths[0] || null;
+  });
+  ipcMain.handle('excel:exists', (_event, where) => fs.existsSync(String(where || '')));
   ipcMain.handle('excel:pick', async (event) => {
     const owner = BrowserWindow.fromWebContents(event.sender);
     const picked = await dialog.showOpenDialog(owner, {

@@ -1,0 +1,270 @@
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { applyRun, pieces, rebaseRuns, RUN_KEYS, toggleRun } from '../../utils/textRuns';
+import { FILL_COLORS, TEXT_COLORS } from '../../utils/cellStyle';
+import { cx } from '../../utils/cx';
+
+/**
+ * The cell being typed in, when part of its text can be styled: select a line or a word, then Bold, Italic,
+ * Underline, Strike, Font colour or Highlight in the ribbon (or Ctrl+B/I/U) style just that. The ribbon finds the
+ * open editor here; with nothing selected in it, the ribbon styles whole cells as before.
+ */
+export const richEditing = { current: null };
+
+/** The CSS of a styled piece of text. */
+export function runCss(style) {
+  const css = {};
+  if (style.b) css.fontWeight = 700;
+  if (style.i) css.fontStyle = 'italic';
+  const lines = [style.u && 'underline', style.s && 'line-through'].filter(Boolean);
+  if (lines.length) css.textDecoration = lines.join(' ');
+  if (style.color && TEXT_COLORS[style.color]) css.color = TEXT_COLORS[style.color];
+  if (style.fill && FILL_COLORS[style.fill]) {
+    css.background = FILL_COLORS[style.fill];
+    css.borderRadius = '3px';
+    css.boxDecorationBreak = 'clone';
+    css.WebkitBoxDecorationBreak = 'clone';
+  }
+  return css;
+}
+
+/** Shows a cell's text with the styles on its parts. */
+export function RichText({ text, spans }) {
+  return pieces(text, spans).map((p, i) =>
+    Object.keys(p.style).length ? (
+      <span key={i} style={runCss(p.style)}>
+        {p.text}
+      </span>
+    ) : (
+      p.text
+    ),
+  );
+}
+
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const cssText = (style) =>
+  Object.entries(runCss(style))
+    .map(([k, v]) => `${k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`).replace(/^webkit/, '-webkit')}:${v}`)
+    .join(';');
+
+function html(text, spans) {
+  return pieces(text, spans)
+    .map((p) => (Object.keys(p.style).length ? `<span data-run='${esc(JSON.stringify(p.style))}' style="${cssText(p.style)}">${esc(p.text)}</span>` : esc(p.text)))
+    .join('');
+}
+
+/** The text and the style of each character, read back from what is in the editor. */
+function read(root) {
+  let text = '';
+  const styles = [];
+  const walk = (node, style) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        const t = child.data.replace(/\u00a0/g, ' ');
+        text += t;
+        for (let i = 0; i < t.length; i += 1) styles.push(style);
+      } else if (child.nodeName === 'BR') {
+        // A line break the browser added at the very end only keeps the caret on an empty last line.
+        if (child.nextSibling || child.parentNode !== root) {
+          text += '\n';
+          styles.push({});
+        }
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        const block = child.nodeName === 'DIV' || child.nodeName === 'P';
+        if (block && text && !text.endsWith('\n')) {
+          text += '\n';
+          styles.push({});
+        }
+        let own = style;
+        if (child.dataset?.run) {
+          try {
+            own = { ...style, ...JSON.parse(child.dataset.run) };
+          } catch {
+            // not one of ours
+          }
+        }
+        walk(child, own);
+      }
+    }
+  };
+  walk(root, {});
+  let spans = [];
+  for (const key of RUN_KEYS) {
+    let start = -1;
+    for (let i = 0; i <= styles.length; i += 1) {
+      const v = i < styles.length ? styles[i][key] : undefined;
+      const prev = start >= 0 ? styles[start][key] : undefined;
+      if (start >= 0 && v !== prev) {
+        spans = applyRun(spans, text.length, start, i, { [key]: prev });
+        start = -1;
+      }
+      if (start < 0 && v) start = i;
+    }
+  }
+  return { text, spans };
+}
+
+/** Where a point in the editor is, counted in characters of its text. */
+function offsetOf(root, node, offset) {
+  const range = document.createRange();
+  range.setStart(root, 0);
+  range.setEnd(node, offset);
+  const box = document.createElement('div');
+  box.appendChild(range.cloneContents());
+  return read(box).text.length;
+}
+
+/** The node and offset at a character of the editor's text. */
+function pointAt(root, index) {
+  let left = index;
+  let last = { node: root, offset: 0 };
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.nodeType === Node.TEXT_NODE) {
+      if (left <= n.data.length) return { node: n, offset: left };
+      left -= n.data.length;
+      last = { node: n, offset: n.data.length };
+    } else if (n.nodeName === 'BR') {
+      if (left === 0) return { node: n.parentNode, offset: [...n.parentNode.childNodes].indexOf(n) };
+      left -= 1;
+      last = { node: n.parentNode, offset: [...n.parentNode.childNodes].indexOf(n) + 1 };
+    }
+  }
+  return last;
+}
+
+/**
+ * Typing in a text cell with styles on parts of it. Enter saves, Shift+Enter starts a new line, Escape cancels;
+ * clicking outside the cell (but not on the ribbon) saves too. `onSave(text, spans)`.
+ */
+export function RichCellEditor({ value, spans, label, className, onSave, onClose }) {
+  const ref = useRef(null);
+  const model = useRef({ text: value, spans: spans || [] });
+  const range = useRef(null); // the last selection in the editor: { from, to }
+  const done = useRef(false);
+
+  const render = (text, next, select) => {
+    const el = ref.current;
+    el.innerHTML = html(text, next) || '';
+    model.current = { text, spans: next };
+    if (select) {
+      const sel = window.getSelection();
+      const a = pointAt(el, select.from);
+      const b = pointAt(el, select.to);
+      const r = document.createRange();
+      r.setStart(a.node, a.offset);
+      r.setEnd(b.node, b.offset);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+  };
+
+  const finish = (save, enter = false) => {
+    if (done.current) return;
+    done.current = true;
+    richEditing.current = null;
+    if (save) {
+      const { text, spans: next } = read(ref.current);
+      if (text !== value || JSON.stringify(next) !== JSON.stringify(spans || [])) onSave(text, next);
+    }
+    onClose?.(enter);
+  };
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    render(value, spans || []);
+    el.focus();
+    const end = value.length;
+    render(value, spans || [], { from: end, to: end });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    const remember = () => {
+      const sel = window.getSelection();
+      if (!sel.rangeCount || !el.contains(sel.anchorNode)) return;
+      const r = sel.getRangeAt(0);
+      const a = offsetOf(el, r.startContainer, r.startOffset);
+      const b = offsetOf(el, r.endContainer, r.endOffset);
+      range.current = { from: Math.min(a, b), to: Math.max(a, b) };
+    };
+    // Styling the selection, for the ribbon (and Ctrl+B/I/U).
+    const style = (change) => {
+      const sel = range.current;
+      if (!sel || sel.to <= sel.from) return false;
+      const { text, spans: now } = read(el);
+      render(text, change(now, text.length, sel.from, sel.to), sel);
+      el.focus();
+      return true;
+    };
+    richEditing.current = {
+      hasRange: () => !!range.current && range.current.to > range.current.from,
+      apply: (patch) => style((now, n, from, to) => applyRun(now, n, from, to, patch)),
+      toggle: (key) => style((now, n, from, to) => toggleRun(now, n, from, to, key)),
+    };
+    // A click anywhere but the editor, the ribbon or a pop-up saves and closes it.
+    const outside = (e) => {
+      if (el.contains(e.target) || e.target.closest?.('.ribbon, [data-popup], .popup')) return;
+      finish(true);
+    };
+    document.addEventListener('selectionchange', remember);
+    document.addEventListener('pointerdown', outside, true);
+    return () => {
+      document.removeEventListener('selectionchange', remember);
+      document.removeEventListener('pointerdown', outside, true);
+      if (richEditing.current?.hasRange && !done.current) richEditing.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      role="textbox"
+      aria-multiline="true"
+      aria-label={label}
+      contentEditable
+      suppressContentEditableWarning
+      spellCheck
+      className={cx('cell-input cell-rich', className)}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          return finish(false);
+        }
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          if (e.shiftKey) {
+            document.execCommand('insertLineBreak');
+            return undefined;
+          }
+          return finish(true, true);
+        }
+        const key = { b: 'b', i: 'i', u: 'u' }[(e.ctrlKey || e.metaKey) && !e.altKey ? e.key.toLowerCase() : ''];
+        if (key) {
+          e.preventDefault();
+          richEditing.current?.toggle(key);
+        }
+        return undefined;
+      }}
+      onPaste={(e) => {
+        // Plain text only: styles come from the ribbon, not from what was copied.
+        e.preventDefault();
+        document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+      }}
+      onInput={() => {
+        const { text } = read(ref.current);
+        model.current = { text, spans: rebaseRuns(model.current.spans, model.current.text, text) };
+      }}
+      onBlur={() => {
+        // The ribbon keeps the focus where it is; anything else that takes it ends the editing.
+        setTimeout(() => {
+          const a = document.activeElement;
+          if (done.current || ref.current?.contains(a) || a?.closest?.('.ribbon, [data-popup], .popup')) return;
+          finish(true);
+        }, 0);
+      }}
+    />
+  );
+}

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Check, Image as ImageIcon, Columns3, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Rows3, Search, SearchX, Share2, Sheet, Table2, TableProperties, Trash2, X,
-} from 'lucide-react';
+  ArrowDown, ArrowUp, Check, Image as ImageIcon, Columns3, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Rows3, Search, SearchX, Share2, Sheet, Table2, TableProperties, Trash2, X, ChevronsDown, ChevronsUp } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useColumnResize } from '../../hooks/useColumnResize';
 import { useRowMotion } from '../../hooks/useRowMotion';
 import {
   addRow, bringBackRow, deleteEntry, moveRow, removeRow, restoreEntry, setCell, setColumnWidths, setSection,
+  editTable,
 } from '../../services/moduleService';
 import { cellText, columnWidths, isSection, isWorkingStatus, liveRows, mainColumn, progress } from '../../utils/tables';
 import { allRowCount, rowCount, SORT_LABELS, splitMatches, usableFilters, viewRows } from '../../utils/tableView';
@@ -34,6 +34,8 @@ import { ImportDialog } from './ImportDialog';
 import { RenameDialog } from './ModuleDialogs';
 import { StatusBar } from './StatusBar';
 import { MenuIcon } from '../ui/MenuIcon';
+import { RichCellEditor, RichText } from './RichCellEditor';
+import { runsOf, withRuns } from '../../utils/textRuns';
 
 const PAGE = 150; // rows shown at a time
 const LONG_TEXT = 80;
@@ -70,7 +72,7 @@ function useSavedView(id) {
  * In a table the selection decides when it opens (`editing`, with `seed`: a key typed over the cell) and hears when
  * it closes (`onClose(enter)`); a heading opens on a click by itself.
  */
-function EditableText({ value, shown, label, placeholder = '', startOpen = false, numeric = false, className, search, onSave, editing, seed = null, onClose }) {
+function EditableText({ value, shown, label, placeholder = '', startOpen = false, numeric = false, className, search, onSave, editing, seed = null, onClose, spans, onSaveRich }) {
   const controlled = editing !== undefined;
   const [draft, setDraft] = useState(startOpen ? value : null);
   const cancelled = useRef(false);
@@ -100,8 +102,28 @@ function EditableText({ value, shown, label, placeholder = '', startOpen = false
           open();
         }}
       >
-        {value && search ? splitMatches(value, search.find, search).map((p, i) => (p.match ? <mark key={i}>{p.text}</mark> : p.text)) : (shown ?? value) || placeholder}
+        {value && search
+          ? splitMatches(value, search.find, search).map((p, i) => (p.match ? <mark key={i}>{p.text}</mark> : p.text))
+          : spans && (shown ?? value) === value
+            ? <RichText text={value} spans={spans} />
+            : (shown ?? value) || placeholder}
       </div>
+    );
+  }
+  // Text cells: parts of the text can be styled while typing (RichCellEditor).
+  if (onSaveRich && !numeric) {
+    return (
+      <RichCellEditor
+        value={draft}
+        spans={draft === value ? spans : null}
+        label={label}
+        className={className}
+        onSave={(text, next) => onSaveRich(text, next)}
+        onClose={(enter) => {
+          setDraft(null);
+          onClose?.(enter);
+        }}
+      />
     );
   }
   return (
@@ -207,6 +229,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
   const [foundCell, setFoundCell] = useState(null); // { rowId, columnId }
   const [sought, setSought] = useState(null); // what Find looks for: { find, matchCase, whole, column }
   const [dialog, setDialog] = useState(null); // 'columns' | 'rename' | 'view' | 'import'
+  const [topFolded, setTopFolded] = useState(() => localStorage.getItem('table-top-folded') === '1');
   const [added, setAdded] = useState(null); // the row just added: its first cell opens for typing
   const [limit, setLimit] = useState(PAGE);
   const [marked, setMarked] = useState(null); // the row you came for, lit up for a moment
@@ -409,6 +432,25 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
         startOpen={added === row.id && c.id === firstTyped}
         search={searchIn(c.id)}
         onSave={save}
+        spans={c.type === 'text' ? runsOf(row, c.id, value) : null}
+        onSaveRich={
+          c.type === 'text'
+            ? (text, spans) => {
+                pick.remember();
+                run(
+                  editTable(id, (t) => {
+                    const at = t.rows.find((r) => r.id === row.id);
+                    if (!at) return t;
+                    const cells = { ...at.cells };
+                    if (text === '') delete cells[c.id];
+                    else cells[c.id] = text;
+                    const next = withRuns({ ...at, cells, updatedAt: new Date().toISOString() }, c.id, text, spans);
+                    return { ...t, rows: t.rows.map((r) => (r === at ? next : r)) };
+                  }).then(() => setSaved((sv) => ({ cell: `${row.id} ${c.id}`, n: (sv?.n || 0) + 1 }))),
+                );
+              }
+            : undefined
+        }
         editing={editing?.rowId === row.id && editing?.colId === c.id}
         seed={editing?.rowId === row.id && editing?.colId === c.id ? editing.seed : null}
         onClose={(enter) => {
@@ -420,8 +462,14 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
     );
   };
 
+  // In full screen the top part (progress, ribbon, search, formula bar) can fold away, so the table gets the room.
+  const foldTop = (v) => {
+    setTopFolded(v);
+    localStorage.setItem('table-top-folded', v ? '1' : '0');
+  };
+
   return (
-    <section className="module-table" aria-label={entry.title} data-table={id}>
+    <section className={cx('module-table', full && topFolded && 'is-top-folded')} aria-label={entry.title} data-table={id}>
       <header className="module-table__head">
         <div className="module-table__text">
           <h2 className="module-table__title">
@@ -431,6 +479,16 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
           {entry.subtitle && <p className="module-table__subtitle">{entry.subtitle}</p>}
         </div>
         <div className="module-table__actions">
+          {full && (
+            <IconButton
+              tip
+              size={18}
+              icon={topFolded ? ChevronsDown : ChevronsUp}
+              label={topFolded ? 'Show the top part' : 'Fold the top part away'}
+              aria-pressed={topFolded}
+              onClick={() => foldTop(!topFolded)}
+            />
+          )}
           {onFull && <IconButton tip size={18} icon={full ? Minimize2 : Maximize2} label={full ? 'Leave full screen (Esc)' : 'Full screen'} onClick={() => onFull(!full)} />}
           <ActionsMenu
             items={[

@@ -34,6 +34,27 @@ const PROBLEMS = {
 /** Where the file a table is linked to is on this PC, or null when it isn't linked here. */
 export const linkedPath = async (id) => (await db.meta.get(metaKey(id)))?.value?.path || null;
 
+// Where a file linked on another PC is on this one: chosen with Find on this PC, only for opening and copying it.
+const whereKey = (entry) => `excel-where:${entry.excel?.group || entry.id}`;
+export const foundPath = async (entry) => (await db.meta.get(whereKey(entry)))?.value || null;
+
+/** Find on this PC: asks where the file is; remembers it for this table's file. Resolves with the path or null. */
+export async function findOnThisPc(entry) {
+  const where = await desktop?.locate?.(entry.excel?.name);
+  if (!where) return null;
+  await db.meta.put({ key: whereKey(entry), value: where });
+  return where;
+}
+
+/** The best path to the file on this PC: linked here, found here, or the one saved on the link when it is here too. */
+export async function pathOnThisPc(entry) {
+  const own = (await linkedPath(entry.id)) || (await foundPath(entry));
+  if (own) return own;
+  const saved = entry.excel?.path;
+  if (saved && desktop?.exists && (await desktop.exists(saved))) return saved;
+  return null;
+}
+
 /** Opens the Open dialog and reads the chosen file: { path, name, bytes, mtime, sheets: [{ name, found }] }, or null. */
 export async function chooseExcelFile() {
   const picked = await desktop.pick();
@@ -74,6 +95,7 @@ export async function createLinkedTables(moduleId, file, sheetNames, { title, su
         sheet: sheet.name,
         headerRow: sheet.found.headerRow,
         device,
+        path: file.path, // so other devices can show and copy where the file is
         group,
         order,
         label,
@@ -139,6 +161,10 @@ async function runOne(listed) {
       }
     }
     if (!saved) return;
+    // Links made before the path was kept on them: add it, so other devices know where the file is.
+    if (saved.path && note.excel.path !== saved.path) {
+      note = await updateNote(note.id, { excel: { ...note.excel, path: saved.path } });
+    }
     if (note.excel.newSheet) {
       const made = await addSheetToFile(note, saved);
       if (made.error) return setProblem(note, made.error);

@@ -65,3 +65,19 @@ export async function deleteGroup(scope, id, itemIds) {
 
 export const putInGroup = (itemId, groupId) => updateNote(itemId, { groupId: groupId || null });
 export const setPinned = (itemId, pinned) => updateNote(itemId, { pinned: !!pinned });
+
+/**
+ * Puts an item at a place in a category: `ids` is that category's items in their new order (the moved one included).
+ * Each gets its place (groupRank) and the moved one its category; only what changed is saved.
+ */
+export async function placeInGroup(itemId, groupId, ids, current) {
+  const writes = [];
+  ids.forEach((id, i) => {
+    const was = current.get(id);
+    const patch = {};
+    if (was?.groupRank !== i + 1) patch.groupRank = i + 1;
+    if (id === itemId && (was?.groupId || null) !== (groupId || null)) patch.groupId = groupId || null;
+    if (Object.keys(patch).length) writes.push(updateNote(id, patch));
+  });
+  await Promise.all(writes);
+}
