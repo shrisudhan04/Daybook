@@ -2027,7 +2027,8 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .empty .ill--empty { max-width: 240px; margin: 0 auto 4px; }
 
 /* ---------- Page motion ---------- */
-.route { animation: page-in 0.4s var(--ease) both; }
+/* backwards, not both: a kept transform would trap the full-screen demo inside the page. */
+.route { animation: page-in 0.4s var(--ease) backwards; }
 @keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
 
 /* Hero text comes in line by line. */
@@ -2073,4 +2074,173 @@ html.theme-fade, html.theme-fade * {
 .welcome-card .btn-row {
   margin-top: auto !important;
   padding-top: 10px;
+}
+
+/* Try it: the live demo inside a guide. */
+.try-it__intro {
+  padding: 18px 20px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
+}
+.try-it__intro p {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+}
+.try-it__intro .btn-row {
+  margin: 0;
+}
+.try-it__stage {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+.try-it__bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-sunken);
+}
+.try-it__bar .tabs {
+  margin: 0;
+}
+.try-it__spacer {
+  flex: 1;
+}
+.try-it__body {
+  display: flex;
+  gap: 16px;
+  padding: 14px;
+}
+.try-it__fit {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+.try-it__device {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--border), 0 10px 30px -12px rgb(15 23 42 / 0.35);
+  background: var(--bg);
+}
+.try-it__device--phone {
+  border-radius: 28px;
+  box-shadow: 0 0 0 8px #1d2433, 0 0 0 9px var(--border-strong), 0 18px 40px -16px rgb(15 23 42 / 0.45);
+  margin: 10px 0;
+}
+.try-it__device iframe {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+  background: var(--bg);
+}
+.try-it__note {
+  margin: 0;
+  padding: 0 14px 12px;
+  font-size: var(--text-xs);
+  color: var(--text-faint);
+}
+.try-it__stage.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  border-radius: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+}
+.try-it__stage.is-full .try-it__body {
+  flex: 1;
+  min-height: 0;
+  align-items: flex-start;
+}
+
+/* Guided practice beside the demo. */
+.practice {
+  flex: 0 0 250px;
+  font-size: var(--text-sm);
+}
+.practice__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-weight: 650;
+}
+.practice__steps {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.practice__steps li {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  color: var(--text-faint);
+  transition: background 0.25s var(--ease), color 0.25s var(--ease);
+}
+.practice__steps li svg {
+  flex: none;
+  margin-top: 1px;
+}
+.practice__steps li.is-now {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.practice__steps li.is-now svg {
+  color: var(--accent);
+}
+.practice__steps li.is-done {
+  color: var(--text-muted);
+}
+.practice__steps li.is-done svg {
+  color: var(--ill-green);
+  animation: practice-tick 0.4s var(--ease);
+}
+@keyframes practice-tick {
+  from {
+    transform: scale(0.4);
+  }
+}
+.practice__done {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--tip-bg);
+  border: 1px solid var(--tip-border);
+}
+.practice__show {
+  height: 34px;
+}
+/* In the page the steps sit above the demo, so it keeps the column's width; in full screen they sit beside it. */
+.try-it__body.has-guide {
+  flex-direction: column;
+}
+.try-it__body.has-guide .practice {
+  flex: none;
+}
+.try-it__body.has-guide .practice__steps {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.try-it__stage.is-full .try-it__body.has-guide {
+  flex-direction: row;
+}
+.try-it__stage.is-full .practice {
+  flex: 0 0 270px;
+}
+.try-it__stage.is-full .practice__steps {
+  grid-template-columns: 1fr;
+}
+@media (prefers-reduced-motion: reduce) {
+  .practice__steps li.is-done svg {
+    animation: none;
+  }
 }

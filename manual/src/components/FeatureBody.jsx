@@ -4,6 +4,8 @@ import { Callout } from './Callout';
 import { PlatformTabs } from './PlatformTabs';
 import { Screenshot } from './Screenshot';
 import { VideoPlayer } from './VideoPlayer';
+import { TryIt } from './TryIt';
+import { demoPathFor } from '../lib/demo';
 import { featureById, moduleById, shotById, shotsOf, MANUALS } from '../content';
 import { Paras, Rich } from '../lib/Rich';
 import { formatBytes } from '../lib/format';
@@ -39,6 +41,7 @@ export function featureSections(f, platform) {
   const items = [{ id: 'overview', title: 'What it does' }];
   if (f.steps) items.push({ id: 'steps', title: 'How to use it' });
   const shots = shotsOf(f).filter((id) => !platform || shotById(id).platform === platform);
+  if (!platform && demoPathFor(f)) items.push({ id: 'try', title: 'Try it' });
   if (shots.length) items.push({ id: 'screenshots', title: 'Screenshots' });
   if (f.video) items.push({ id: 'video', title: 'Video' });
   if (f.notes?.length || f.warnings?.length) items.push({ id: 'notes', title: 'Notes and warnings' });
@@ -103,6 +106,8 @@ export function FeatureBody({ feature: f, platform, setPlatform, print = false }
           ))}
         </section>
       )}
+
+      {!print && demoPathFor(f) && <TryIt key={f.id} H={H} path={demoPathFor(f)} featureId={f.id} phoneFirst={kinds.length === 1 && kinds[0] === 'phone'} />}
 
       {shots.length > 0 && (
         <section className="section">

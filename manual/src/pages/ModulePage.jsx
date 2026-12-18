@@ -6,6 +6,8 @@ import { featuresOf, moduleById } from '../content';
 import { Paras, Rich } from '../lib/Rich';
 import { Icon } from '../lib/icons';
 import { useTitle } from '../lib/useTitle';
+import { TryIt } from '../components/TryIt';
+import { modulePath } from '../lib/demo';
 import NotFound from './NotFound';
 
 export default function ModulePage() {
@@ -48,6 +50,12 @@ export default function ModulePage() {
             <FeatureCard key={f.id} feature={f} />
           ))}
         </div>
+        {modulePath(m.id) && (
+          <>
+            <h2 style={{ margin: '36px 0 14px' }}>Try {m.title} in the demo</h2>
+            <TryIt key={m.id} path={modulePath(m.id)} />
+          </>
+        )}
       </article>
     </div>
   );

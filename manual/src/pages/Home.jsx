@@ -56,6 +56,9 @@ export default function Home() {
                 <Link className="btn btn--ghost" to="/features">
                   Browse all {FEATURES.length} guides
                 </Link>
+                <a className="btn btn--ghost" href="/demo/index.html" target="_blank" rel="noopener">
+                  Try the live demo
+                </a>
               </div>
             </div>
             <ul className="list-card" aria-label="Getting started">

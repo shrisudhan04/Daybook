@@ -116,7 +116,20 @@ builds the site, prints `/print/desktop`, `/print/phone` and `/print/feature/<id
 writes `src/content/generated/manuals.json` (size, pages, date) and builds the site again so the Download Center shows
 them. Run it after changing content or screenshots.
 
+## The live demo (Try it)
+
+Guides and module pages have a **Try it** section: the real Onedesk in a frame, with made-up data that stays in the
+reader's browser (no cloud, no sign-in). Four guides also have a guided **Practise** exercise that watches the demo and
+ticks each step off as it is done (`src/content/practice.js`). Which page each guide opens on is in `src/lib/demo.js`.
+
+The demo is built from the app, not committed: in the repository root run `npm run demo:build` (sources in `demo/`,
+config `vite.demo.config.js`). It writes `manual/public/demo/`, which the site serves at `/demo/`. Build it before
+deploying, and again after an app change. Its sample data is `demo/seed.js`.
+
 ## Deploying to Vercel
+
+The demo is not in the repository, so deploy from this folder with the Vercel CLI (`vercel deploy --prod`) after
+`npm run demo:build`. A Git-connected Vercel project would deploy the site without the demo.
 
 1. Import the repository in Vercel.
 2. Set **Root Directory** to `manual`.

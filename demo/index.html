@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/demo/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Onedesk demo</title>
+    <script>
+      // The demo starts in the manual's theme; after that its own Light/Dark choice is kept.
+      (function () {
+        try {
+          if (!localStorage.getItem('daybook-theme')) localStorage.setItem('daybook-theme', localStorage.getItem('manual-theme') === 'dark' ? 'dark' : 'light');
+          var pref = localStorage.getItem('daybook-theme') || 'system';
+          var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"><p style="font: 15px system-ui, sans-serif; color: #6b7280; padding: 32px; text-align: center">Setting up the demo…</p></div>
+    <script type="module" src="./main.jsx"></script>
+  </body>
+</html>
