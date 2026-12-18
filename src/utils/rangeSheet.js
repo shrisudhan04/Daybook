@@ -14,20 +14,24 @@ export function sheetFromRange(name, hidden, range) {
     const cells = [];
     line.forEach((value, j) => {
       const c = start.col + j;
-      const cell = cellFromValue(value, range.numberFormat?.[i]?.[j]);
-      if (cell) cells[c] = cell;
+      let cell = cellFromValue(value, range.numberFormat?.[i]?.[j]);
       const f = range.formulas?.[i]?.[j];
-      if (typeof f === 'string' && f.startsWith('=')) formulas.add(`${r}:${c}`);
+      if (typeof f === 'string' && f.startsWith('=')) {
+        formulas.add(`${r}:${c}`);
+        cell = { ...(cell || { text: '', kind: 'text', bold: false }), formula: f };
+      }
+      if (cell) cells[c] = cell;
     });
     if (cells.length) rows[r] = cells;
   });
   return { name, hidden, rows, merges: [], formulas };
 }
 
-/** What Excel gets for a cell typed in Onedesk: numbers and dates as such, other text kept as text. */
+/** What Excel gets for a cell typed in Onedesk: formulas, numbers and dates as such, other text kept as text. */
 export function cellValue(p) {
   const text = p.text ?? '';
   if (!text) return '';
+  if (p.formula) return text;
   if (p.type === 'number' && /^-?\d+(\.\d+)?$/.test(text)) return Number(text);
   if (p.type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
   // A leading apostrophe keeps text as text, where Excel would make it a formula, number or date.
@@ -35,11 +39,12 @@ export function cellValue(p) {
 }
 
 /**
- * The patches to write, in runs of cells side by side in one row: [{ address, values: [[…]] }]. Cells holding a
- * formula are left out, so they stay as they are.
+ * The patches to write, in runs of cells side by side in one row: [{ address, values: [[…]] }], to be set as the
+ * range's formulas (plain values are written as they are). Cells holding a formula are left out, so they stay as
+ * they are, unless the patch is marked `replace`.
  */
 export function cellRuns(patches, formulas) {
-  const kept = patches.filter((p) => !formulas.has(`${p.r}:${p.c}`)).sort((a, b) => a.r - b.r || a.c - b.c);
+  const kept = patches.filter((p) => p.replace || !formulas.has(`${p.r}:${p.c}`)).sort((a, b) => a.r - b.r || a.c - b.c);
   const runs = [];
   for (const p of kept) {
     const last = runs[runs.length - 1];

@@ -1,4 +1,5 @@
 import { db } from '../db/database';
+import { reanchorFormulas } from '../utils/formulas';
 import { newId } from '../utils/cx';
 import {
   applyColumns, buildTable, cellText, clampWidth, cleanValue, isSection, liveRows, mainColumn, placeRow, sameText, starterColumns, TABLE_LIMITS, tidy,
@@ -71,7 +72,9 @@ function changeTable(id, change) {
   return db.transaction('rw', db.notes, db.activity, async () => {
     const note = await db.notes.get(id);
     if (note?.kind !== 'table') throw new Error('This table no longer exists.');
-    const table = change(note.table);
+    const changed = change(note.table);
+    // Rows or columns added, deleted or moved: formulas keep naming the same cells, as in Excel.
+    const table = changed === note.table ? changed : reanchorFormulas(note.table, changed, new Date().toISOString());
     return table === note.table ? note : updateNote(id, { table });
   });
 }

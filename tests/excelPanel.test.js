@@ -42,7 +42,11 @@ function sheetObject(sheet) {
       const [, l, t] = /^([A-Z]+)(\d+)/.exec(address);
       return {
         format: { font: {} },
+        // Onedesk writes a range's formulas (plain values among them), as Excel takes both that way.
         set values(values) {
+          this.formulas = values;
+        },
+        set formulas(values) {
           book.writes.push(address);
           values.forEach((line, i) =>
             line.forEach((v, j) => {
@@ -150,21 +154,22 @@ describe('the Onedesk panel in Excel', () => {
     expect(cellOf((await db.notes.get(id)).table, 'Made-up point two', 'Owner')).toBe('Chitra');
   });
 
-  it('writes changes made in Onedesk into the workbook, leaving formulas alone', async () => {
+  it('writes changes made in Onedesk into the workbook, formulas as real formulas', async () => {
     const note = await db.notes.get(id);
     const [item, owner, total] = ['Item', 'Owner', 'Total'].map((n) => note.table.columns.find((c) => c.name === n));
     const now = new Date().toISOString();
     const rows = note.table.rows.map((r) =>
       r.cells[item.id] === 'Made-up point one' ? { ...r, cells: { ...r.cells, [owner.id]: 'Dev', [total.id]: '7' }, updatedAt: now } : r,
     );
-    rows.push({ id: 'made-up-row', order: rows.length, cells: { [item.id]: 'Made-up point three', [owner.id]: '=not a formula' }, updatedAt: now });
+    // C1 is the table's first Total: C2 in the sheet, below the headings. "=not a formula" can't be one: it goes as text.
+    rows.push({ id: 'made-up-row', order: rows.length, cells: { [item.id]: 'Made-up point three', [owner.id]: '=not a formula', [total.id]: '=C1+1' }, updatedAt: now });
     await notes.updateNote(id, { table: { ...note.table, rows } });
     book.writes = [];
     await wait(1200);
     await wb.workbookLinks.check();
-    expect(book.sheets[0].rows[1]).toEqual(['Made-up point one', 'Dev', '=1+1']);
-    expect(book.sheets[0].rows[3].slice(0, 2)).toEqual(['Made-up point three', '=not a formula']);
-    expect(book.writes).toEqual(['B2:B2', 'A4:B4']);
+    expect(book.sheets[0].rows[1]).toEqual(['Made-up point one', 'Dev', 7]); // typed over its =1+1
+    expect(book.sheets[0].rows[3]).toEqual(['Made-up point three', '=not a formula', '=C2+1']);
+    expect(book.writes).toEqual(['B2:C2', 'A4:C4']);
     book.writes = [];
     await wb.workbookLinks.check();
     expect(book.writes).toEqual([]);

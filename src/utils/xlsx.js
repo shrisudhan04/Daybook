@@ -3,6 +3,7 @@
  * Formulas give their last saved result; pictures, charts and comments are left out.
  */
 import { strFromU8, unzipSync } from 'fflate';
+import { shiftFormula } from './formulas';
 
 const MAX_FILE = 15 * 1024 * 1024;
 const MAX_UNPACKED = 150 * 1024 * 1024;
@@ -136,9 +137,25 @@ function readCell(c, { strings, styles, date1904 }) {
   }
 }
 
+/** A cell's formula, with "=" in front, or undefined. Copies of a shared formula are worked out from the first. */
+function readFormula(c, row, col, shared) {
+  const f = child(c, 'f');
+  if (!f) return undefined;
+  const text = unescapeText(f.text || '').trim();
+  if (f.attrs.t === 'shared' && f.attrs.si !== undefined) {
+    if (text) shared.set(f.attrs.si, { formula: `=${text}`, row, col });
+    else {
+      const first = shared.get(f.attrs.si);
+      return first ? shiftFormula(first.formula, row - first.row, col - first.col) : undefined;
+    }
+  }
+  return text ? `=${text}` : undefined;
+}
+
 function readSheet(root, context) {
   const sheet = child(root, 'worksheet');
   const rows = [];
+  const shared = new Map();
   let rowAt = -1;
   for (const r of all(child(sheet, 'sheetData'), 'row')) {
     rowAt = r.attrs.r ? Number(r.attrs.r) - 1 : rowAt + 1;
@@ -148,7 +165,9 @@ function readSheet(root, context) {
       col = parseAddress(c.attrs.r)?.col ?? col + 1;
       const cell = readCell(c, context);
       const text = unescapeText(cell.text).trim();
-      if (text) cells[col] = { text, kind: cell.kind, bold: !!context.styles[Number(c.attrs.s || 0)]?.bold };
+      const formula = readFormula(c, rowAt, col, shared);
+      if (text || formula)
+        cells[col] = { text, kind: cell.kind, bold: !!context.styles[Number(c.attrs.s || 0)]?.bold, ...(formula ? { formula } : {}) };
     }
     if (cells.length) rows[rowAt] = cells;
   }

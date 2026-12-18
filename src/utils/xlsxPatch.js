@@ -1,7 +1,7 @@
 /**
  * Writes values into some cells of an Excel workbook (.xlsx) and leaves everything else as it was: other cells,
  * their formatting, other sheets, formulas, merged cells, pictures. Only the one sheet's XML is changed.
- * Cells holding a formula are never overwritten: they come back in `skipped`.
+ * Cells holding a formula are only overwritten by a patch marked `replace`; the others come back in `skipped`.
  */
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { columnLetter, parseAddress } from './xlsx';
@@ -41,11 +41,20 @@ function excelDay(day) {
 
 const NUMBER = /^[-+]?\d+(\.\d+)?$/;
 
-function cellXml(ref, style, { text, type }, ns = '') {
+function cellXml(ref, style, { text, type, formula, value }, ns = '') {
   const s = style ? ` s="${style}"` : '';
   const c = `${ns}c`;
   if (text === '' || text == null) return `<${c} r="${ref}"${s}/>`;
   const plain = String(text);
+  if (formula) {
+    // A real formula, with its result as Onedesk worked it out for whatever reads the file before Excel recalculates.
+    const f = `<${ns}f>${escapeXml(plain.replace(/^=\s*/, ''))}</${ns}f>`;
+    const result = String(value ?? '');
+    if (NUMBER.test(result)) return `<${c} r="${ref}"${s}>${f}<${ns}v>${Number(result)}</${ns}v></${c}>`;
+    if (/^#[A-Z0-9/]+[!?]?$/.test(result)) return `<${c} r="${ref}"${s} t="e">${f}<${ns}v>${escapeXml(result)}</${ns}v></${c}>`;
+    if (result) return `<${c} r="${ref}"${s} t="str">${f}<${ns}v>${escapeXml(result)}</${ns}v></${c}>`;
+    return `<${c} r="${ref}"${s}>${f}</${c}>`;
+  }
   if (type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(plain)) return `<${c} r="${ref}"${s}><${ns}v>${excelDay(plain)}</${ns}v></${c}>`;
   const number = plain.replace(/[\s,]/g, '');
   if (type === 'number' && NUMBER.test(number)) return `<${c} r="${ref}"${s}><${ns}v>${Number(number)}</${ns}v></${c}>`;
@@ -88,6 +97,7 @@ export function patchWorkbook(bytes, sheetName, patches) {
   const rows = readRows(data[2] || '');
   const byNumber = new Map(rows.map((r) => [r.r, r]));
   const skipped = [];
+  let formulasChanged = false;
 
   /** The style of the nearest cell above in this column, for a cell that is new. */
   const filled = (cell) => /<(\w+:)?(v|is)\b/.test(cell.inner || cell.xml || '');
@@ -109,10 +119,12 @@ export function patchWorkbook(bytes, sheetName, patches) {
     }
     const ref = `${columnLetter(p.c)}${r}`;
     const old = row.cells.find((c) => c.col === p.c);
-    if (old && /<(\w+:)?f\b/.test(old.inner)) {
+    const wasFormula = !!old && /<(\w+:)?f\b/.test(old.inner);
+    if (wasFormula && !p.replace) {
       skipped.push(p);
       continue;
     }
+    if (wasFormula || p.formula) formulasChanged = true;
     const like = p.styleFrom && byNumber.get(p.styleFrom.r + 1)?.cells.find((c) => c.col === p.styleFrom.c);
     // A date into an empty cell takes the look of the date above it, so it shows as a date and not as a number.
     const dateIntoEmpty = p.type === 'date' && p.text && (!old || !filled(old));
@@ -167,7 +179,44 @@ export function patchWorkbook(bytes, sheetName, patches) {
   });
 
   files[path] = strToU8(out);
+  // Formulas that use the cells written are worked out again when Excel opens the file.
+  if (patches.length > skipped.length) recalculateOnOpen(files, formulasChanged);
   return { bytes: zipSync(files, { level: 6 }), skipped };
+}
+
+/**
+ * After cells were written, Excel works every formula out when it opens the file. When formula cells changed, Excel's
+ * list of them (calcChain) goes too, as it would no longer match and Excel would call the file broken; Excel makes it again.
+ */
+function recalculateOnOpen(files, formulasChanged) {
+  const bookPath = Object.keys(files).find((n) => /(^|\/)workbook\.xml$/.test(n));
+  const folder = bookPath.slice(0, bookPath.lastIndexOf('/') + 1);
+  if (formulasChanged) dropCalcChain(files, folder);
+  setFullCalc(files, bookPath);
+}
+
+function dropCalcChain(files, folder) {
+  for (const name of Object.keys(files)) if (/(^|\/)calcChain\.xml$/i.test(name)) delete files[name];
+  const relsPath = `${folder}_rels/workbook.xml.rels`;
+  if (files[relsPath])
+    files[relsPath] = strToU8(strFromU8(files[relsPath]).replace(/<Relationship\b[^>]*calcChain[^>]*\/>/gi, ''));
+  if (files['[Content_Types].xml'])
+    files['[Content_Types].xml'] = strToU8(strFromU8(files['[Content_Types].xml']).replace(/<Override\b[^>]*calcChain[^>]*\/>/gi, ''));
+}
+
+function setFullCalc(files, bookPath) {
+  let book = strFromU8(files[bookPath]);
+  const calcPr = /<(\w+:)?calcPr\b([^>]*?)(\/?)>/.exec(book);
+  if (calcPr) {
+    const attrs = `${calcPr[2].replace(/\sfullCalcOnLoad\s*=\s*"[^"]*"/, '')} fullCalcOnLoad="1"`;
+    book = book.slice(0, calcPr.index) + `<${calcPr[1] || ''}calcPr${attrs}${calcPr[3]}>` + book.slice(calcPr.index + calcPr[0].length);
+  } else {
+    // calcPr has its place among the workbook's parts: before these, or else at the end.
+    const ns = /<(\w+:)?workbook\b/.exec(book)?.[1] || '';
+    const next = /<(\w+:)?(oleSize|customWorkbookViews|pivotCaches|smartTagPr|smartTagTypes|webPublishing|fileRecoveryPr|webPublishObjects|extLst)\b|<\/(\w+:)?workbook>/.exec(book);
+    if (next) book = `${book.slice(0, next.index)}<${ns}calcPr fullCalcOnLoad="1"/>${book.slice(next.index)}`;
+  }
+  files[bookPath] = strToU8(book);
 }
 
 /** Excel's rules for a sheet's name. Returns why `name` can't be one, or '' when it can. `taken`: names in use. */

@@ -8,6 +8,7 @@
  */
 import { newId } from './cx';
 import { cellText, isSection, liveRows, newColumn, newOption, parseDay, sameText, TABLE_LIMITS, tidy } from './tables';
+import { evaluateTable, isFormula, isPortableFormula, mapRefs, reanchorFormulas } from './formulas';
 
 const norm = (column, text) => {
   const t = tidy(text).toLowerCase();
@@ -25,17 +26,22 @@ export function linkFromImport(table, found) {
   const rows = {};
   liveRows(table).forEach((row, i) => {
     const line = found.lines[i];
-    if (line) rows[row.id] = lineState(line, cols, found.cols);
+    if (!line) return;
+    // A cell that came in as a formula is remembered as the sheet's formula; one that came in as its result, as that.
+    const formulaCols = new Set(table.columns.filter((c) => isFormula(row.cells?.[c.id])).map((c) => c.id));
+    rows[row.id] = lineState(line, cols, found.cols, formulaCols);
   });
   return { cols, rows };
 }
 
-function lineState(line, cols, foundCols) {
+/** `formulaCols`: the columns whose formulas are kept as formulas (as the sheet writes them); others keep what shows. */
+function lineState(line, cols, foundCols, formulaCols) {
   if (line.section !== undefined) return { at: line.at, section: line.section };
   const texts = {};
   for (const [id, sheetCol] of Object.entries(cols)) {
     const i = foundCols.indexOf(sheetCol);
-    texts[id] = i >= 0 ? line.texts[i] ?? '' : '';
+    const form = line.forms?.[i];
+    texts[id] = i < 0 ? '' : formulaCols?.has(id) && isPortableFormula(form) ? form : (line.texts[i] ?? '');
   }
   return { at: line.at, texts, ...(line.more ? { more: line.more } : {}) };
 }
@@ -124,6 +130,8 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
     columnsChanged = true;
   });
   const linked = columns.filter((c) => cols[c.id] !== undefined);
+  // Formulas go both ways as real formulas, in text and number columns (the ones that take them in the app).
+  const formulaCols = new Set(linked.filter((c) => c.type === 'text' || c.type === 'number').map((c) => c.id));
   const firstCol = Math.min(...Object.values(cols));
   const sectionStyle = Object.values(link.rows).find((s) => s.section !== undefined);
 
@@ -156,9 +164,10 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
   };
   const columnIndex = (id) => columns.findIndex((c) => c.id === id);
   const appText = (row, column) => cellText(columns[columnIndex(column.id)], row.cells?.[column.id]);
-  const patchCell = (state, column, text) => {
+  const patchCell = (state, column, text, row) => {
     const c = cols[column.id];
-    patches.push({ r: state.at, c, text, type: column.type });
+    const replace = replaces(column, text, state.texts?.[column.id]);
+    patches.push({ r: state.at, c, type: column.type, ...(row ? sheetCell(row, column, text) : { text }), replace });
     // A cell carried on over the rows below: the rest goes, so it isn't read twice.
     const i = found.cols.indexOf(c);
     for (const extra of state.more || []) if (extra.i === i) patches.push({ r: extra.r, c, text: '' });
@@ -168,13 +177,48 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
     .map(([rowId, state]) => ({ rowId, state, sig: signature(state, linked) }))
     .sort((x, y) => x.state.at - y.state.at);
   const after = found.lines.map((line) => {
-    const state = lineState(line, cols, found.cols);
+    const state = lineState(line, cols, found.cols, formulaCols);
     return { line, state, sig: signature(state, linked) };
   });
+  /** What the sheet shows in a line, formulas as their results: for rows new to the table, whose formulas come next round. */
+  const shown = (line) => lineState(line, cols, found.cols);
+  const pairs = align(before, after);
+
+  // Cell names differ: the app counts the table's rows and columns from A1, the sheet has its own places for them.
+  const order = liveRows(table).map((r) => r.id);
+  const atOf = new Map(); // row id → sheet row (0-based)
+  for (const [old, now_] of pairs) if (old && now_) atOf.set(old.rowId, now_.state.at);
+  const idAt = new Map([...atOf].map(([id, at]) => [at, id]));
+  const colOfSheet = new Map(Object.entries(cols).map(([id, sheetCol]) => [sheetCol, id]));
+  /** An app formula with the sheet's cell names; null while a name has no place in the sheet. */
+  const toSheet = (formula) =>
+    mapRefs(formula, ({ c, r }) => {
+      const sheetCol = columns[c] ? cols[columns[c].id] : undefined;
+      if (sheetCol === undefined) return null;
+      if (r === null) return { c: sheetCol, r: null };
+      const at = atOf.get(order[r - 1]);
+      return at === undefined ? null : { c: sheetCol, r: at + 1 };
+    });
+  /** A sheet formula with the app's cell names; null while a name points outside the table. */
+  const fromSheet = (formula) =>
+    mapRefs(formula, ({ c, r }) => {
+      const j = columns.findIndex((x) => x.id === colOfSheet.get(c));
+      if (j < 0) return null;
+      if (r === null) return { c: j, r: null };
+      const n = order.indexOf(idAt.get(r - 1));
+      return n < 0 ? null : { c: j, r: n + 1 };
+    });
+  let calc = null;
+  const resultOf = (row, column) => (calc ||= evaluateTable(table)).get(row.id, column.id)?.text ?? '';
+  /** The cell for the sheet: a formula with the sheet's names, and its result for whatever reads the file before Excel. */
+  const sheetCell = (row, column, text) =>
+    isPortableFormula(text) ? { text, formula: true, value: resultOf(row, column) } : { text };
+  /** Onedesk writes over a formula in the sheet only when it holds one Onedesk shows as a formula, or writes one. */
+  const replaces = (column, text, fileText) => formulaCols.has(column.id) && (isPortableFormula(text) || isPortableFormula(fileText));
 
   const placed = []; // rows in the sheet's order, for placing the ones that arrive
   const fromFile = new Set();
-  for (const [old, now_] of align(before, after)) {
+  for (const [old, now_] of pairs) {
     if (old && now_) {
       const row = rows.get(old.rowId);
       const seen = old.state;
@@ -201,9 +245,9 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
           // A heading in one and a row in the other: the sheet's shape wins.
           const next = { id: current.id, order: current.order, updatedAt: now };
           if (file.section !== undefined) next.section = tidy(file.section).slice(0, TABLE_LIMITS.title);
-          else next.cells = cellsFrom(file, linked, valueFor, columnIndex);
+          else next.cells = cellsFrom(shown(now_.line), linked, valueFor, columnIndex);
           put(next);
-          nextLink.rows[current.id] = file;
+          nextLink.rows[current.id] = file.section !== undefined ? file : shown(now_.line);
         }
         placed.push(current.id);
         continue;
@@ -214,11 +258,30 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
       for (const column of linked) {
         const seenText = seen.texts?.[column.id] ?? '';
         const fileText = file.texts[column.id] ?? '';
-        const app = appText(current, column);
+        let app = appText(current, column);
+        if (isPortableFormula(app) && formulaCols.has(column.id)) {
+          app = toSheet(app);
+          // Names a row the sheet doesn't have yet: next time. And a #REF! (a row gone from the table, perhaps one
+          // only emptied in the sheet) never goes over a formula that still works in Excel.
+          if (app === null || (app.includes('#REF!') && isFormula(fileText) && !fileText.includes('#REF!'))) {
+            texts[column.id] = seenText;
+            continue;
+          }
+        }
         const fileMoved = norm(column, fileText) !== norm(column, seenText);
         const appMoved = norm(column, app) !== norm(column, seenText);
         texts[column.id] = fileText;
         if (fileMoved && (!appMoved || norm(column, app) === norm(column, fileText) || !appWins)) {
+          if (isPortableFormula(fileText) && formulaCols.has(column.id)) {
+            const mine = fromSheet(fileText);
+            if (mine === null) {
+              texts[column.id] = seenText; // names a row the table doesn't have yet: next time
+              continue;
+            }
+            cells[column.id] = mine;
+            moved = moved || mine !== current.cells?.[column.id];
+            continue;
+          }
           const value = valueFor(columnIndex(column.id), fileText);
           if (value === null) {
             texts[column.id] = app; // can't be shown in this column: leave both as they are
@@ -228,7 +291,7 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
           else cells[column.id] = value;
           moved = moved || cells[column.id] !== current.cells?.[column.id];
         } else if (appMoved) {
-          patchCell(file, column, app);
+          patchCell(file, column, app, current);
           texts[column.id] = app;
         }
       }
@@ -245,8 +308,8 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
       if (!appMoved || (row.updatedAt || '') <= fileTime) put({ ...row, deletedAt: now, updatedAt: now });
       // Otherwise it stays, and goes back into the sheet below as a row of the table's own.
     } else {
-      // New in the sheet.
-      const state = now_.state;
+      // New in the sheet. Its formulas come next round, once the row has a place in the table.
+      const state = now_.state.section !== undefined ? now_.state : shown(now_.line);
       const row = { id: newId(), updatedAt: now };
       if (state.section !== undefined) row.section = tidy(state.section).slice(0, TABLE_LIMITS.title);
       else row.cells = cellsFrom(state, linked, valueFor, columnIndex);
@@ -274,8 +337,12 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
 
   // Rows made in the app go at the end of the sheet.
   let free = Math.max(lastRow, ...Object.values(nextLink.rows).map((s) => s.at)) + 1;
-  for (const row of liveRows({ rows: [...rows.values()] })) {
-    if (nextLink.rows[row.id]) continue;
+  // Their places first, so formulas among them can name each other.
+  const appended = liveRows({ rows: [...rows.values()] }).filter(
+    (row) => !nextLink.rows[row.id] && (isSection(row) ? tidy(row.section) : linked.some((c) => appText(row, c))),
+  );
+  appended.forEach((row, i) => atOf.set(row.id, free + i));
+  for (const row of appended) {
     if (isSection(row)) {
       if (!tidy(row.section)) continue;
       patches.push({
@@ -289,27 +356,28 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
       continue;
     }
     const texts = {};
-    let any = false;
     for (const column of linked) {
-      texts[column.id] = appText(row, column);
-      if (!texts[column.id]) continue;
-      any = true;
-      patches.push({ r: free, c: cols[column.id], text: texts[column.id], type: column.type });
+      let text = appText(row, column);
+      if (isPortableFormula(text) && formulaCols.has(column.id)) text = toSheet(text) ?? ''; // no place for a name yet: next time
+      texts[column.id] = text;
+      if (!text) continue;
+      patches.push({ r: free, c: cols[column.id], type: column.type, ...sheetCell(row, column, text), replace: replaces(column, text) });
     }
-    if (!any) continue; // an empty row waits until something is typed in it
     nextLink.rows[row.id] = { at: free, texts };
     free += 1;
   }
 
   const tableChanged = changedRows.size > 0 || columnsChanged;
+  const next = tableChanged
+    ? {
+        ...table,
+        ...(columnsChanged ? { columns, columnsAt: now } : {}),
+        rows: table.rows.map((r) => changedRows.get(r.id) || r).concat([...changedRows.values()].filter((r) => !table.rows.some((t) => t.id === r.id))),
+      }
+    : null;
   return {
-    table: tableChanged
-      ? {
-          ...table,
-          ...(columnsChanged ? { columns, columnsAt: now } : {}),
-          rows: table.rows.map((r) => changedRows.get(r.id) || r).concat([...changedRows.values()].filter((r) => !table.rows.some((t) => t.id === r.id))),
-        }
-      : null,
+    // Every formula here names cells by the table's places before this round: rows that came or went move them.
+    table: next && reanchorFormulas(table, next, now, { all: true }),
     link: nextLink,
     patches,
   };

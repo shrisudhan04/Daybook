@@ -101,6 +101,7 @@ const TOKEN = new RegExp(
   [
     '(?<space>\\s+)',
     '(?<str>"(?:[^"]|"")*")',
+    '(?<err>#(?:REF!|DIV\\/0!|N\\/A|NAME\\?|VALUE!|NUM!|NULL!|CIRC!))',
     '(?<range>\\$?[A-Za-z]{1,3}\\$?\\d+:\\$?[A-Za-z]{1,3}\\$?\\d+|\\$?[A-Za-z]{1,3}:\\$?[A-Za-z]{1,3}(?![\\w(]))',
     '(?<ref>\\$?[A-Za-z]{1,3}\\$?\\d+(?![\\w(]))',
     '(?<num>\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?|\\.\\d+)',
@@ -146,6 +147,8 @@ function parse(src) {
     if (!t) throw ERR.name;
     if (t.kind === 'num') return { t: 'val', v: Number(t.text) };
     if (t.kind === 'str') return { t: 'val', v: t.text.slice(1, -1).replace(/""/g, '"') };
+    // An error written in the formula, like #REF! where a deleted row was named.
+    if (t.kind === 'err') return { t: 'val', v: Object.values(ERR).find((e) => e.code === t.text) || new FormulaError(t.text) };
     if (t.kind === 'ref') return { t: 'ref', ref: t.text };
     if (t.kind === 'range') return { t: 'range', ref: t.text };
     if (t.kind === 'name') {
@@ -595,28 +598,118 @@ export function shownText(calc, row, column) {
  * The formula moved by dr rows and dc columns, as Excel does when you fill or copy it: names without $ move,
  * $A$1 stays. A name moved off the table becomes #REF!.
  */
-export function shiftFormula(formula, dr, dc) {
-  if (!isFormula(formula) || (!dr && !dc)) return formula;
-  const one = (ref) =>
+/**
+ * `formula` with every cell name rewritten by `move`: move({ c, r, absC, absR, end }) with c 0-based, r 1-based (null in
+ * a whole column such as B:B) and `end` 'first' or 'last' in a range (else undefined) gives { c, r } for the new name,
+ * '#REF!' when it has none any more, or null when it can't be said (the whole result is then null). Names inside
+ * "text" and function names are left alone.
+ */
+/**
+ * A formula that can go between Onedesk and Excel as one: Onedesk can read it, and it names no other sheet
+ * (Sheet2!A1), Excel table column (Table1[Total]) or array ({1,2}). Other formulas stay on their own side.
+ */
+export function isPortableFormula(formula) {
+  if (!isFormula(formula)) return false;
+  if (/[![\]{}]/.test(formula.replace(/"(?:[^"]|"")*"/g, '').replace(/#(?:REF!|DIV\/0!|N\/A|NAME\?|VALUE!|NUM!|NULL!|CIRC!)/g, ''))) return false;
+  return treeOf(formula).t !== 'err';
+}
+
+export function mapRefs(formula, move) {
+  let failed = false;
+  const one = (ref, end) =>
     ref.replace(/^(\$?)([A-Za-z]{1,3})(\$?)(\d*)$/, (all, absC, letters, absR, digits) => {
-      const c = absC ? letterIndex(letters) : letterIndex(letters) + dc;
-      const r = digits === '' ? null : absR ? Number(digits) : Number(digits) + dr;
-      if (c < 0 || (r !== null && r < 1)) return '#REF!';
-      return `${absC}${columnLetter(c)}${digits === '' ? '' : `${absR}${r}`}`;
+      const to = move({ c: letterIndex(letters), r: digits === '' ? null : Number(digits), absC: !!absC, absR: !!absR, end });
+      if (to === '#REF!') return to;
+      if (!to) {
+        failed = true;
+        return all;
+      }
+      return `${absC}${columnLetter(to.c)}${digits === '' ? '' : `${absR}${to.r}`}`;
     });
   let out = '';
   let last = 0;
-  const src = formula;
   const re = /"(?:[^"]|"")*"|(\$?[A-Za-z]{1,3}\$?\d+(?::\$?[A-Za-z]{1,3}\$?\d+)?|\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3})(?![\w(])/g;
-  for (let m = re.exec(src); m; m = re.exec(src)) {
+  for (let m = re.exec(formula); m; m = re.exec(formula)) {
     if (!m[1]) continue;
     // A function name or TRUE/FALSE isn't followed by a digit, and names like LOG10 are calls: (?![\w(]) keeps those out.
-    const before = src[m.index - 1];
-    if (before && /[A-Za-z0-9_.]/.test(before)) continue;
-    out += src.slice(last, m.index) + m[1].split(':').map(one).join(':');
+    const before = formula[m.index - 1];
+    if (before && /[A-Za-z0-9_.!]/.test(before)) continue; // also leaves names on other sheets (Sheet2!A1) alone
+    const parts = m[1].split(':');
+    const moved = parts.length === 2 ? [one(parts[0], 'first'), one(parts[1], 'last')] : [one(parts[0])];
+    out += formula.slice(last, m.index) + (moved.includes('#REF!') ? '#REF!' : moved.join(':'));
     last = m.index + m[1].length;
   }
-  return out + src.slice(last);
+  return failed ? null : out + formula.slice(last);
+}
+
+/**
+ * After rows or columns were added, deleted or moved (`before` → `after`), every formula the change didn't write keeps
+ * naming the same cells, as in Excel: names move with their rows and columns, a name whose row or column is gone
+ * becomes #REF!, and a range whose first or last row went shrinks to the rows left. `all`: also formulas that changed
+ * (they were written against `before`'s places).
+ */
+export function reanchorFormulas(before, after, now, { all = false } = {}) {
+  if (!after?.rows || !before?.rows) return after;
+  const oldRows = liveRows(before).map((r) => r.id);
+  const newRows = liveRows(after).map((r) => r.id);
+  const oldCols = before.columns.map((c) => c.id);
+  const newCols = after.columns.map((c) => c.id);
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  if (same(oldRows, newRows) && same(oldCols, newCols)) return after;
+  const rowAt = new Map(newRows.map((id, i) => [id, i]));
+  const colAt = new Map(newCols.map((id, i) => [id, i]));
+  const kept = (i) => rowAt.has(oldRows[i]);
+  const move = ({ c, r, end }) => {
+    const nc = c < oldCols.length ? colAt.get(oldCols[c]) : c + newCols.length - oldCols.length;
+    if (nc === undefined || nc < 0) return '#REF!';
+    if (r === null) return { c: nc, r: null };
+    if (r > oldRows.length) return { c: nc, r: Math.max(1, r + newRows.length - oldRows.length) }; // below the table
+    let i = r - 1;
+    if (!kept(i) && end) {
+      // A range's end row went: the range keeps the rows it still has.
+      const step = end === 'first' ? 1 : -1;
+      while (i >= 0 && i < oldRows.length && !kept(i)) i += step;
+      if (i < 0 || i >= oldRows.length) return '#REF!';
+    }
+    return kept(i) ? { c: nc, r: rowAt.get(oldRows[i]) + 1 } : '#REF!';
+  };
+  const was = new Map(before.rows.map((r) => [r.id, r]));
+  const wasLive = new Set(oldRows);
+  let changed = false;
+  const rows = after.rows.map((row) => {
+    // A row that wasn't in the table (new, or back from being deleted) keeps its formulas as they were written.
+    if (!row.cells || row.deletedAt || !wasLive.has(row.id)) return row;
+    let cells = null;
+    for (const [colId, v] of Object.entries(row.cells)) {
+      if (!isFormula(v) || (!all && was.get(row.id)?.cells?.[colId] !== v)) continue;
+      const next = mapRefs(v, move);
+      if (next && next !== v) (cells ||= { ...row.cells })[colId] = next;
+    }
+    if (!cells) return row;
+    changed = true;
+    return { ...row, cells, updatedAt: now };
+  });
+  return changed ? { ...after, rows } : after;
+}
+
+/** `formula` as it reads when copied dr rows down and dc columns right; $ keeps a name fixed, and one moved off the sheet becomes #REF!. */
+export function shiftFormula(formula, dr, dc) {
+  if (!isFormula(formula) || (!dr && !dc)) return formula;
+  return shiftRefs(formula, dr, dc);
+}
+
+function shiftRefs(formula, dr, dc) {
+  const re = /"(?:[^"]|"")*"|(\$?[A-Za-z]{1,3}\$?\d+(?::\$?[A-Za-z]{1,3}\$?\d+)?|\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3})(?![\w(])/g;
+  return formula.replace(re, (all, ref, at) => {
+    if (!ref || (at > 0 && /[A-Za-z0-9_.!]/.test(formula[at - 1]))) return all;
+    return ref.split(':').map((one) =>
+      one.replace(/^(\$?)([A-Za-z]{1,3})(\$?)(\d*)$/, (x, absC, letters, absR, digits) => {
+        const c = absC ? letterIndex(letters) : letterIndex(letters) + dc;
+        const r = digits === '' ? null : absR ? Number(digits) : Number(digits) + dr;
+        if (c < 0 || (r !== null && r < 1)) return '#REF!';
+        return `${absC}${columnLetter(c)}${digits === '' ? '' : `${absR}${r}`}`;
+      })).join(':');
+  });
 }
 
 /**

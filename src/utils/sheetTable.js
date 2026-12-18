@@ -6,6 +6,7 @@ import {
   buildTable, isKnownStatus, isProgressWord, newColumn, optionsFrom, sameText, TABLE_LIMITS, tidy, withDefaultStatuses,
 } from './tables';
 import { columnLetter } from './xlsx';
+import { isPortableFormula, mapRefs } from './formulas';
 
 const STATUS_NAME = /\b(status|state|stage|phase|priority|progress|severity)\b/i;
 const HEADER_SEARCH = 25;
@@ -139,13 +140,26 @@ export function sheetTable(sheet, { headerRow } = {}) {
     return newColumn(name);
   });
 
+  // A formula comes in as one, with the table's cell names (its rows and columns counted from A1); one that names a
+  // cell outside the table comes in as its result.
+  const lineAt = new Map(kept.map((r, n) => [r.at, n]));
+  const asTableFormula = (formula) =>
+    mapRefs(formula, ({ c, r }) => {
+      const j = cols.indexOf(c);
+      if (j < 0) return null;
+      if (r === null) return { c: j, r: null };
+      const n = lineAt.get(r - 1);
+      return n === undefined ? null : { c: j, r: n + 1 };
+    });
   const rows = kept.map((r) => {
     if (!r.values) return { section: r.section.slice(0, TABLE_LIMITS.title) };
     const cells = {};
     r.values.forEach((v, i) => {
       if (!v) return;
       const c = columns[i];
-      cells[c.id] = c.type === 'status' ? c.options.find((o) => sameText(o.from, v.text)).id : v.text.slice(0, TABLE_LIMITS.cell);
+      const formula = isPortableFormula(v.formula) && (c.type === 'text' || c.type === 'number') ? asTableFormula(v.formula) : null;
+      if (formula) cells[c.id] = formula;
+      else if (v.text) cells[c.id] = c.type === 'status' ? c.options.find((o) => sameText(o.from, v.text)).id : v.text.slice(0, TABLE_LIMITS.cell);
     });
     return { cells };
   });
@@ -166,7 +180,17 @@ export function sheetTable(sheet, { headerRow } = {}) {
     count: rows.filter((r) => r.cells).length,
     // Where each row and column is in the sheet, to keep the table and a linked file matched.
     cols,
-    lines: kept.map((r) => (r.values ? { at: r.at, texts: r.values.map((v) => v?.text ?? ''), ...(r.more ? { more: r.more } : {}) } : { at: r.at, section: r.section })),
+    // `forms`: the formula in each cell that holds one (as the sheet writes it), beside `texts`, what it shows.
+    lines: kept.map((r) =>
+      r.values
+        ? {
+            at: r.at,
+            texts: r.values.map((v) => v?.text ?? ''),
+            ...(r.values.some((v) => v?.formula) ? { forms: r.values.map((v) => v?.formula ?? null) } : {}),
+            ...(r.more ? { more: r.more } : {}),
+          }
+        : { at: r.at, section: r.section },
+    ),
     left: raw.length - kept.length,
   };
 }

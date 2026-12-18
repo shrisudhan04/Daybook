@@ -67,7 +67,8 @@ async function graph(url, init = {}) {
   if (init.method === 'PATCH') {
     const top = Number(m[4]) - 1;
     const left = colOf(m[3]);
-    const { values } = JSON.parse(init.body);
+    const body = JSON.parse(init.body);
+    const values = body.formulas || body.values;
     file.writes.push(m[2]);
     values.forEach((line, i) =>
       line.forEach((v, j) => {
@@ -138,7 +139,7 @@ describe('a table linked to an Excel file online', () => {
     expect(cellOf((await db.notes.get(id)).table, 'Made-up point one', 'Owner')).toBe('Chitra');
   });
 
-  it('writes changes made in Onedesk into the file, in one batch, leaving formulas alone', async () => {
+  it('writes changes made in Onedesk into the file, in one batch; a value typed over a formula replaces it', async () => {
     const note = await db.notes.get(id);
     const owner = note.table.columns.find((c) => c.name === 'Owner');
     const total = note.table.columns.find((c) => c.name === 'Total');
@@ -154,15 +155,15 @@ describe('a table linked to an Excel file online', () => {
     await wait(1200);
     await svc.check();
     expect(file.batches).toBe(1);
-    expect(file.writes).toEqual(["range(address='B3:B3')", "range(address='A4:B4')"]);
-    expect(file.sheets[0].rows[2]).toEqual(['Made-up point two', 'Dev', '=2+2']);
+    expect(file.writes).toEqual(["range(address='B3:C3')", "range(address='A4:B4')"]);
+    expect(file.sheets[0].rows[2]).toEqual(['Made-up point two', 'Dev', '99']);
     expect(file.sheets[0].rows[3].slice(0, 2)).toEqual(['Made-up point three', '12 May']);
-    // The next round finds them agreeing: nothing more is written, and the formula's value comes back.
+    // The next round finds them agreeing: nothing more is written.
     file.writes = [];
     await svc.check();
     await svc.check();
     expect(file.writes).toEqual([]);
-    expect(cellOf((await db.notes.get(id)).table, 'Made-up point two', 'Total')).toBe('4');
+    expect(cellOf((await db.notes.get(id)).table, 'Made-up point two', 'Total')).toBe('99');
   });
 
   it('adds a sheet added in Excel as a new tab; a sheet left out stays out', async () => {

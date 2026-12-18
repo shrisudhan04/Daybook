@@ -127,7 +127,7 @@ export const workbookSource = (() => {
         const sheet = ctx.workbook.worksheets.getItemOrNullObject(name);
         await ctx.sync();
         if (sheet.isNullObject) throw notFound(name);
-        for (const r of cellRuns(patches, formulas)) sheet.getRange(r.address).values = r.values;
+        for (const r of cellRuns(patches, formulas)) sheet.getRange(r.address).formulas = r.values;
         await ctx.sync();
       }),
     /** A sheet made in Onedesk: after the others, its headings in row 1, bold and kept in sight as you scroll. */

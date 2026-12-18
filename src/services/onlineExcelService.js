@@ -74,7 +74,7 @@ function graphSource(online) {
           method: 'PATCH',
           url: `${sheetPath(online, name)}/range(address='${run.address}')`,
           headers: { 'Content-Type': 'application/json' },
-          body: { values: run.values },
+          body: { formulas: run.values },
         }));
         const out = await graph('/$batch', { method: 'POST', body: { requests } });
         const failed = (out?.responses || []).find((r) => r.status >= 400);

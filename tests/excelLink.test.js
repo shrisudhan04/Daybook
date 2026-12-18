@@ -4,6 +4,8 @@ import { sheetTable, tableFromSheet } from '../src/utils/sheetTable';
 import { linkFromImport, syncBytes } from '../src/utils/excelLink';
 import { patchWorkbook } from '../src/utils/xlsxPatch';
 import { cellText, liveRows } from '../src/utils/tables';
+import { evaluateTable, isFormula, reanchorFormulas } from '../src/utils/formulas';
+import { strFromU8, unzipSync } from 'fflate';
 import { BASIC_ROWS, makeWorkbook } from './excelFixture';
 
 const T0 = '2026-12-15T10:00:00.000Z';
@@ -18,9 +20,15 @@ function connect(bytes) {
   return { table, link: linkFromImport(table, found), headerRow: found.headerRow };
 }
 
-/** What the table shows: one line per row, "cell | cell | ...". */
-const view = (table) =>
-  liveRows(table).map((r) => (r.section !== undefined ? `# ${r.section}` : table.columns.map((c) => cellText(c, r.cells[c.id])).join(' | ')));
+/** What the table shows: one line per row, "cell | cell | ...", formulas as their results. */
+const view = (table) => {
+  const calc = evaluateTable(table);
+  return liveRows(table).map((r) =>
+    r.section !== undefined
+      ? `# ${r.section}`
+      : table.columns.map((c) => (isFormula(r.cells[c.id]) ? calc.get(r.id, c.id)?.text ?? '' : cellText(c, r.cells[c.id]))).join(' | '),
+  );
+};
 /** What the sheet holds, the same way. */
 const sheetView = (bytes) =>
   readWorkbook(bytes)
@@ -28,6 +36,8 @@ const sheetView = (bytes) =>
     .rows.slice(1)
     .filter(Boolean)
     .map((r) => [0, 1, 2, 3].map((c) => r[c]?.text ?? '').join(' | '));
+
+const sheetXml = (bytes) => strFromU8(unzipSync(bytes)['xl/worksheets/sheet1.xml']);
 
 async function round(state, fileTime, now) {
   const out = await syncBytes({ bytes: state.bytes, sheetName: 'Points', headerRow: state.headerRow, table: state.table, link: state.link, fileTime, now });
@@ -113,15 +123,21 @@ describe('a table linked to an Excel file', () => {
   it('empties a row deleted in the app, and drops a row deleted in the file', async () => {
     let s = await start();
     const first = liveRows(s.table)[0];
-    s.table = { ...s.table, rows: s.table.rows.map((r) => (r === first ? { ...r, deletedAt: later(2), updatedAt: later(2) } : r)) };
+    const deleted = { ...s.table, rows: s.table.rows.map((r) => (r === first ? { ...r, deletedAt: later(2), updatedAt: later(2) } : r)) };
+    s.table = reanchorFormulas(s.table, deleted, later(2)); // as the app saves it
     s = await round(s, T0, later(3));
+    // A3 (=A2+1) names a row gone from the table: #REF! in the app, but the sheet's row is only emptied, so Excel's
+    // formula still works and stays.
+    expect(view(s.table)[0].startsWith('#REF! |')).toBe(true);
+    expect(sheetXml(s.bytes)).toContain('<f>A2+1</f>');
     expect(sheetView(s.bytes)).toEqual(['2 | Second point | Completed | 2026-12-15']);
     expect((await round(s, later(3), later(4))).wrote).toBe(false);
 
     let t = await start();
     t.bytes = patchWorkbook(t.bytes, 'Points', [0, 1, 2, 3].map((c) => ({ r: 1, c, text: '' }))).bytes;
     t = await round(t, later(5), later(6));
-    expect(view(t.table)).toEqual(['2 | Second point | Completed | 2026-12-15']);
+    expect(view(t.table)).toEqual(['#REF! | Second point | Completed | 2026-12-15']);
+    expect((await round(t, later(6), later(7))).wrote).toBe(false); // and the file's formula is left alone
   });
 
   it('when both sides changed a cell, the newer one wins', async () => {
@@ -139,12 +155,53 @@ describe('a table linked to an Excel file', () => {
     expect(t.wrote).toBe(false);
   });
 
-  it("doesn't overwrite a formula: the app shows the file's value again", async () => {
+  it('brings formulas in as formulas, named by the table (the header row moves them)', async () => {
+    const s = await start();
+    expect(liveRows(s.table)[1].cells[s.table.columns[0].id]).toBe('=A1+1'); // A3 is =A2+1 in the sheet
+    expect(view(s.table)[1].startsWith('2 |')).toBe(true);
+  });
+
+  it('a value typed over a formula in the app replaces it in the file', async () => {
     let s = await start();
     s.table = setCell(s.table, 1, 'No.', '7', later(2)); // A3 is =A2+1
     s = await round(s, T0, later(3));
-    expect(view(s.table)[1].startsWith('2 |')).toBe(true);
-    expect(sheetView(s.bytes)[1].startsWith('2 |')).toBe(true);
+    expect(sheetView(s.bytes)[1].startsWith('7 |')).toBe(true);
+    expect(sheetXml(s.bytes)).not.toContain('<f>');
+    expect((await round(s, later(3), later(4))).wrote).toBe(false);
+  });
+
+  it('writes a formula typed in the app as a real Excel formula, with the sheet\'s cell names', async () => {
+    let s = await start();
+    s.table = setCell(s.table, 1, 'Point', '=B1&" (again)"', later(2));
+    s = await round(s, T0, later(3));
+    expect(sheetXml(s.bytes)).toContain('<f>B2&amp;&quot; (again)&quot;</f>');
+    expect(sheetView(s.bytes)[1]).toContain('First point (again)'); // its result, for whatever reads the file first
+    expect(strFromU8(unzipSync(s.bytes)['xl/workbook.xml'])).toContain('fullCalcOnLoad="1"');
+    const again = await round(s, later(3), later(4));
+    expect([again.wrote, again.changed]).toEqual([false, false]);
+  });
+
+  it('takes a formula changed in Excel, named by the table', async () => {
+    let s = await start();
+    s.bytes = patchWorkbook(s.bytes, 'Points', [{ r: 2, c: 0, text: '=A2*10', formula: true, value: '10', replace: true }]).bytes;
+    s = await round(s, later(5), later(6));
+    expect(liveRows(s.table)[1].cells[s.table.columns[0].id]).toBe('=A1*10');
+    expect(view(s.table)[1].startsWith('10 |')).toBe(true);
+    expect(s.wrote).toBe(false);
+  });
+
+  it('keeps a formula pointing at its row when a row is added above in Excel', async () => {
+    let s = await start();
+    // Excel: a row put in above row 3 moves A3 (=A2+1) to A4, and it still reads =A2+1.
+    s.bytes = makeWorkbook(BASIC_ROWS.replace(/<row r="3".*$/, '') +
+      '<row r="3"><c r="A3"><v>5</v></c><c r="B3" t="inlineStr"><is><t>Put in</t></is></c></row>' +
+      '<row r="4"><c r="A4"><f>A2+1</f><v>2</v></c><c r="B4" t="s"><v>6</v></c><c r="C4" t="s"><v>7</v></c><c r="D4" s="2"><v>46371</v></c></row>');
+    s = await round(s, later(5), later(6));
+    s = await round(s, later(5), later(7));
+    const rows = liveRows(s.table);
+    expect(rows.map((r) => r.cells[s.table.columns[1].id])).toEqual(['First point', 'Put in', 'Second point']);
+    expect(rows[2].cells[s.table.columns[0].id]).toBe('=A1+1');
+    expect((await round(s, later(5), later(8))).wrote).toBe(false);
   });
 
   it('adds a status the file uses that the table had not seen', async () => {

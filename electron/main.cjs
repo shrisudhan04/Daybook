@@ -37,7 +37,9 @@ protocol.registerSchemesAsPrivileged([
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.setAppUserModelId(APP_ID);
+  // A run from the project folder gets an ID of its own: Windows takes the taskbar icon from the shortcut that carries
+  // the ID, and a development run's "Electron" shortcut would give the installed app Electron's icon.
+  app.setAppUserModelId(app.isPackaged ? APP_ID : `${APP_ID}.dev`);
 }
 
 let win = null;

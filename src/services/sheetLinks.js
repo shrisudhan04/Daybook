@@ -7,7 +7,7 @@
  *     version(): { tag, time }  – tag changes whenever the file does; time is when it last did (ISO), or null
  *     listSheets(): [{ name, hidden }]
  *     readSheet(name): a sheet as sheetFromRange gives it
- *     writeCells(name, patches, formulas): writes what came from the app, leaving formula cells alone
+ *     writeCells(name, patches, formulas): writes what came from the app, leaving formula cells alone unless a patch replaces them (formulas from the app)
  *     addSheet(name, headers): adds a sheet after the others, with headers in its first row
  *   }
  *
