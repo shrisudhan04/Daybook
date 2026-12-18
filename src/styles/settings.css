@@ -404,3 +404,170 @@
     transition: none;
   }
 }
+
+/* The signed-out page: what Onedesk is, with Sign in opening a pop-up. */
+.welcome {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%),
+    radial-gradient(40rem 24rem at -10% 110%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+    var(--bg);
+  padding-top: env(safe-area-inset-top);
+}
+.welcome__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) clamp(var(--space-4), 5vw, 64px);
+}
+.welcome__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display, 'Fraunces Variable', serif);
+  font-size: 1.35rem;
+  font-weight: 650;
+}
+.welcome__brand img {
+  border-radius: 8px;
+}
+.welcome__main {
+  flex: 1;
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: clamp(var(--space-5), 7vh, 88px) clamp(var(--space-4), 5vw, 64px) var(--space-6);
+}
+.welcome__hero {
+  max-width: 720px;
+  animation: welcome-up 0.5s var(--ease, ease-out) both;
+}
+.welcome__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.welcome__title {
+  margin: var(--space-3) 0;
+  font-family: var(--font-display, 'Fraunces Variable', serif);
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.welcome__title em {
+  font-style: normal;
+  color: var(--accent);
+}
+.welcome__lead {
+  margin: 0 0 var(--space-5);
+  max-width: 600px;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.welcome__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.welcome__actions .btn {
+  text-decoration: none;
+}
+.welcome__cta svg {
+  transition: transform 0.2s var(--ease, ease-out);
+}
+.welcome__cta:hover svg {
+  transform: translateX(3px);
+}
+.welcome__features {
+  list-style: none;
+  margin: clamp(var(--space-6), 8vh, 80px) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--space-3);
+}
+.welcome__features li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  animation: welcome-up 0.5s var(--ease, ease-out) both;
+  animation-delay: calc(0.15s + var(--i) * 0.06s);
+  transition: transform 0.2s var(--ease, ease-out), box-shadow 0.2s var(--ease, ease-out);
+}
+.welcome__features li:hover {
+  transform: translateY(-2px);
+}
+.welcome__features li span:last-child {
+  color: var(--text-2);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.welcome__icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.welcome__apps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: var(--space-6) 0 0;
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+@keyframes welcome-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* The sign-in pop-up. */
+.sign-in-pop .modal__body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-5) var(--space-5);
+}
+.sign-in-pop__close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 22px;
+  line-height: 1;
+}
+@media (max-width: 560px) {
+  .welcome__bar .btn {
+    padding-inline: 12px;
+  }
+  .welcome__features {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome__hero,
+  .welcome__features li {
+    animation: none;
+  }
+}

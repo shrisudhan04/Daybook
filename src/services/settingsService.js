@@ -16,7 +16,7 @@ export const DEFAULT_CATEGORIES = [
 
 export const DEFAULT_SETTINGS = {
   name: '',
-  theme: 'system',
+  theme: 'light',
   weekStartsOn: 1,
   browserNotifications: false,
   voiceAssistant: false,
