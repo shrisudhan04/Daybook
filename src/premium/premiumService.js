@@ -20,7 +20,7 @@ export const PREMIUM_FEATURES = {
 const CACHE = 'onedesk-premium';
 /** The features that need Premium until the admin changes it (Admin › Offers). */
 export const DEFAULT_LOCKED = ['meetings', 'tickets', 'excel'];
-const open = { loading: false, premium: true, admin: false, status: null, plan: null, currentEnd: null, locked: [], blocked: false, error: null };
+const open = { loading: false, premium: true, admin: false, status: null, plan: null, currentEnd: null, locked: [], lockedButtons: [], blocked: false, error: null };
 
 let state = syncConfigured ? { ...open, premium: false, loading: true, locked: DEFAULT_LOCKED } : open;
 const subscribers = new Set();
@@ -72,6 +72,7 @@ export async function refreshPremium() {
     plan: data?.plan ?? null,
     currentEnd: data?.current_end ?? null,
     locked: Array.isArray(data?.locked) ? data.locked : DEFAULT_LOCKED,
+    lockedButtons: Array.isArray(data?.locked_buttons) ? data.locked_buttons : [],
     blocked: !!data?.blocked,
   };
   localStorage.setItem(CACHE, JSON.stringify({ userId: user.id, value }));
@@ -217,6 +218,12 @@ export const adminSaveCoupon = (c) =>
     p_expires_at: c.expires_at ?? null,
     p_active: c.active,
   });
+/** Lock or unlock one button ("page::label"); returns every locked button. */
+export async function adminLockButton(key, lock) {
+  const list = await rpc('onedesk_admin_lock_button', { p_button: key, p_lock: lock });
+  set({ lockedButtons: list || [] });
+  return list || [];
+}
 export const adminDeleteCoupon = (code) => rpc('onedesk_admin_delete_coupon', { p_code: code });
 export const adminSaveAnnouncement = (a) =>
   rpc('onedesk_admin_save_announcement', { p_id: a.id ?? null, p_message: a.message, p_link: a.link || '', p_audience: a.audience, p_active: a.active });

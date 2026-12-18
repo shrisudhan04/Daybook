@@ -128,7 +128,13 @@ function UpgradeDialog({ feature, onClose }) {
           <Crown size={22} aria-hidden />
         </span>
         <h2>Onedesk Premium</h2>
-        <p>{feature && PREMIUM_FEATURES[feature] ? `${PREMIUM_FEATURES[feature].title} needs Premium.` : 'Unlock everything Onedesk can do.'}</p>
+        <p>
+          {feature && PREMIUM_FEATURES[feature]
+            ? `${PREMIUM_FEATURES[feature].title} needs Premium.`
+            : feature?.startsWith('button:')
+              ? `${feature.slice(7)} needs Premium.`
+              : 'Unlock everything Onedesk can do.'}
+        </p>
       </div>
       <ul className="upgrade__features">
         {order.map((k) => {

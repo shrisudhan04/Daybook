@@ -750,3 +750,117 @@
   display: flex;
   gap: 8px;
 }
+
+/* Buttons that need Premium: a crown for free accounts */
+.crown-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.crown-layer__crown {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--warning);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--surface);
+  transform: translate(-50%, -50%);
+}
+
+/* Picking mode (admin) */
+.picking-buttons :is(button, a[href], [role='button'], [role='tab'], [role='menuitem'], [role='radio'], [role='option'], [role='switch'], [role='checkbox']):not(.pick-bar *):hover {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  cursor: copy;
+}
+
+.picking-buttons [data-premium-lock] {
+  outline: 2px dashed var(--warning);
+  outline-offset: 2px;
+}
+
+.pick-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(640px, calc(100vw - 24px));
+  padding: 10px 10px 10px 14px;
+  border-radius: 14px;
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 22%);
+  transform: translateX(-50%);
+  animation: welcome-up 240ms var(--ease) both;
+}
+
+.pick-bar p {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.pick-bar p svg {
+  vertical-align: -2px;
+  color: var(--warning);
+}
+
+.pick-bar .hint {
+  color: inherit;
+  opacity: 0.7;
+}
+
+.pick-bar__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 14%, transparent);
+}
+
+.pick-bar__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 14%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pick-bar__btn--done {
+  background: var(--accent);
+  color: #fff;
+}
+
+.admin__item--slim {
+  padding: 6px 0;
+}
+
+@media (max-width: 760px) {
+  .pick-bar {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    flex-wrap: wrap;
+  }
+
+  .pick-bar p {
+    flex-basis: calc(100% - 40px);
+  }
+}

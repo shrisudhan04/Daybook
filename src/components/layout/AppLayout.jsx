@@ -17,6 +17,7 @@ import { openManual } from '../../utils/links';
 import { PremiumBadge, UpgradeHost } from '../../premium/PremiumUI';
 import { usePremium } from '../../premium/usePremium';
 import { AnnouncementBar, BlockedScreen } from '../../premium/AccountNotices';
+import { ButtonLocks } from '../../premium/ButtonLocks';
 import { isUnlocked } from '../../premium/premiumService';
 import { SignOutDialogs, useSyncState } from '../sync/SyncPanel';
 
@@ -174,6 +175,7 @@ export function AppLayout() {
         <AnnouncementBar />
         {premium.blocked ? <BlockedScreen /> : <Outlet />}
         <UpgradeHost />
+        <ButtonLocks />
       </main>
 
       <MobileNav items={nav} isLocked={(feature) => !!feature && !isUnlocked(feature, premium)} onAdd={() => openQuickAdd('task')} />

@@ -90,7 +90,7 @@ export const SETTINGS = [
     updated: '2026-12-19',
     keywords: ['premium', 'upgrade', 'subscription', 'pay', 'payment', 'price', 'plan', 'renew', 'cancel', 'razorpay', 'upi', 'locked', 'crown', 'code', 'coupon', 'discount', 'trial', 'free months'],
     purpose: [
-      'Premium unlocks **Meetings**, **Tickets** and the **Excel features**: importing and exporting Excel files, Share as Excel, tables linked to Excel files and the Excel panel. Everything else in Onedesk is free. Which of these need Premium can change: the Premium pop-up always lists the ones that do.',
+      'Premium unlocks **Meetings**, **Tickets** and the **Excel features**: importing and exporting Excel files, Share as Excel, tables linked to Excel files and the Excel panel. Everything else in Onedesk is free. Which of these need Premium can change: the Premium pop-up always lists the ones that do. Any other button with a small crown needs Premium too; choosing it opens the Premium pop-up.',
       'Premium belongs to your account, so it works on every device you sign in on. In Onedesk, premium parts carry a small crown.',
     ],
     where: '[[Settings]] › **Premium**, or [[Get Premium]] on any locked page or button.',
@@ -179,6 +179,7 @@ export const SETTINGS = [
         '**Prices**: the monthly and yearly price, and whether each is on sale. New prices apply to new subscriptions; the public Pricing page follows them.',
         '**Coupons**: [[New code]] for a percent discount or free months, with an optional limit and last day. Turn a code off, edit it or delete it.',
         '**Offers**: the free trial in days (0 for none), and which features need Premium. Untick a feature to make it free for everyone.',
+        '**Offers** › [[Choose buttons in the app]]: a bar appears at the bottom of Onedesk. Click any button or menu item to make it need Premium, or click it again to make it free. Use [[Pause]] to move to another page, then [[Pick]] to carry on, and [[Finish]] when done. The list under **Buttons that need Premium** shows them all, each with [[Make free]]. Menu items count on every page; other buttons on the page you chose them on. Buttons to pay, close, go back or sign out, and the Settings and Admin pages, always stay free.',
         '**Announcements**: [[New announcement]] with a message, an optional link, and who sees it: everyone, free accounts or Premium accounts.',
         '**Activity**: everything changed from this page, newest first.',
       ],

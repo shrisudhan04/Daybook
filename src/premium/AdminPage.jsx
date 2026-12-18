@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Ban, Crown, History, LayoutDashboard, Megaphone, RefreshCw, Search, Settings2, ShieldCheck, Tag, Trash2, Users } from 'lucide-react';
+import { Ban, Crown, History, LayoutDashboard, Megaphone, MousePointerClick, RefreshCw, Search, Settings2, ShieldCheck, Tag, Trash2, Users } from 'lucide-react';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Panel } from '../components/ui/misc';
 import { Button } from '../components/ui/Button';
@@ -18,6 +18,7 @@ import {
   adminSaveCoupon,
   adminSavePlan,
   adminSaveSettings,
+  adminLockButton,
   adminSetPremium,
   adminSettings,
   adminSummary,
@@ -25,6 +26,8 @@ import {
   loadPlans,
 } from './premiumService';
 import { usePremium } from './usePremium';
+import { describeButton } from './ButtonLocks';
+import { useNavigate } from 'react-router-dom';
 
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
@@ -859,7 +862,55 @@ function Offers() {
           {busy ? 'Saving…' : 'Save'}
         </Button>
       </div>
+      <PremiumButtons />
     </Panel>
+  );
+}
+
+/** Any button in the app can need Premium: chosen by clicking it in picking mode, listed and freed here. */
+function PremiumButtons() {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const { lockedButtons = [] } = usePremium();
+  const free = (key) =>
+    adminLockButton(key, false)
+      .then(() => toast.success(`${describeButton(key)} is free again.`))
+      .catch((e) => toast.error(e.message));
+  const choose = () => {
+    navigate('/');
+    window.dispatchEvent(new Event('onedesk:pick-buttons'));
+  };
+  const sorted = [...lockedButtons].sort();
+  return (
+    <>
+      <h3 className="admin__h3">Buttons that need Premium</h3>
+      <p className="hint">
+        Any button in Onedesk can need Premium. Choose them in the app: a bar appears at the bottom, and each button you click needs Premium (or is free again).
+        Use Pause in the bar to move to another page. Free accounts see a crown on these buttons and get the Premium pop-up. Buttons to pay, close, go back or sign
+        out, and the Settings and Admin pages, always stay free.
+      </p>
+      <div className="admin__save">
+        <Button icon={MousePointerClick} onClick={choose}>
+          Choose buttons in the app
+        </Button>
+      </div>
+      {sorted.length > 0 && (
+        <ul className="admin__list admin__rows">
+          {sorted.map((key) => (
+            <li key={key} className="admin__item admin__item--slim">
+              <span className="admin__who">
+                <span>{describeButton(key)}</span>
+              </span>
+              <span className="admin__actions">
+                <Button size="sm" variant="ghost" onClick={() => free(key)}>
+                  Make free
+                </Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -980,6 +1031,7 @@ function detailText(d) {
   const parts = [];
   if (d.plan) parts.push(`${d.plan}: ${d.from !== undefined ? `${rupees(d.from)} → ` : ''}${rupees(d.to)}${d.on_sale === false ? ', not on sale' : ''}`);
   if (d.code) parts.push(d.code);
+  if (d.button) parts.push(describeButton(d.button));
   if (d.amount) parts.push(rupees(d.amount));
   if (d.until) parts.push(`until ${day(d.until)}`);
   if (d.reason) parts.push(`“${d.reason}”`);
