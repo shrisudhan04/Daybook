@@ -238,3 +238,9 @@ end;
 $$;
 revoke all on function public.onedesk_admin_set_premium(uuid, boolean, timestamptz) from public, anon;
 grant execute on function public.onedesk_admin_set_premium(uuid, boolean, timestamptz) to authenticated;
+
+-- The premium and razorpay-webhook server functions use the service role. Newer Supabase projects don't give it
+-- access to new tables by default, so without these the payment step says "This plan is not offered right now".
+grant select, insert, update, delete on public.onedesk_plans to service_role;
+grant select, insert, update, delete on public.onedesk_premium to service_role;
+grant select on public.onedesk_admins to service_role;
