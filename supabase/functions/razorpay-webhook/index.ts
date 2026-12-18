@@ -25,6 +25,23 @@ Deno.serve(async (req) => {
   } as Record<string, 'active' | 'ended'>)[event.event];
   if (!status) return json({ ignored: event.event });
   try {
+    // Keep each payment that comes with the event (a charge, or a renewal that failed), for the admin.
+    const payment = event?.payload?.payment?.entity;
+    if (payment?.id) {
+      const userId = sub.notes?.user_id || null;
+      const { error: payError } = await admin().from('onedesk_payments').upsert({
+        id: payment.id,
+        user_id: userId,
+        email: payment.email || sub.notes?.email || null,
+        subscription_id: sub.id,
+        amount: payment.amount,
+        refunded: payment.amount_refunded ?? 0,
+        status: payment.status,
+        method: payment.method ?? null,
+        created_at: new Date((payment.created_at ?? Date.now() / 1000) * 1000).toISOString(),
+      });
+      if (payError) console.error('payment not kept', payError.message);
+    }
     const recorded = await recordSubscription(sub, status);
     const userId = sub.notes?.user_id;
     if (!recorded && status === 'active' && userId) {

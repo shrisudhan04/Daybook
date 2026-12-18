@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react';
-import { getPremiumState, subscribePremium } from './premiumService';
+import { getPremiumState, isUnlocked, subscribePremium } from './premiumService';
 
 export const usePremium = () => useSyncExternalStore(subscribePremium, getPremiumState);
+
+/** True when this account can use `feature` ('meetings', 'tickets' or 'excel'). */
+export const useUnlocked = (feature) => isUnlocked(feature, usePremium());
 
 // The upgrade pop-up can be opened from anywhere (a locked button, a badge); UpgradeHost shows it.
 let upgradeFor = null;
@@ -28,7 +31,7 @@ export const useUpgradeRequest = () =>
  * `if (!requirePremium('excel')) return;`
  */
 export function requirePremium(feature) {
-  if (getPremiumState().premium) return true;
+  if (isUnlocked(feature)) return true;
   openUpgrade(feature);
   return false;
 }

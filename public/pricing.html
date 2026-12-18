@@ -19,11 +19,40 @@
 <p>Onedesk is free to use. <strong>Onedesk Premium</strong> unlocks Meetings, Tickets and the Excel features for one account, on every device it signs in on.</p>
 <div class="plans">
   <section><h2>Free</h2><p class="price">₹0</p><ul><li>Tasks, reminders and the calendar</li><li>Notes</li><li>Modules and tables</li><li>Passwords</li><li>Documents</li><li>Sync between your devices</li></ul></section>
-  <section><h2>Premium, monthly</h2><p class="price">₹99<small>/month</small></p><ul><li>Everything in Free</li><li>Meetings</li><li>Tickets</li><li>Excel import and export</li><li>Tables linked to Excel files</li><li>The Excel panel</li></ul></section>
-  <section><h2>Premium, yearly</h2><p class="price">₹999<small>/year</small></p><ul><li>Everything in Premium, monthly</li><li>Save ₹189 a year compared with paying monthly</li></ul></section>
+  <section><h2>Premium, monthly</h2><p class="price" data-plan="monthly">₹99<small>/month</small></p><ul><li>Everything in Free</li><li>Meetings</li><li>Tickets</li><li>Excel import and export</li><li>Tables linked to Excel files</li><li>The Excel panel</li></ul></section>
+  <section><h2>Premium, yearly</h2><p class="price" data-plan="yearly">₹999<small>/year</small></p><ul><li>Everything in Premium, monthly</li><li data-saving>Save ₹189 a year compared with paying monthly</li></ul></section>
 </div>
 <p>Prices are in Indian rupees. The price shown at checkout in Onedesk is the one you pay. A subscription renews automatically at the end of each period until you stop it; see <a href="/refunds">Refunds and Cancellation</a>.</p>
+<p data-trial hidden></p>
 <p>Payments are handled by Razorpay: UPI, debit and credit cards, and net banking.</p>
+<script>
+// The prices the admin sets in Onedesk; the ones above stay if this can't load.
+fetch('https://pibhkkaxktofwvskbvgv.supabase.co/functions/v1/prices')
+  .then(function (r) { return r.ok ? r.json() : null; })
+  .then(function (d) {
+    if (!d || !d.plans) return;
+    var inr = function (paise) { return '₹' + (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 }); };
+    var by = {};
+    d.plans.forEach(function (p) { by[p.id] = p; });
+    ['monthly', 'yearly'].forEach(function (id) {
+      var el = document.querySelector('[data-plan="' + id + '"]');
+      if (!el) return;
+      if (by[id]) el.firstChild.textContent = inr(by[id].amount);
+      else el.closest('section').hidden = true;
+    });
+    var save = document.querySelector('[data-saving]');
+    if (save && by.monthly && by.yearly) {
+      var diff = by.monthly.amount * 12 - by.yearly.amount;
+      save.textContent = diff > 0 ? 'Save ' + inr(diff) + ' a year compared with paying monthly' : 'Billed once a year';
+    }
+    var trial = document.querySelector('[data-trial]');
+    if (trial && d.trial_days > 0) {
+      trial.textContent = 'New accounts get Premium free for ' + d.trial_days + ' day' + (d.trial_days === 1 ? '' : 's') + '.';
+      trial.hidden = false;
+    }
+  })
+  .catch(function () {});
+</script>
 </main>
 <footer>Onedesk is made by Shri Sudhan B, Theni, Tamil Nadu, India. Questions: <a href="mailto:onedesk.supportteam@gmail.com">onedesk.supportteam@gmail.com</a>. <a href="/">Open Onedesk</a></footer>
 </body>

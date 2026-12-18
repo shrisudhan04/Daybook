@@ -335,8 +335,20 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
-  padding: 10px 0;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
   border-top: 1px solid var(--border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms var(--ease);
+}
+
+.admin__account:hover {
+  background: var(--surface-2);
 }
 
 .admin__who {
@@ -368,10 +380,243 @@
   .admin__status {
     grid-column: 1;
   }
+}
 
-  .admin__actions {
-    grid-column: 2;
-    grid-row: 1 / span 2;
+.admin__tabs {
+  margin-bottom: var(--space-4, 16px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.admin__tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.admin__body {
+  animation: welcome-up 220ms var(--ease) both;
+}
+
+.admin__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.admin__stat {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--surface);
+}
+
+.admin__stat-label {
+  font-size: var(--text-sm);
+  color: var(--text-3);
+}
+
+.admin__stat-value {
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin__foot {
+  margin-top: var(--space-4, 16px);
+}
+
+.admin__tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-3);
+  font-size: var(--text-xs, 12px);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin__tag--danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.admin__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.admin__rows {
+  gap: 0;
+  margin-top: var(--space-3);
+}
+
+.admin__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.admin__item .admin__who > span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.admin__code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.5px;
+}
+
+.admin__h3 {
+  margin: var(--space-4, 16px) 0 4px;
+  font-size: var(--text-md);
+}
+
+.admin__h3:first-of-type {
+  margin-top: 0;
+}
+
+.admin__save {
+  margin-top: var(--space-4, 16px);
+}
+
+.admin__field {
+  display: grid;
+  gap: 4px;
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.admin__field > span {
+  color: var(--text-2);
+}
+
+.admin__textarea {
+  height: auto;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.admin__choices {
+  display: grid;
+  gap: 8px;
+  margin-top: var(--space-3);
+}
+
+.admin__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.admin__choice:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.admin__choice > span {
+  display: grid;
+  gap: 2px;
+}
+
+.admin__table-wrap {
+  overflow-x: auto;
+}
+
+.admin__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.admin__table th,
+.admin__table td {
+  padding: 8px 10px 8px 0;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.admin__table th {
+  border-top: 0;
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+.admin__row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-account__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 28px;
+}
+
+.admin-account__grid h3 {
+  margin: 0 0 8px;
+  font-size: var(--text-md);
+}
+
+.admin-account__wide {
+  grid-column: 1 / -1;
+}
+
+.admin__facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.admin__facts dt {
+  color: var(--text-3);
+}
+
+.admin__facts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin__fact {
+  display: contents;
+}
+
+.admin__delete {
+  color: var(--danger);
+}
+
+@media (max-width: 640px) {
+  .admin-account__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin__item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .admin__item .admin__actions {
+    grid-column: 1 / -1;
   }
 }
 
@@ -391,4 +636,110 @@
 
 .excel-locked > span:not(.premium-badge) {
   flex: 1 1 200px;
+}
+
+/* Upgrade pop-up: a code */
+.upgrade__code-link {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.upgrade__code-link:hover {
+  text-decoration: underline;
+}
+
+.upgrade__code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.upgrade__code .input {
+  width: 160px;
+  height: 34px;
+  letter-spacing: 1px;
+}
+
+.upgrade__applied {
+  flex-basis: 100%;
+  color: var(--success);
+  font-size: var(--text-sm);
+}
+
+.upgrade__was {
+  margin-right: 6px;
+  font-size: var(--text-md);
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+/* Announcements */
+.announce-stack {
+  display: grid;
+  gap: 8px;
+  margin-bottom: var(--space-4, 16px);
+}
+
+.announce {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--text-sm);
+  animation: welcome-up 260ms var(--ease) both;
+}
+
+.announce svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.announce p {
+  flex: 1;
+  margin: 0;
+}
+
+.announce a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.announce__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -2px -4px 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.announce__close:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* Blocked account */
+.blocked__icon {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.blocked__actions {
+  display: flex;
+  gap: 8px;
 }

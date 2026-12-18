@@ -6,7 +6,7 @@ import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Select } from '../ui/Select';
 import { PremiumBadge } from '../../premium/PremiumUI';
-import { openUpgrade, usePremium } from '../../premium/usePremium';
+import { openUpgrade, useUnlocked } from '../../premium/usePremium';
 
 const TYPES = '.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const PREVIEW_ROWS = 6;
@@ -70,8 +70,8 @@ export const tableCount = (excel) => excel?.sheets.filter((s) => s.include && s.
  * With `single`, the title of a table, you choose one file and one sheet of it instead.
  */
 export function ExcelPicker(props) {
-  const { premium } = usePremium();
-  if (!premium) return <ExcelLocked label={props.label ?? (props.single ? 'Excel file' : 'Excel files')} />;
+  const unlocked = useUnlocked('excel');
+  if (!unlocked) return <ExcelLocked label={props.label ?? (props.single ? 'Excel file' : 'Excel files')} />;
   return <ExcelPickerOpen {...props} />;
 }
 

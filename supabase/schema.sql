@@ -244,3 +244,441 @@ grant execute on function public.onedesk_admin_set_premium(uuid, boolean, timest
 grant select, insert, update, delete on public.onedesk_plans to service_role;
 grant select, insert, update, delete on public.onedesk_premium to service_role;
 grant select on public.onedesk_admins to service_role;
+
+-- ───────────────────────────────────────────────────────────────────────────────
+-- Admin, part 2 (Onedesk 1.30.16 and later): settings (free trial, which features need Premium), coupons,
+-- announcements, payments, devices and the admin's activity log. Safe to run again.
+
+-- Small helpers: the admin's activity log, and "is this account blocked".
+create table if not exists public.onedesk_admin_log (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  action text not null,
+  target_email text,
+  details jsonb
+);
+alter table public.onedesk_admin_log enable row level security;
+revoke all on public.onedesk_admin_log from anon, authenticated;
+grant select, insert on public.onedesk_admin_log to service_role;
+
+create or replace function public.onedesk_log(p_action text, p_target uuid, p_details jsonb default null) returns void
+language sql security definer set search_path = '' as $$
+  insert into public.onedesk_admin_log (action, target_email, details)
+  values (p_action, (select email::text from auth.users where id = p_target), p_details);
+$$;
+revoke all on function public.onedesk_log(text, uuid, jsonb) from public, anon, authenticated;
+
+-- One row of settings: the free trial for new accounts (0 = none) and which features need Premium.
+create table if not exists public.onedesk_settings (
+  only_one boolean primary key default true check (only_one),
+  trial_days integer not null default 0 check (trial_days between 0 and 365),
+  premium_features text[] not null default array['meetings', 'tickets', 'excel']
+);
+insert into public.onedesk_settings (only_one) values (true) on conflict do nothing;
+alter table public.onedesk_settings enable row level security;
+revoke all on public.onedesk_settings from anon, authenticated;
+grant select on public.onedesk_settings to service_role;
+
+-- Premium rows remember when a paid subscription started and ended (for the Overview), and a coupon used.
+alter table public.onedesk_premium add column if not exists started_at timestamptz;
+alter table public.onedesk_premium add column if not exists ended_at timestamptz;
+alter table public.onedesk_premium add column if not exists coupon text;
+
+create or replace function public.onedesk_premium_dates() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.status = 'active' and (tg_op = 'INSERT' or old.status is distinct from 'active') and new.started_at is null then
+    new.started_at := now();
+  end if;
+  if new.status = 'ended' and (tg_op = 'INSERT' or old.status is distinct from 'ended') then
+    new.ended_at := now();
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists onedesk_premium_dates on public.onedesk_premium;
+create trigger onedesk_premium_dates before insert or update on public.onedesk_premium
+  for each row execute function public.onedesk_premium_dates();
+
+-- Payments, as Razorpay reports them (the webhook writes them; the admin's refunds update them). Kept when an
+-- account is deleted, as payment records.
+create table if not exists public.onedesk_payments (
+  id text primary key,                 -- Razorpay payment id
+  user_id uuid references auth.users (id) on delete set null,
+  email text,
+  subscription_id text,
+  amount integer not null,             -- paise
+  refunded integer not null default 0, -- paise
+  status text not null,                -- captured, failed, refunded, …
+  method text,
+  created_at timestamptz not null default now()
+);
+create index if not exists onedesk_payments_user on public.onedesk_payments (user_id, created_at desc);
+alter table public.onedesk_payments enable row level security;
+revoke all on public.onedesk_payments from anon, authenticated;
+grant select, insert, update, delete on public.onedesk_payments to service_role;
+
+-- Razorpay plans made for each price (a coupon's price gets its own plan).
+create table if not exists public.onedesk_rzp_plans (
+  period text not null,
+  amount integer not null,
+  plan_id text not null,
+  primary key (period, amount)
+);
+alter table public.onedesk_rzp_plans enable row level security;
+revoke all on public.onedesk_rzp_plans from anon, authenticated;
+grant select, insert, update, delete on public.onedesk_rzp_plans to service_role;
+
+-- Coupons: 'percent' off a subscription (for as long as it lasts), or 'months' of free Premium.
+create table if not exists public.onedesk_coupons (
+  code text primary key check (code = upper(code) and code ~ '^[A-Z0-9_-]{3,30}$'),
+  kind text not null check (kind in ('percent', 'months')),
+  value integer not null check (value > 0),
+  plans text[] not null default array['monthly', 'yearly'], -- for 'percent': which plans it works on
+  max_uses integer,                                         -- null: no limit
+  used integer not null default 0,
+  expires_at timestamptz,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  check (kind <> 'percent' or value between 1 and 90)
+);
+create table if not exists public.onedesk_coupon_uses (
+  code text not null references public.onedesk_coupons (code) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  at timestamptz not null default now(),
+  primary key (code, user_id)
+);
+alter table public.onedesk_coupons enable row level security;
+alter table public.onedesk_coupon_uses enable row level security;
+revoke all on public.onedesk_coupons, public.onedesk_coupon_uses from anon, authenticated;
+grant select, insert, update, delete on public.onedesk_coupons, public.onedesk_coupon_uses to service_role;
+
+-- Announcements shown at the top of Onedesk, to everyone, free accounts or Premium accounts.
+create table if not exists public.onedesk_announcements (
+  id bigint generated always as identity primary key,
+  message text not null check (length(message) between 1 and 400),
+  link text,
+  audience text not null default 'all' check (audience in ('all', 'free', 'premium')),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.onedesk_announcements enable row level security;
+revoke all on public.onedesk_announcements from anon, authenticated;
+
+-- Which kinds of device each account uses, and when last seen. No content, no device names.
+create table if not exists public.onedesk_devices (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  platform text not null check (platform in ('web', 'electron', 'android', 'ios', 'excel')),
+  app_version text,
+  last_seen timestamptz not null default now(),
+  primary key (user_id, platform)
+);
+alter table public.onedesk_devices enable row level security;
+revoke all on public.onedesk_devices from anon, authenticated;
+
+create or replace function public.onedesk_touch_device(p_platform text, p_version text) returns void
+language sql security definer set search_path = '' as $$
+  insert into public.onedesk_devices (user_id, platform, app_version, last_seen)
+  values ((select auth.uid()), p_platform, left(p_version, 20), now())
+  on conflict (user_id, platform) do update set app_version = excluded.app_version, last_seen = now();
+$$;
+revoke all on function public.onedesk_touch_device(text, text) from public, anon;
+grant execute on function public.onedesk_touch_device(text, text) to authenticated;
+
+-- Plans: log price changes.
+create or replace function public.onedesk_plans_log() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.amount is distinct from old.amount or new.active is distinct from old.active then
+    insert into public.onedesk_admin_log (action, details)
+    values ('Price changed', jsonb_build_object('plan', new.id, 'from', old.amount, 'to', new.amount, 'on_sale', new.active));
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists onedesk_plans_log on public.onedesk_plans;
+create trigger onedesk_plans_log after update on public.onedesk_plans for each row execute function public.onedesk_plans_log();
+
+-- What a device asks, now with the trial, which features need Premium and whether the account is blocked.
+create or replace function public.onedesk_my_premium() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  me uuid := (select auth.uid());
+  admin boolean := public.onedesk_is_admin();
+  s public.onedesk_settings;
+  p public.onedesk_premium;
+  u auth.users;
+  paid boolean;
+  trial_end timestamptz;
+begin
+  select * into s from public.onedesk_settings limit 1;
+  select * into p from public.onedesk_premium where user_id = me;
+  select * into u from auth.users where id = me;
+  paid := coalesce(p.status in ('active', 'cancelling', 'granted') and (p.current_end is null or p.current_end > now()), false);
+  if not paid and not admin and coalesce(s.trial_days, 0) > 0 and (p.user_id is null or p.status = 'pending') then
+    trial_end := u.created_at + make_interval(days => s.trial_days);
+    if trial_end <= now() then trial_end := null; end if;
+  end if;
+  return jsonb_build_object(
+    'admin', admin,
+    'premium', admin or paid or trial_end is not null,
+    'status', case when trial_end is not null then 'trial' else p.status end,
+    'plan', p.plan,
+    'current_end', coalesce(trial_end, p.current_end),
+    'locked', to_jsonb(coalesce(s.premium_features, array['meetings', 'tickets', 'excel'])),
+    'blocked', coalesce(u.banned_until > now(), false)
+  );
+end;
+$$;
+revoke all on function public.onedesk_my_premium() from public, anon;
+grant execute on function public.onedesk_my_premium() to authenticated;
+
+-- Announcements for this account.
+create or replace function public.onedesk_my_announcements() returns table (id bigint, message text, link text)
+language sql stable security definer set search_path = '' as $$
+  select a.id, a.message, a.link from public.onedesk_announcements a
+  where a.active and (a.audience = 'all' or a.audience = case when (public.onedesk_my_premium() ->> 'premium')::boolean then 'premium' else 'free' end)
+  order by a.created_at desc limit 3;
+$$;
+revoke all on function public.onedesk_my_announcements() from public, anon;
+grant execute on function public.onedesk_my_announcements() to authenticated;
+
+-- A coupon, checked: what it gives this account, or why not.
+create or replace function public.onedesk_check_coupon(p_code text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare c public.onedesk_coupons;
+begin
+  select * into c from public.onedesk_coupons where code = upper(trim(p_code));
+  if c.code is null or not c.active then raise exception 'This code doesn''t exist.'; end if;
+  if c.expires_at is not null and c.expires_at < now() then raise exception 'This code has expired.'; end if;
+  if c.max_uses is not null and c.used >= c.max_uses then raise exception 'This code has been used up.'; end if;
+  if exists (select 1 from public.onedesk_coupon_uses where code = c.code and user_id = (select auth.uid())) then
+    raise exception 'You have already used this code.';
+  end if;
+  return jsonb_build_object('code', c.code, 'kind', c.kind, 'value', c.value, 'plans', to_jsonb(c.plans));
+end;
+$$;
+revoke all on function public.onedesk_check_coupon(text) from public, anon;
+grant execute on function public.onedesk_check_coupon(text) to authenticated;
+
+-- A free-months coupon: Premium for that many months (added to Premium already given).
+create or replace function public.onedesk_redeem_coupon(p_code text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  c jsonb := public.onedesk_check_coupon(p_code);
+  me uuid := (select auth.uid());
+  p public.onedesk_premium;
+  base timestamptz;
+  until timestamptz;
+begin
+  if c ->> 'kind' <> 'months' then raise exception 'This code is a discount: choose a plan and continue to payment.'; end if;
+  select * into p from public.onedesk_premium where user_id = me;
+  if p.status in ('active', 'cancelling') and (p.current_end is null or p.current_end > now()) then
+    raise exception 'This account already pays for Premium.';
+  end if;
+  base := case when p.status = 'granted' and p.current_end > now() then p.current_end else now() end;
+  if p.status = 'granted' and p.current_end is null then raise exception 'This account already has Premium for good.'; end if;
+  until := base + make_interval(months => (c ->> 'value')::int);
+  insert into public.onedesk_premium (user_id, status, plan, current_end, coupon, updated_at)
+  values (me, 'granted', 'coupon', until, c ->> 'code', now())
+  on conflict (user_id) do update set status = 'granted', plan = 'coupon', current_end = until, coupon = c ->> 'code', updated_at = now();
+  insert into public.onedesk_coupon_uses (code, user_id) values (c ->> 'code', me);
+  update public.onedesk_coupons set used = used + 1 where code = c ->> 'code';
+  perform public.onedesk_log('Coupon used', me, jsonb_build_object('code', c ->> 'code', 'until', until));
+  return jsonb_build_object('until', until);
+end;
+$$;
+revoke all on function public.onedesk_redeem_coupon(text) from public, anon;
+grant execute on function public.onedesk_redeem_coupon(text) to authenticated;
+
+-- ── Admin-only ─────────────────────────────────────────────────────────────────
+
+create or replace function public.onedesk_admin_only() returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.onedesk_is_admin() then raise exception 'Only the admin can do this.'; end if;
+end;
+$$;
+revoke all on function public.onedesk_admin_only() from public, anon, authenticated;
+
+-- Every account, with its plan and whether it is blocked (replaces the earlier version: its columns changed).
+drop function if exists public.onedesk_admin_accounts();
+create function public.onedesk_admin_accounts() returns table (
+  user_id uuid, email text, created_at timestamptz, last_sign_in_at timestamptz, status text, plan text,
+  current_end timestamptz, blocked boolean)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.onedesk_admin_only();
+  return query
+    select u.id, u.email::text, u.created_at, u.last_sign_in_at, p.status, p.plan, p.current_end, coalesce(u.banned_until > now(), false)
+    from auth.users u left join public.onedesk_premium p on p.user_id = u.id
+    order by u.created_at desc;
+end;
+$$;
+revoke all on function public.onedesk_admin_accounts() from public, anon;
+grant execute on function public.onedesk_admin_accounts() to authenticated;
+
+-- Give or remove Premium, now logged.
+create or replace function public.onedesk_admin_set_premium(target uuid, give boolean, until timestamptz default null)
+returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.onedesk_admin_only();
+  if give then
+    insert into public.onedesk_premium (user_id, status, plan, current_end, updated_at)
+    values (target, 'granted', 'granted', until, now())
+    on conflict (user_id) do update set status = 'granted', plan = 'granted', current_end = until, updated_at = now();
+    perform public.onedesk_log('Premium given', target, jsonb_build_object('until', until));
+  else
+    update public.onedesk_premium set status = 'ended', current_end = now(), updated_at = now() where user_id = target;
+    perform public.onedesk_log('Premium removed', target, null);
+  end if;
+end;
+$$;
+
+-- One account in detail: counts of what it keeps (never the content), files, devices, Premium and payments.
+create or replace function public.onedesk_admin_account(target uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.onedesk_admin_only();
+  return (
+    select jsonb_build_object(
+      'email', u.email, 'created_at', u.created_at, 'last_sign_in_at', u.last_sign_in_at, 'is_me', target = (select auth.uid()),
+      'blocked', coalesce(u.banned_until > now(), false),
+      'items', coalesce((select jsonb_object_agg(kind, n) from (
+        select kind, count(*) n from public.daybook_records where user_id = target and not deleted and kind <> 'settings' group by kind) k), '{}'::jsonb),
+      'files', (select jsonb_build_object('count', count(*), 'bytes', coalesce(sum((metadata ->> 'size')::bigint), 0))
+        from storage.objects where bucket_id = 'onedesk-files' and (storage.foldername(name))[1] = target::text),
+      'devices', coalesce((select jsonb_agg(jsonb_build_object('platform', platform, 'version', app_version, 'last_seen', last_seen) order by last_seen desc)
+        from public.onedesk_devices where user_id = target), '[]'::jsonb),
+      'premium', (select to_jsonb(p) - 'user_id' from public.onedesk_premium p where p.user_id = target),
+      'payments', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc) from public.onedesk_payments x where x.user_id = target), '[]'::jsonb),
+      'coupons', coalesce((select jsonb_agg(code) from public.onedesk_coupon_uses where user_id = target), '[]'::jsonb)
+    )
+    from auth.users u where u.id = target
+  );
+end;
+$$;
+revoke all on function public.onedesk_admin_account(uuid) from public, anon;
+grant execute on function public.onedesk_admin_account(uuid) to authenticated;
+
+-- The Overview: paying accounts, income, new and ended subscriptions.
+create or replace function public.onedesk_admin_summary() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare month_start timestamptz := date_trunc('month', now()); last_start timestamptz := date_trunc('month', now()) - interval '1 month';
+begin
+  perform public.onedesk_admin_only();
+  return jsonb_build_object(
+    'accounts', (select count(*) from auth.users),
+    'new_accounts_month', (select count(*) from auth.users where created_at >= month_start),
+    'paying', (select count(*) from public.onedesk_premium where status in ('active', 'cancelling') and (current_end is null or current_end > now())),
+    'paying_monthly', (select count(*) from public.onedesk_premium where status in ('active', 'cancelling') and plan = 'monthly' and (current_end is null or current_end > now())),
+    'paying_yearly', (select count(*) from public.onedesk_premium where status in ('active', 'cancelling') and plan = 'yearly' and (current_end is null or current_end > now())),
+    'stopping', (select count(*) from public.onedesk_premium where status = 'cancelling' and current_end > now()),
+    'given', (select count(*) from public.onedesk_premium where status = 'granted' and (current_end is null or current_end > now())),
+    'income_month', (select coalesce(sum(amount - refunded), 0) from public.onedesk_payments where status in ('captured', 'refunded') and created_at >= month_start),
+    'income_last_month', (select coalesce(sum(amount - refunded), 0) from public.onedesk_payments where status in ('captured', 'refunded') and created_at >= last_start and created_at < month_start),
+    'income_total', (select coalesce(sum(amount - refunded), 0) from public.onedesk_payments where status in ('captured', 'refunded')),
+    'failed_month', (select count(*) from public.onedesk_payments where status = 'failed' and created_at >= month_start),
+    'new_subs_month', (select count(*) from public.onedesk_premium where started_at >= month_start),
+    'ended_subs_month', (select count(*) from public.onedesk_premium where ended_at >= month_start and plan in ('monthly', 'yearly'))
+  );
+end;
+$$;
+revoke all on function public.onedesk_admin_summary() from public, anon;
+grant execute on function public.onedesk_admin_summary() to authenticated;
+
+-- Settings, coupons, announcements and the log, for the admin.
+create or replace function public.onedesk_admin_settings() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.onedesk_admin_only();
+  return jsonb_build_object(
+    'settings', (select to_jsonb(s) - 'only_one' from public.onedesk_settings s limit 1),
+    'coupons', coalesce((select jsonb_agg(to_jsonb(c) order by c.created_at desc) from public.onedesk_coupons c), '[]'::jsonb),
+    'announcements', coalesce((select jsonb_agg(to_jsonb(a) order by a.created_at desc) from public.onedesk_announcements a), '[]'::jsonb)
+  );
+end;
+$$;
+revoke all on function public.onedesk_admin_settings() from public, anon;
+grant execute on function public.onedesk_admin_settings() to authenticated;
+
+create or replace function public.onedesk_admin_save_settings(p_trial_days integer, p_premium_features text[]) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.onedesk_admin_only();
+  if exists (select 1 from unnest(p_premium_features) f where f not in ('meetings', 'tickets', 'excel')) then
+    raise exception 'Unknown feature.';
+  end if;
+  update public.onedesk_settings set trial_days = p_trial_days, premium_features = p_premium_features;
+  insert into public.onedesk_admin_log (action, details)
+  values ('Offers changed', jsonb_build_object('trial_days', p_trial_days, 'premium_features', p_premium_features));
+end;
+$$;
+revoke all on function public.onedesk_admin_save_settings(integer, text[]) from public, anon;
+grant execute on function public.onedesk_admin_save_settings(integer, text[]) to authenticated;
+
+create or replace function public.onedesk_admin_save_coupon(p_code text, p_kind text, p_value integer, p_plans text[],
+  p_max_uses integer, p_expires_at timestamptz, p_active boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.onedesk_admin_only();
+  insert into public.onedesk_coupons (code, kind, value, plans, max_uses, expires_at, active)
+  values (upper(trim(p_code)), p_kind, p_value, p_plans, p_max_uses, p_expires_at, p_active)
+  on conflict (code) do update set kind = excluded.kind, value = excluded.value, plans = excluded.plans,
+    max_uses = excluded.max_uses, expires_at = excluded.expires_at, active = excluded.active;
+  insert into public.onedesk_admin_log (action, details)
+  values ('Coupon saved', jsonb_build_object('code', upper(trim(p_code)), 'kind', p_kind, 'value', p_value, 'active', p_active));
+end;
+$$;
+revoke all on function public.onedesk_admin_save_coupon(text, text, integer, text[], integer, timestamptz, boolean) from public, anon;
+grant execute on function public.onedesk_admin_save_coupon(text, text, integer, text[], integer, timestamptz, boolean) to authenticated;
+
+create or replace function public.onedesk_admin_delete_coupon(p_code text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.onedesk_admin_only();
+  delete from public.onedesk_coupons where code = p_code;
+  insert into public.onedesk_admin_log (action, details) values ('Coupon deleted', jsonb_build_object('code', p_code));
+end;
+$$;
+revoke all on function public.onedesk_admin_delete_coupon(text) from public, anon;
+grant execute on function public.onedesk_admin_delete_coupon(text) to authenticated;
+
+create or replace function public.onedesk_admin_save_announcement(p_id bigint, p_message text, p_link text, p_audience text, p_active boolean)
+returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.onedesk_admin_only();
+  if p_id is null then
+    insert into public.onedesk_announcements (message, link, audience, active) values (trim(p_message), nullif(trim(p_link), ''), p_audience, p_active);
+  else
+    update public.onedesk_announcements set message = trim(p_message), link = nullif(trim(p_link), ''), audience = p_audience, active = p_active where id = p_id;
+  end if;
+  insert into public.onedesk_admin_log (action, details)
+  values (case when p_id is null then 'Announcement added' else 'Announcement changed' end, jsonb_build_object('message', left(p_message, 80), 'audience', p_audience, 'active', p_active));
+end;
+$$;
+revoke all on function public.onedesk_admin_save_announcement(bigint, text, text, text, boolean) from public, anon;
+grant execute on function public.onedesk_admin_save_announcement(bigint, text, text, text, boolean) to authenticated;
+
+create or replace function public.onedesk_admin_delete_announcement(p_id bigint) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.onedesk_admin_only();
+  delete from public.onedesk_announcements where id = p_id;
+  insert into public.onedesk_admin_log (action, details) values ('Announcement deleted', jsonb_build_object('id', p_id));
+end;
+$$;
+revoke all on function public.onedesk_admin_delete_announcement(bigint) from public, anon;
+grant execute on function public.onedesk_admin_delete_announcement(bigint) to authenticated;
+
+create or replace function public.onedesk_admin_activity() returns setof public.onedesk_admin_log
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.onedesk_admin_only();
+  return query select * from public.onedesk_admin_log order by at desc limit 200;
+end;
+$$;
+revoke all on function public.onedesk_admin_activity() from public, anon;
+grant execute on function public.onedesk_admin_activity() to authenticated;

@@ -9,7 +9,7 @@ import { SheetSwitches } from '../components/modules/SheetSwitches';
 import { SignInForm } from '../components/sync/SignInForm';
 import { useSyncState } from '../components/sync/SyncPanel';
 import { usePremium } from '../premium/usePremium';
-import { refreshPremium } from '../premium/premiumService';
+import { isUnlocked, refreshPremium } from '../premium/premiumService';
 import ClaimData from '../pages/ClaimData';
 import { setHomePage, signOutAndClear, startSync } from '../sync/syncService';
 import { dropAddedStatus } from '../services/addedStatusCleanup';
@@ -258,7 +258,7 @@ function SignedIn() {
     );
   if (!sync.lastSyncedAt) return <Card title="Onedesk" lead="Getting your modules…" />;
   if (premium.loading) return <Card title="Onedesk" lead="Opening…" />;
-  if (!premium.premium)
+  if (!isUnlocked('excel', premium))
     return (
       <Card title="Onedesk for Excel" lead="Linking workbooks to your tables is part of Onedesk Premium.">
         <p className="hint">

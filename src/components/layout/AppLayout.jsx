@@ -16,18 +16,20 @@ import { MobileNav } from './MobileNav';
 import { openManual } from '../../utils/links';
 import { PremiumBadge, UpgradeHost } from '../../premium/PremiumUI';
 import { usePremium } from '../../premium/usePremium';
+import { AnnouncementBar, BlockedScreen } from '../../premium/AccountNotices';
+import { isUnlocked } from '../../premium/premiumService';
 import { SignOutDialogs, useSyncState } from '../sync/SyncPanel';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/tasks', label: 'My Tasks', icon: ListTodo },
   { to: '/notes', label: 'Notes', icon: NotebookPen },
-  { to: '/meetings', label: 'Meetings', icon: Users, premium: true },
+  { to: '/meetings', label: 'Meetings', icon: Users, feature: 'meetings' },
   { to: '/modules', label: 'Modules', icon: Table2 },
   { to: '/passwords', label: 'Passwords', icon: KeyRound },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
   { to: '/reminders', label: 'Reminders', icon: AlarmClock },
-  { to: '/tickets', label: 'Tickets', icon: Ticket, premium: true },
+  { to: '/tickets', label: 'Tickets', icon: Ticket, feature: 'tickets' },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -116,7 +118,7 @@ export function AppLayout() {
         </div>
 
         <nav className="sidebar__nav">
-          {nav.map(({ to, label, icon: Icon, end, premium: needsPremium }) => (
+          {nav.map(({ to, label, icon: Icon, end, feature }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('nav-link', isActive && 'is-active', closed && 'tip tip--right')} {...named(label)} aria-keyshortcuts={keys[ID_OF[to]] || undefined}>
               <Icon size={18} aria-hidden />
               <span className="nav-link__label">{label}</span>
@@ -125,7 +127,7 @@ export function AppLayout() {
                   {openToday}
                 </span>
               )}
-              {needsPremium && !premium.premium && <PremiumBadge compact />}
+              {feature && !isUnlocked(feature, premium) && <PremiumBadge compact />}
               <Key name={keys[ID_OF[to]]} />
             </NavLink>
           ))}
@@ -169,11 +171,12 @@ export function AppLayout() {
       </aside>
 
       <main id="main" className="main" tabIndex={-1}>
-        <Outlet />
+        <AnnouncementBar />
+        {premium.blocked ? <BlockedScreen /> : <Outlet />}
         <UpgradeHost />
       </main>
 
-      <MobileNav items={nav} premium={premium.premium} onAdd={() => openQuickAdd('task')} />
+      <MobileNav items={nav} isLocked={(feature) => !!feature && !isUnlocked(feature, premium)} onAdd={() => openQuickAdd('task')} />
     </div>
   );
 }

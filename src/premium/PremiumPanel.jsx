@@ -5,7 +5,7 @@ import { Panel } from '../components/ui/misc';
 import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useToast } from '../context/ToastContext';
-import { cancelPremium } from './premiumService';
+import { PREMIUM_FEATURES, cancelPremium } from './premiumService';
 import { openUpgrade, usePremium } from './usePremium';
 
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
@@ -20,11 +20,16 @@ export function PremiumPanel() {
 
   let line;
   if (p.admin) line = 'You are the admin: Premium is always on for this account.';
+  else if (p.status === 'trial' && p.premium) line = `Free trial of Premium until ${day(p.currentEnd)}.`;
+  else if (p.status === 'granted' && p.plan === 'coupon' && p.premium) line = `Premium from a code, until ${day(p.currentEnd)}.`;
   else if (p.status === 'granted' && p.premium) line = p.currentEnd ? `Premium, given by the admin, until ${day(p.currentEnd)}.` : 'Premium, given by the admin.';
   else if (p.status === 'active' && p.premium) line = `Premium (${p.plan === 'yearly' ? 'yearly' : 'monthly'}).${p.currentEnd ? ` Renews on ${day(p.currentEnd)}.` : ''}`;
   else if (p.status === 'cancelling' && p.premium) line = `Premium until ${day(p.currentEnd)}. It won't renew.`;
   else if (p.status === 'pending') line = 'Payment not finished. Start again whenever you like.';
-  else line = 'Free plan. Meetings, Tickets and the Excel features need Premium.';
+  else {
+    const names = Object.keys(PREMIUM_FEATURES).filter((k) => (p.locked || []).includes(k)).map((k) => (k === 'excel' ? 'the Excel features' : PREMIUM_FEATURES[k].title));
+    line = names.length ? `Free plan. ${names.join(', ').replace(/, ([^,]*)$/, ' and $1')} need${names.length === 1 && names[0] !== 'the Excel features' ? 's' : ''} Premium.` : 'Free plan. Everything in Onedesk is free right now.';
+  }
 
   const stop = async () => {
     setBusy(true);

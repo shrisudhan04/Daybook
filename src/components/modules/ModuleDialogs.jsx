@@ -17,7 +17,7 @@ import { updateSettings } from '../../services/settingsService';
 import { platform } from '../../platform/alerts';
 import { openLink } from '../../platform/files';
 import { EXCEL_PANEL_URL } from './ExcelLinkBar';
-import { requirePremium, usePremium } from '../../premium/usePremium';
+import { requirePremium, useUnlocked } from '../../premium/usePremium';
 
 /** Table kinds that link to Excel: Premium only. */
 const EXCEL_KINDS = ['online', 'file'];
@@ -243,7 +243,7 @@ export function NewTableDialog({ moduleId, onClose, onAdded }) {
   const online = kind === 'link';
   const linked = kind === 'file';
   const cloud = kind === 'online';
-  const { premium } = usePremium();
+  const premium = useUnlocked('excel');
   const kinds = (canLinkExcel() ? [...TABLE_KINDS, { value: 'file', label: 'Excel file on this PC' }] : TABLE_KINDS).map((k) =>
     premium || !EXCEL_KINDS.includes(k.value) ? k : { ...k, label: `${k.label} (Premium)` },
   );

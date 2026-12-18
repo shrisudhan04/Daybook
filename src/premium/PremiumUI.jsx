@@ -6,7 +6,7 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { useToast } from '../context/ToastContext';
 import { cx } from '../utils/cx';
 import { SITE_URL } from '../utils/links';
-import { PREMIUM_FEATURES, buyPremium, formatPrice, loadPlans } from './premiumService';
+import { PREMIUM_FEATURES, buyPremium, checkCoupon, discounted, formatPrice, isUnlocked, loadPlans, redeemCoupon } from './premiumService';
 import { closeUpgrade, openUpgrade, usePremium, useUpgradeRequest } from './usePremium';
 
 const ICONS = { meetings: Users, tickets: Ticket, excel: FileSpreadsheet };
@@ -24,7 +24,7 @@ export function PremiumBadge({ compact = false }) {
 /** Stands in for a premium page (Meetings, Tickets) until the account has premium. */
 export function PremiumGate({ feature, children }) {
   const premium = usePremium();
-  if (premium.premium) return children;
+  if (isUnlocked(feature, premium)) return children;
   if (premium.loading) return <div className="page page--loading" aria-busy="true" />;
   const f = PREMIUM_FEATURES[feature];
   const Icon = ICONS[feature] || Sparkles;
@@ -60,6 +60,10 @@ function UpgradeDialog({ feature, onClose }) {
   const [error, setError] = useState('');
   const [chosen, setChosen] = useState('yearly');
   const [busy, setBusy] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const [coupon, setCoupon] = useState(null); // a percent coupon that applies
+  const [codeBusy, setCodeBusy] = useState(false);
 
   useEffect(() => {
     loadPlans()
@@ -78,12 +82,14 @@ function UpgradeDialog({ feature, onClose }) {
   const monthly = plans?.find((p) => p.id === 'monthly');
   const yearly = plans?.find((p) => p.id === 'yearly');
   const saving = monthly && yearly ? Math.round((1 - yearly.amount / (monthly.amount * 12)) * 100) : 0;
+  const priceOf = (p) => (coupon && coupon.plans.includes(p.id) ? discounted(p.amount, coupon.value) : p.amount);
 
   const buy = async () => {
     setBusy(true);
     setError('');
     try {
-      if (await buyPremium(chosen)) toast.success('Welcome to Premium. Everything is unlocked.');
+      const code = coupon && coupon.plans.includes(chosen) ? coupon.code : null;
+      if (await buyPremium(chosen, code)) toast.success('Welcome to Premium. Everything is unlocked.');
     } catch (e) {
       setError(e.message);
     } finally {
@@ -91,7 +97,30 @@ function UpgradeDialog({ feature, onClose }) {
     }
   };
 
-  const order = feature ? [feature, ...Object.keys(PREMIUM_FEATURES).filter((k) => k !== feature)] : Object.keys(PREMIUM_FEATURES);
+  const apply = async (e) => {
+    e.preventDefault();
+    if (!code.trim()) return;
+    setCodeBusy(true);
+    setError('');
+    try {
+      const c = await checkCoupon(code);
+      if (c.kind === 'months') {
+        const { until } = await redeemCoupon(code);
+        toast.success(`Code applied: Premium until ${new Date(until).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}.`);
+      } else {
+        setCoupon(c);
+        if (!c.plans.includes(chosen) && c.plans[0]) setChosen(c.plans[0]);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCodeBusy(false);
+    }
+  };
+
+  // Only the features that need Premium now (the admin chooses them), the one asked for first.
+  const locked = Object.keys(PREMIUM_FEATURES).filter((k) => (premium.locked || []).includes(k));
+  const order = feature && locked.includes(feature) ? [feature, ...locked.filter((k) => k !== feature)] : locked;
   return (
     <Modal title="Onedesk Premium" size="md" hideHeader onRequestClose={onClose} className="upgrade">
       <div className="upgrade__head">
@@ -99,7 +128,7 @@ function UpgradeDialog({ feature, onClose }) {
           <Crown size={22} aria-hidden />
         </span>
         <h2>Onedesk Premium</h2>
-        <p>{feature ? `${PREMIUM_FEATURES[feature].title} needs Premium.` : 'Unlock everything Onedesk can do.'}</p>
+        <p>{feature && PREMIUM_FEATURES[feature] ? `${PREMIUM_FEATURES[feature].title} needs Premium.` : 'Unlock everything Onedesk can do.'}</p>
       </div>
       <ul className="upgrade__features">
         {order.map((k) => {
@@ -119,29 +148,56 @@ function UpgradeDialog({ feature, onClose }) {
       {plans && plans.length === 0 && <p className="hint">Premium isn't on sale right now.</p>}
       {plans && plans.length > 0 && (
         <div className="upgrade__plans" role="radiogroup" aria-label="Plan">
-          {plans.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              role="radio"
-              aria-checked={chosen === p.id}
-              className={cx('upgrade__plan', chosen === p.id && 'is-chosen')}
-              onClick={() => setChosen(p.id)}
-            >
-              <span className="upgrade__plan-name">
-                {p.name}
-                {p.id === 'yearly' && saving > 0 && <em>Save {saving}%</em>}
-              </span>
-              <span className="upgrade__price">
-                {formatPrice(p.amount, p.currency)}
-                <small>/{p.id === 'yearly' ? 'year' : 'month'}</small>
-              </span>
-              {p.id === 'yearly' && <span className="hint">about {formatPrice(Math.round(p.amount / 1200) * 100, p.currency)} a month</span>}
-              <Check size={16} className="upgrade__tick" aria-hidden />
-            </button>
-          ))}
+          {plans.map((p) => {
+            const price = priceOf(p);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="radio"
+                aria-checked={chosen === p.id}
+                className={cx('upgrade__plan', chosen === p.id && 'is-chosen')}
+                onClick={() => setChosen(p.id)}
+              >
+                <span className="upgrade__plan-name">
+                  {p.name}
+                  {price !== p.amount ? <em>{coupon.value}% off</em> : p.id === 'yearly' && saving > 0 && <em>Save {saving}%</em>}
+                </span>
+                <span className="upgrade__price">
+                  {price !== p.amount && <s className="upgrade__was">{formatPrice(p.amount, p.currency)}</s>}
+                  {formatPrice(price, p.currency)}
+                  <small>/{p.id === 'yearly' ? 'year' : 'month'}</small>
+                </span>
+                {p.id === 'yearly' && <span className="hint">about {formatPrice(Math.round(price / 1200) * 100, p.currency)} a month</span>}
+                <Check size={16} className="upgrade__tick" aria-hidden />
+              </button>
+            );
+          })}
         </div>
       )}
+      {plans?.length > 0 &&
+        (codeOpen ? (
+          <form className="upgrade__code" onSubmit={apply}>
+            <input
+              className="input"
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              placeholder="Code"
+              aria-label="Code"
+              autoFocus
+              autoCapitalize="characters"
+              spellCheck={false}
+            />
+            <Button type="submit" size="sm" disabled={codeBusy || !code.trim()}>
+              {codeBusy ? 'Checking…' : 'Apply'}
+            </Button>
+            {coupon && <span className="upgrade__applied">{coupon.code}: {coupon.value}% off for as long as you stay subscribed</span>}
+          </form>
+        ) : (
+          <button type="button" className="upgrade__code-link" onClick={() => setCodeOpen(true)}>
+            Have a code?
+          </button>
+        ))}
       {error && (
         <p className="upgrade__error" role="alert">
           {error}

@@ -8,6 +8,7 @@
  */
 import { syncConfigured, supabase } from '../sync/supabase';
 import { getSyncState, subscribeSync } from '../sync/syncService';
+import { platform } from '../platform/alerts';
 
 /** What premium unlocks, for the locked pages and the upgrade pop-up. */
 export const PREMIUM_FEATURES = {
@@ -17,15 +18,19 @@ export const PREMIUM_FEATURES = {
 };
 
 const CACHE = 'onedesk-premium';
-const open = { loading: false, premium: true, admin: false, status: null, plan: null, currentEnd: null, error: null };
+/** The features that need Premium until the admin changes it (Admin › Offers). */
+export const DEFAULT_LOCKED = ['meetings', 'tickets', 'excel'];
+const open = { loading: false, premium: true, admin: false, status: null, plan: null, currentEnd: null, locked: [], blocked: false, error: null };
 
-let state = syncConfigured ? { ...open, premium: false, loading: true } : open;
+let state = syncConfigured ? { ...open, premium: false, loading: true, locked: DEFAULT_LOCKED } : open;
 const subscribers = new Set();
 function set(patch) {
   state = { ...state, ...patch };
   subscribers.forEach((fn) => fn());
 }
 export const getPremiumState = () => state;
+/** True when this account can use a feature: Premium, or the feature isn't one that needs it. */
+export const isUnlocked = (feature, st = state) => st.premium || !(st.locked || []).includes(feature);
 export function subscribePremium(fn) {
   subscribers.add(fn);
   return () => subscribers.delete(fn);
@@ -45,10 +50,11 @@ export async function refreshPremium() {
   if (!syncConfigured) return state;
   const user = getSyncState().user;
   if (!user) {
-    set({ ...open, premium: false, loading: false });
+    set({ ...open, premium: false, loading: false, locked: DEFAULT_LOCKED });
     return state;
   }
   const { data, error } = await supabase().rpc('onedesk_my_premium');
+  touchDevice();
   if (error) {
     // The cloud has no premium yet (supabase/schema.sql's premium part not run): everything stays open, as before.
     if (error.code === 'PGRST202' || /could not find the function/i.test(error.message || '')) {
@@ -56,7 +62,7 @@ export async function refreshPremium() {
       return state;
     }
     // Offline: keep what this device last knew.
-    set({ ...(cached(user.id) || { premium: false, admin: false }), loading: false, error: error.message });
+    set({ ...(cached(user.id) || { premium: false, admin: false, locked: DEFAULT_LOCKED }), loading: false, error: error.message });
     return state;
   }
   const value = {
@@ -65,15 +71,28 @@ export async function refreshPremium() {
     status: data?.status ?? null,
     plan: data?.plan ?? null,
     currentEnd: data?.current_end ?? null,
+    locked: Array.isArray(data?.locked) ? data.locked : DEFAULT_LOCKED,
+    blocked: !!data?.blocked,
   };
   localStorage.setItem(CACHE, JSON.stringify({ userId: user.id, value }));
   set({ ...value, loading: false, error: null });
   return state;
 }
 
-/** Calls the premium server function. */
-async function call(body) {
-  const { data, error } = await supabase().functions.invoke('premium', { body });
+// Which kinds of device this account uses (web, Windows, Android), for the admin; once per start.
+let touched = false;
+function touchDevice() {
+  if (touched) return;
+  touched = true;
+  const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '';
+  Promise.resolve()
+    .then(() => supabase().rpc('onedesk_touch_device', { p_platform: ['web', 'electron', 'android', 'ios'].includes(platform) ? platform : 'web', p_version: version }))
+    .catch(() => {});
+}
+
+/** Calls a server function (premium or admin). */
+async function call(body, name = 'premium') {
+  const { data, error } = await supabase().functions.invoke(name, { body });
   if (error) {
     let message = error.message;
     try {
@@ -108,9 +127,9 @@ const loadCheckout = () =>
 /**
  * Opens Razorpay's checkout for a plan. Resolves true once paid and confirmed, false if closed without paying.
  */
-export async function buyPremium(planId) {
+export async function buyPremium(planId, coupon = null) {
   const user = getSyncState().user;
-  const [started] = await Promise.all([call({ action: 'subscribe', plan: planId }), loadCheckout()]);
+  const [started] = await Promise.all([call({ action: 'subscribe', plan: planId, coupon }), loadCheckout()]);
   // The last checkout went through after all (UPI can confirm late): Premium is on, nothing more to pay.
   if (started.already) {
     await refreshPremium();
@@ -147,7 +166,58 @@ export async function cancelPremium() {
   return refreshPremium();
 }
 
+// ── Coupons and announcements ──────────────────────────────────────────────────
+
+const rpc = async (name, args) => {
+  const { data, error } = await supabase().rpc(name, args);
+  if (error) throw new Error(error.message);
+  return data;
+};
+
+/** What a coupon gives: { code, kind: 'percent' | 'months', value, plans }, or throws why not. */
+export const checkCoupon = (code) => rpc('onedesk_check_coupon', { p_code: code.trim() });
+
+/** A free-months coupon: turns Premium on. */
+export async function redeemCoupon(code) {
+  const result = await rpc('onedesk_redeem_coupon', { p_code: code.trim() });
+  await refreshPremium();
+  return result;
+}
+
+/** A price after a percent coupon, as the server works it out. */
+export const discounted = (amount, percent) => Math.max(100, Math.round((amount * (100 - percent)) / 100));
+
+/** The announcements for this account (the admin writes them). */
+export async function loadAnnouncements() {
+  if (!syncConfigured || !getSyncState().user) return [];
+  const { data, error } = await supabase().rpc('onedesk_my_announcements');
+  return error ? [] : data || [];
+}
+
 // ── Admin ──────────────────────────────────────────────────────────────────────
+
+export const adminSummary = () => rpc('onedesk_admin_summary');
+export const adminAccount = (userId) => rpc('onedesk_admin_account', { target: userId });
+export const adminSettings = () => rpc('onedesk_admin_settings');
+export const adminActivity = () => rpc('onedesk_admin_activity');
+export const adminSaveSettings = (trialDays, premiumFeatures) =>
+  rpc('onedesk_admin_save_settings', { p_trial_days: trialDays, p_premium_features: premiumFeatures });
+export const adminSaveCoupon = (c) =>
+  rpc('onedesk_admin_save_coupon', {
+    p_code: c.code,
+    p_kind: c.kind,
+    p_value: c.value,
+    p_plans: c.plans,
+    p_max_uses: c.max_uses ?? null,
+    p_expires_at: c.expires_at ?? null,
+    p_active: c.active,
+  });
+export const adminDeleteCoupon = (code) => rpc('onedesk_admin_delete_coupon', { p_code: code });
+export const adminSaveAnnouncement = (a) =>
+  rpc('onedesk_admin_save_announcement', { p_id: a.id ?? null, p_message: a.message, p_link: a.link || '', p_audience: a.audience, p_active: a.active });
+export const adminDeleteAnnouncement = (id) => rpc('onedesk_admin_delete_announcement', { p_id: id });
+/** Razorpay and account actions: payments, refund, cancel_subscription, block, unblock, delete_account. */
+export const adminAction = (action, body = {}) => call({ action, ...body }, 'admin');
 
 export async function adminAccounts() {
   const { data, error } = await supabase().rpc('onedesk_admin_accounts');

@@ -1,5 +1,5 @@
 // Onedesk premium, called by the app (signed in): start a subscription, confirm the payment, or stop renewing.
-//   { action: 'subscribe', plan: 'monthly' | 'yearly' } → { subscription_id, key_id }
+//   { action: 'subscribe', plan: 'monthly' | 'yearly', coupon?: 'CODE' } → { subscription_id, key_id, amount }
 //   { action: 'verify', razorpay_payment_id, razorpay_subscription_id, razorpay_signature } → { status }
 //   { action: 'cancel' } → { status }  (premium stays until the paid period ends)
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -42,22 +42,48 @@ Deno.serve(async (req) => {
       if (planError) throw new Error(planError.message);
       if (!plan?.active) return json({ error: 'This plan is not offered right now.' }, 400);
 
-      // A Razorpay plan per price: when the admin changes the price, the next subscription gets a new plan.
-      let planId = plan.razorpay_plan_id;
-      if (!planId || plan.razorpay_plan_amount !== plan.amount) {
+      // A discount coupon lowers the price for as long as the subscription lasts.
+      let amount = plan.amount;
+      let coupon: string | null = null;
+      if (body.coupon) {
+        const code = String(body.coupon).trim().toUpperCase();
+        const { data: c } = await db.from('onedesk_coupons').select('*').eq('code', code).maybeSingle();
+        const { data: usedBefore } = await db.from('onedesk_coupon_uses').select('code').eq('code', code).eq('user_id', user.id).maybeSingle();
+        const problem = !c || !c.active
+          ? "This code doesn't exist."
+          : c.kind !== 'percent'
+            ? 'This code gives free months: apply it without paying.'
+            : c.expires_at && new Date(c.expires_at) < new Date()
+              ? 'This code has expired.'
+              : c.max_uses !== null && c.used >= c.max_uses
+                ? 'This code has been used up.'
+                : usedBefore
+                  ? 'You have already used this code.'
+                  : !c.plans.includes(id)
+                    ? `This code isn't for the ${id} plan.`
+                    : null;
+        if (problem) return json({ error: problem }, 400);
+        amount = Math.max(100, Math.round((plan.amount * (100 - c.value)) / 100));
+        coupon = code;
+      }
+
+      // One Razorpay plan per period and price, made the first time it is needed.
+      const { data: known } = await db.from('onedesk_rzp_plans').select('plan_id').eq('period', id).eq('amount', amount).maybeSingle();
+      let planId = known?.plan_id;
+      if (!planId) {
         const made = await razorpay('/plans', {
           period: PERIOD[id].period,
           interval: 1,
-          item: { name: `Onedesk Premium (${plan.name})`, amount: plan.amount, currency: plan.currency },
+          item: { name: `Onedesk Premium (${plan.name})`, amount, currency: plan.currency },
         });
         planId = made.id;
-        await db.from('onedesk_plans').update({ razorpay_plan_id: planId, razorpay_plan_amount: plan.amount }).eq('id', id);
+        await db.from('onedesk_rzp_plans').upsert({ period: id, amount, plan_id: planId });
       }
       const sub = await razorpay('/subscriptions', {
         plan_id: planId,
         total_count: PERIOD[id].count,
         customer_notify: 1,
-        notes: { user_id: user.id, plan: id, email: user.email ?? '' },
+        notes: { user_id: user.id, plan: id, email: user.email ?? '', coupon: coupon ?? '' },
       });
       const { error } = await db.from('onedesk_premium').upsert({
         user_id: user.id,
@@ -65,10 +91,11 @@ Deno.serve(async (req) => {
         plan: id,
         razorpay_subscription_id: sub.id,
         current_end: null,
+        coupon,
         updated_at: new Date().toISOString(),
       });
       if (error) throw new Error(error.message);
-      return json({ subscription_id: sub.id, key_id: env('RAZORPAY_KEY_ID') });
+      return json({ subscription_id: sub.id, key_id: env('RAZORPAY_KEY_ID'), amount });
     }
 
     if (body.action === 'verify') {
@@ -79,6 +106,14 @@ Deno.serve(async (req) => {
       const sub = await razorpay(`/subscriptions/${subId}`);
       // Paid: premium starts now, even if Razorpay hasn't set the period end yet (the webhook fills it in).
       const status = await recordSubscription(sub, 'active', user.id);
+      // A discount coupon counts as used once its subscription is paid.
+      if (status && mine?.coupon) {
+        const { error: useError } = await db.from('onedesk_coupon_uses').insert({ code: mine.coupon, user_id: user.id });
+        if (!useError) {
+          const { data: c } = await db.from('onedesk_coupons').select('used').eq('code', mine.coupon).maybeSingle();
+          if (c) await db.from('onedesk_coupons').update({ used: c.used + 1 }).eq('code', mine.coupon);
+        }
+      }
       return json({ status });
     }
 

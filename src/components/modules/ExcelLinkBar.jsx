@@ -8,7 +8,7 @@ import { updateNote } from '../../services/noteService';
 import { useToast } from '../../context/ToastContext';
 import { thisDevice } from '../../services/documentService';
 import { PremiumBadge } from '../../premium/PremiumUI';
-import { openUpgrade, usePremium } from '../../premium/usePremium';
+import { openUpgrade, useUnlocked } from '../../premium/usePremium';
 import { check, findOnThisPc, onlineLink, pathOnThisPc, unlinkExcel } from '../../services/excelLinkService';
 
 const desktopExcel = typeof window !== 'undefined' ? window.daybookDesktop?.excel : undefined;
@@ -215,8 +215,8 @@ function PanelBar({ entry }) {
 
 /** Above a table linked to an Excel file: which file, whether they match, and a way to unlink. */
 export function ExcelLinkBar({ entry }) {
-  const { premium } = usePremium();
-  if (!premium)
+  const unlocked = useUnlocked('excel');
+  if (!unlocked)
     return (
       <div className="excel-bar excel-locked">
         <PremiumBadge />
