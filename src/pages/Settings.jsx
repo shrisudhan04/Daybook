@@ -35,6 +35,8 @@ import { Modal } from '../components/ui/Modal';
 import { REMINDER_PRESETS } from '../utils/taskLogic';
 import { WAKE_PHRASE } from '../utils/voice';
 import { SyncPanel } from '../components/sync/SyncPanel';
+import { PremiumPanel } from '../premium/PremiumPanel';
+import { syncConfigured } from '../sync/supabase';
 import { PhoneApp } from '../components/settings/PhoneApp';
 import { hasHomeScreen, pinWidget } from '../platform/home';
 import { RELEASES_PAGE } from '../platform/updates';
@@ -332,6 +334,7 @@ export default function Settings() {
         </Panel>
 
         <SyncPanel />
+        {syncConfigured && <PremiumPanel />}
 
         {platform === 'electron' && <PhoneApp />}
 

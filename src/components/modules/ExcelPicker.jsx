@@ -5,6 +5,8 @@ import { cx, plural } from '../../utils/cx';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Select } from '../ui/Select';
+import { PremiumBadge } from '../../premium/PremiumUI';
+import { openUpgrade, usePremium } from '../../premium/usePremium';
 
 const TYPES = '.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const PREVIEW_ROWS = 6;
@@ -67,7 +69,29 @@ export const tableCount = (excel) => excel?.sheets.filter((s) => s.include && s.
  * Choose Excel files, then check the tables found in them before anything is saved.
  * With `single`, the title of a table, you choose one file and one sheet of it instead.
  */
-export function ExcelPicker({ value, onChange, single, label = single ? 'Excel file' : 'Excel files' }) {
+export function ExcelPicker(props) {
+  const { premium } = usePremium();
+  if (!premium) return <ExcelLocked label={props.label ?? (props.single ? 'Excel file' : 'Excel files')} />;
+  return <ExcelPickerOpen {...props} />;
+}
+
+/** For a free account: where the Excel drop box would be. */
+function ExcelLocked({ label }) {
+  return (
+    <div className="excel">
+      <span className="field__label">{label}</span>
+      <div className="excel-locked">
+        <PremiumBadge />
+        <span>Importing Excel files is part of Premium.</span>
+        <Button size="sm" onClick={() => openUpgrade('excel')}>
+          Get Premium
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ExcelPickerOpen({ value, onChange, single, label = single ? 'Excel file' : 'Excel files' }) {
   const input = useRef(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

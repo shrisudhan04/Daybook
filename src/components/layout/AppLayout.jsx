@@ -1,8 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AlarmClock, BookOpen, CalendarDays, KeyRound, LayoutDashboard, ListTodo, LogOut, Mic, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, StickyNote, Sun, Table2, Ticket, Users,
-} from 'lucide-react';
+  AlarmClock, BookOpen, CalendarDays, KeyRound, LayoutDashboard, ListTodo, LogOut, Mic, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, StickyNote, Sun, Table2, Ticket, Users, ShieldCheck } from 'lucide-react';
 import { WAKE_PHRASE } from '../../utils/voice';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useClock } from '../../context/ClockContext';
@@ -15,18 +14,20 @@ import { MENU_SHORTCUTS, menuKeys } from '../../utils/shortcuts';
 import { IconButton } from '../ui/Button';
 import { MobileNav } from './MobileNav';
 import { openManual } from '../../utils/links';
+import { PremiumBadge, UpgradeHost } from '../../premium/PremiumUI';
+import { usePremium } from '../../premium/usePremium';
 import { SignOutDialogs, useSyncState } from '../sync/SyncPanel';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/tasks', label: 'My Tasks', icon: ListTodo },
   { to: '/notes', label: 'Notes', icon: NotebookPen },
-  { to: '/meetings', label: 'Meetings', icon: Users },
+  { to: '/meetings', label: 'Meetings', icon: Users, premium: true },
   { to: '/modules', label: 'Modules', icon: Table2 },
   { to: '/passwords', label: 'Passwords', icon: KeyRound },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
   { to: '/reminders', label: 'Reminders', icon: AlarmClock },
-  { to: '/tickets', label: 'Tickets', icon: Ticket },
+  { to: '/tickets', label: 'Tickets', icon: Ticket, premium: true },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -47,6 +48,7 @@ const TITLES = {
   '/tickets': 'Tickets',
   '/history': 'History',
   '/settings': 'Settings',
+  '/admin': 'Admin',
 };
 
 export function AppLayout() {
@@ -55,6 +57,8 @@ export function AppLayout() {
   const { pathname } = useLocation();
   const { closed, toggle } = useSidebar();
   const sync = useSyncState();
+  const premium = usePremium();
+  const nav = premium.admin ? [...NAV, { to: '/admin', label: 'Admin', icon: ShieldCheck }] : NAV;
   const [signingOut, setSigningOut] = useState(false);
   /** With only icons showing, each gets a tooltip. */
   const named = (label) => (closed ? { 'aria-label': label } : {});
@@ -112,7 +116,7 @@ export function AppLayout() {
         </div>
 
         <nav className="sidebar__nav">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
+          {nav.map(({ to, label, icon: Icon, end, premium: needsPremium }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('nav-link', isActive && 'is-active', closed && 'tip tip--right')} {...named(label)} aria-keyshortcuts={keys[ID_OF[to]] || undefined}>
               <Icon size={18} aria-hidden />
               <span className="nav-link__label">{label}</span>
@@ -121,6 +125,7 @@ export function AppLayout() {
                   {openToday}
                 </span>
               )}
+              {needsPremium && !premium.premium && <PremiumBadge compact />}
               <Key name={keys[ID_OF[to]]} />
             </NavLink>
           ))}
@@ -165,9 +170,10 @@ export function AppLayout() {
 
       <main id="main" className="main" tabIndex={-1}>
         <Outlet />
+        <UpgradeHost />
       </main>
 
-      <MobileNav items={NAV} onAdd={() => openQuickAdd('task')} />
+      <MobileNav items={nav} premium={premium.premium} onAdd={() => openQuickAdd('task')} />
     </div>
   );
 }

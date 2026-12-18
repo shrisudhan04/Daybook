@@ -1,0 +1,394 @@
+/* Premium: the badge, locked pages, the upgrade pop-up and the admin page. */
+
+.premium-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px 1px 5px;
+  border-radius: 999px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.premium-badge--compact {
+  padding: 3px;
+  margin-left: auto;
+}
+
+.nav-link .premium-badge--compact + kbd {
+  margin-left: 6px;
+}
+
+.sidebar.is-closed .nav-link .premium-badge--compact,
+.mobile-nav__link .premium-badge--compact {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  margin: 0;
+  padding: 2px;
+}
+
+.mobile-nav__link {
+  position: relative;
+}
+
+/* A locked page */
+.premium-lock {
+  max-width: 460px;
+  margin: var(--space-8, 48px) auto;
+  padding: var(--space-6, 32px) var(--space-5, 24px);
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  animation: welcome-up 320ms var(--ease) both;
+}
+
+.premium-lock h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 560;
+}
+
+.premium-lock p {
+  color: var(--text-2);
+  max-width: 36ch;
+}
+
+.premium-lock__icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.premium-lock__crown {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  padding: 4px;
+  box-sizing: content-box;
+  border-radius: 999px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  border: 2px solid var(--surface);
+}
+
+/* The upgrade pop-up */
+.upgrade .modal__body {
+  padding: var(--space-5, 24px);
+}
+
+.upgrade__head {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-bottom: var(--space-4, 16px);
+}
+
+.upgrade__head h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 560;
+}
+
+.upgrade__head p {
+  color: var(--text-2);
+}
+
+.upgrade__crown {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.upgrade__features {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  margin: 0 0 var(--space-4, 16px);
+  padding: 0;
+}
+
+.upgrade__features li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.upgrade__features li svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.upgrade__features li strong {
+  color: var(--text);
+}
+
+.upgrade__features li.is-asked {
+  background: var(--accent-soft);
+}
+
+.upgrade__plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.upgrade__plan {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 140ms var(--ease), background 140ms var(--ease);
+}
+
+.upgrade__plan:hover {
+  border-color: var(--accent);
+}
+
+.upgrade__plan.is-chosen {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.upgrade__plan-name {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.upgrade__plan-name em {
+  font-style: normal;
+  font-size: var(--text-xs);
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.upgrade__price {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.upgrade__price small {
+  font-family: var(--font-body, inherit);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.upgrade__tick {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  color: var(--accent);
+  opacity: 0;
+  transition: opacity 140ms var(--ease);
+}
+
+.upgrade__plan.is-chosen .upgrade__tick {
+  opacity: 1;
+}
+
+.upgrade__error {
+  margin-top: var(--space-3);
+  color: var(--danger, #c0392b);
+  font-size: var(--text-sm);
+}
+
+.upgrade__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: var(--space-4, 16px);
+}
+
+.upgrade__note {
+  margin-top: 10px;
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .upgrade__actions {
+    flex-direction: column-reverse;
+  }
+
+  .upgrade__actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* The admin page */
+.admin .panel + .panel {
+  margin-top: var(--space-4, 16px);
+}
+
+.admin__plans {
+  display: grid;
+  gap: 10px;
+  margin-top: var(--space-3);
+}
+
+.admin__plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin__plan-name {
+  min-width: 70px;
+  font-weight: 600;
+}
+
+.admin__price {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin__price input,
+.admin__find input {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.admin__price input {
+  width: 110px;
+}
+
+.admin__onsale,
+.admin__until label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+
+.admin__until {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: var(--space-3);
+}
+
+.admin__find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-3);
+  margin-bottom: var(--space-3);
+}
+
+.admin__find input {
+  flex: 1;
+  max-width: 320px;
+}
+
+.admin__accounts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.admin__account {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.admin__who {
+  display: grid;
+  min-width: 0;
+}
+
+.admin__who strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin__status {
+  font-size: var(--text-sm);
+  color: var(--text-3);
+}
+
+.admin__status.is-premium {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .admin__account {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .admin__status {
+    grid-column: 1;
+  }
+
+  .admin__actions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* Excel import box and linked-table bar, for a free account */
+.excel-locked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.excel-locked > span:not(.premium-badge) {
+  flex: 1 1 200px;
+}

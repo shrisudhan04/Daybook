@@ -8,6 +8,8 @@ import { Select } from '../components/ui/Select';
 import { SheetSwitches } from '../components/modules/SheetSwitches';
 import { SignInForm } from '../components/sync/SignInForm';
 import { useSyncState } from '../components/sync/SyncPanel';
+import { usePremium } from '../premium/usePremium';
+import { refreshPremium } from '../premium/premiumService';
 import ClaimData from '../pages/ClaimData';
 import { setHomePage, signOutAndClear, startSync } from '../sync/syncService';
 import { dropAddedStatus } from '../services/addedStatusCleanup';
@@ -245,6 +247,7 @@ function Workbook({ email }) {
 
 function SignedIn() {
   const sync = useSyncState();
+  const premium = usePremium();
   if (!sync.ready) return <Card title="Onedesk" lead="Opening…" />;
   if (sync.claim) return <ClaimData claim={sync.claim} />;
   if (!sync.user)
@@ -254,6 +257,18 @@ function SignedIn() {
       </Card>
     );
   if (!sync.lastSyncedAt) return <Card title="Onedesk" lead="Getting your modules…" />;
+  if (premium.loading) return <Card title="Onedesk" lead="Opening…" />;
+  if (!premium.premium)
+    return (
+      <Card title="Onedesk for Excel" lead="Linking workbooks to your tables is part of Onedesk Premium.">
+        <p className="hint">
+          Get Premium in the Onedesk app, in Settings › Premium, signed in as {sync.user.email}. This panel opens as soon as it is on.
+        </p>
+        <Button size="sm" onClick={() => refreshPremium()}>
+          I have Premium now
+        </Button>
+      </Card>
+    );
   return <Workbook email={sync.user.email} />;
 }
 

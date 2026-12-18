@@ -11,3 +11,6 @@ build/share-file.exe
 .vercel
 
 .vercel
+
+# Supabase CLI local cache (from supabase link)
+supabase/.temp/

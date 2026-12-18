@@ -4,20 +4,22 @@ import { BookOpen, LogOut, Menu, Plus } from 'lucide-react';
 import { cx } from '../../utils/cx';
 import { Popup } from '../ui/Popup';
 import { openManual } from '../../utils/links';
+import { PremiumBadge } from '../../premium/PremiumUI';
 import { SignOutDialogs, useSyncState } from '../sync/SyncPanel';
 
 const IN_BAR = ['/', '/tasks', '/modules'];
 const SHORT = { 'My Tasks': 'Tasks', Dashboard: 'Today' };
 
-const Item = ({ to, label, icon: Icon, end, ...rest }) => (
+const Item = ({ to, label, icon: Icon, end, premium: needsPremium, locked, ...rest }) => (
   <NavLink to={to} end={end} className={({ isActive }) => cx('mobile-nav__link', isActive && 'is-active')} {...rest}>
     <Icon size={22} aria-hidden />
+    {needsPremium && locked && <PremiumBadge compact />}
     <span>{SHORT[label] || label}</span>
   </NavLink>
 );
 
 /** The bottom menu on a phone: three pages, the add button, and the other pages under More, in one row that scrolls sideways. */
-export function MobileNav({ items, onAdd }) {
+export function MobileNav({ items, onAdd, premium = true }) {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const sync = useSyncState();
@@ -80,7 +82,7 @@ export function MobileNav({ items, onAdd }) {
         <Popup anchor={bar} className="more-pages" onClose={close}>
           <nav ref={sheet} aria-label="More pages" className="more-pages__row" onScroll={edges}>
             {others.map((n) => (
-              <Item key={n.to} {...n} onClick={() => setOpen(false)} />
+              <Item key={n.to} {...n} locked={!premium} onClick={() => setOpen(false)} />
             ))}
             <button
               type="button"

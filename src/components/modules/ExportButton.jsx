@@ -5,6 +5,7 @@ import { canShare, safeFileName, saveFile, shareFile } from '../../platform/file
 import { plural } from '../../utils/cx';
 import { IconButton } from '../ui/Button';
 import { usableFilters, viewRows } from '../../utils/tableView';
+import { requirePremium } from '../../premium/usePremium';
 import { withResults } from '../../utils/formulas';
 
 /**
@@ -31,11 +32,12 @@ export function ExportButton({ tables, name, label }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const save = async () => {
+    if (!requirePremium('excel')) return;
     setBusy(true);
     try {
       const { tablesExcelFile } = await import('../../services/excelExport');
       const saved = await saveFile(tablesExcelFile(filteredAll(tables)), `${safeFileName(name)}.xlsx`);
-      if (saved !== false) toast.success(done || (anyFiltered(tables, filteredAll(tables)) ? `Exported ${plural(tables.length, 'table')} to Excel, with their filters applied.` : `Exported ${plural(tables.length, 'table')} to Excel.`));
+      if (saved !== false) toast.success((anyFiltered(tables, filteredAll(tables)) ? `Exported ${plural(tables.length, 'table')} to Excel, with their filters applied.` : `Exported ${plural(tables.length, 'table')} to Excel.`));
     } catch (err) {
       toast.error(`Export failed: ${err.message}`);
     }
@@ -52,6 +54,7 @@ export function ShareExcelButton({ tables, name, label }) {
   const [busy, setBusy] = useState(false);
   if (!canShare()) return null;
   const share = async () => {
+    if (!requirePremium('excel')) return;
     setBusy(true);
     try {
       const { tablesExcelFile } = await import('../../services/excelExport');
@@ -68,15 +71,17 @@ export function ShareExcelButton({ tables, name, label }) {
 export function useExcelActions() {
   const toast = useToast();
   const exportTables = async (tables, name, done) => {
+    if (!requirePremium('excel')) return;
     try {
       const { tablesExcelFile } = await import('../../services/excelExport');
       const saved = await saveFile(tablesExcelFile(filteredAll(tables)), `${safeFileName(name)}.xlsx`);
-      if (saved !== false) toast.success(`Exported ${plural(tables.length, 'table')} to Excel.`);
+      if (saved !== false) toast.success(done || `Exported ${plural(tables.length, 'table')} to Excel.`);
     } catch (err) {
       toast.error(`Export failed: ${err.message}`);
     }
   };
   const shareTables = async (tables, name) => {
+    if (!requirePremium('excel')) return;
     try {
       const { tablesExcelFile } = await import('../../services/excelExport');
       await shareFile(tablesExcelFile(filteredAll(tables)), `${safeFileName(name)}.xlsx`, name);

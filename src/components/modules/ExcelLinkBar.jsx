@@ -7,6 +7,8 @@ import { openLink } from '../../platform/files';
 import { updateNote } from '../../services/noteService';
 import { useToast } from '../../context/ToastContext';
 import { thisDevice } from '../../services/documentService';
+import { PremiumBadge } from '../../premium/PremiumUI';
+import { openUpgrade, usePremium } from '../../premium/usePremium';
 import { check, findOnThisPc, onlineLink, pathOnThisPc, unlinkExcel } from '../../services/excelLinkService';
 
 const desktopExcel = typeof window !== 'undefined' ? window.daybookDesktop?.excel : undefined;
@@ -213,6 +215,17 @@ function PanelBar({ entry }) {
 
 /** Above a table linked to an Excel file: which file, whether they match, and a way to unlink. */
 export function ExcelLinkBar({ entry }) {
+  const { premium } = usePremium();
+  if (!premium)
+    return (
+      <div className="excel-bar excel-locked">
+        <PremiumBadge />
+        <span>This table is linked to Excel. Keeping it in step with the file needs Premium; the rows here stay yours.</span>
+        <Button size="sm" onClick={() => openUpgrade('excel')}>
+          Get Premium
+        </Button>
+      </div>
+    );
   if (entry.excel.addin) return <PanelBar entry={entry} />;
   return entry.excel.online ? <OnlineBar entry={entry} /> : <PcBar entry={entry} />;
 }

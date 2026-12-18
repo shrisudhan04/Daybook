@@ -12,6 +12,7 @@ import ClaimData from './pages/ClaimData';
 import { useSyncState } from './components/sync/SyncPanel';
 
 // The dashboard and task list load first; the rest (including the rich-text editor) load on demand.
+import { PremiumGate } from './premium/PremiumUI';
 const Notes = lazy(() => import('./pages/Notes'));
 const Meetings = lazy(() => import('./pages/Meetings'));
 const Modules = lazy(() => import('./pages/Modules'));
@@ -21,6 +22,7 @@ const Calendar = lazy(() => import('./pages/Calendar'));
 const History = lazy(() => import('./pages/History'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Passwords = lazy(() => import('./pages/Passwords'));
+const Admin = lazy(() => import('./premium/AdminPage'));
 const loading = <div className="page page--loading" aria-busy="true" />;
 const later = (element) => <Suspense fallback={loading}>{element}</Suspense>;
 
@@ -45,14 +47,15 @@ export default function App() {
                 <Route index element={<Dashboard />} />
                 <Route path="tasks" element={<Tasks />} />
                 <Route path="notes" element={later(<Notes />)} />
-                <Route path="meetings" element={later(<Meetings />)} />
+                <Route path="meetings" element={later(<PremiumGate feature="meetings"><Meetings /></PremiumGate>)} />
                 <Route path="modules" element={later(<Modules />)} />
                 <Route path="passwords" element={later(<Passwords />)} />
                 <Route path="calendar" element={later(<Calendar />)} />
                 <Route path="reminders" element={later(<Reminders />)} />
-                <Route path="tickets" element={later(<Tickets />)} />
+                <Route path="tickets" element={later(<PremiumGate feature="tickets"><Tickets /></PremiumGate>)} />
                 <Route path="history" element={later(<History />)} />
                 <Route path="settings" element={later(<Settings />)} />
+                <Route path="admin" element={later(<Admin />)} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>
