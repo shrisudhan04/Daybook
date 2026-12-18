@@ -798,8 +798,58 @@
   background: var(--text);
   color: var(--surface);
   box-shadow: 0 10px 30px rgb(0 0 0 / 22%);
-  transform: translateX(-50%);
+  translate: -50% 0;
   animation: welcome-up 240ms var(--ease) both;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.pick-bar.is-dragging {
+  cursor: grabbing;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 30%);
+}
+
+.pick-bar.is-small {
+  width: auto;
+  padding: 6px;
+  gap: 6px;
+}
+
+.pick-bar__count {
+  padding-right: 4px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pick-bar__grip,
+.pick-bar__fold {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 30px;
+  margin-left: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  opacity: 0.6;
+  cursor: grab;
+}
+
+.pick-bar__fold {
+  margin: 0;
+  cursor: pointer;
+}
+
+.pick-bar__grip:hover,
+.pick-bar__fold:hover,
+.pick-bar__grip:focus-visible {
+  opacity: 1;
+  background: color-mix(in srgb, var(--surface) 14%, transparent);
 }
 
 .pick-bar p {
@@ -855,12 +905,15 @@
 }
 
 @media (max-width: 760px) {
-  .pick-bar {
+  .pick-bar:not(.is-placed) {
     bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pick-bar:not(.is-small) {
     flex-wrap: wrap;
   }
 
-  .pick-bar p {
-    flex-basis: calc(100% - 40px);
+  .pick-bar:not(.is-small) p {
+    flex-basis: calc(100% - 100px);
   }
 }

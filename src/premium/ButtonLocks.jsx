@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { Crown, MousePointerClick, Pause, Play, X } from "lucide-react";
+import { useEffect, useRef, useState } from 'react';
+import { Crown, GripVertical, Maximize2, Minimize2, MousePointerClick, Pause, Play, X } from 'lucide-react';
+import { cx } from '../utils/cx';
 import { useToast } from "../context/ToastContext";
 import { adminLockButton } from "./premiumService";
 import { openUpgrade, usePremium } from "./usePremium";
@@ -262,50 +263,130 @@ export function ButtonLocks() {
   return (
     <>
       {layer}
-      <div
-        className="pick-bar"
-        role="region"
-        aria-label="Choosing Premium buttons"
-      >
-        <span className="pick-bar__icon">
-          {paused ? (
-            <Pause size={16} aria-hidden />
-          ) : (
-            <MousePointerClick size={16} aria-hidden />
-          )}
-        </span>
-        <p>
-          {paused ? (
-            "Paused: use Onedesk as normal to reach another page."
-          ) : (
-            <>
-              Click any button to make it need Premium{" "}
-              <Crown size={13} aria-hidden /> or free again.
-            </>
-          )}
-          <span className="hint"> {locked.length} locked</span>
-        </p>
-        <button
-          type="button"
-          className="pick-bar__btn"
-          onClick={() => setPaused((p) => !p)}
-        >
-          {paused ? (
-            <Play size={14} aria-hidden />
-          ) : (
-            <Pause size={14} aria-hidden />
-          )}{" "}
-          {paused ? "Pick" : "Pause"}
-        </button>
-        <button
-          type="button"
-          className="pick-bar__btn pick-bar__btn--done"
-          onClick={stopPicking}
-          aria-label="Stop choosing buttons"
-        >
-          <X size={14} aria-hidden /> Finish
-        </button>
-      </div>
+      <PickBar paused={paused} count={locked.length} onPause={() => setPaused((p) => !p)} onFinish={stopPicking} />
     </>
+  );
+}
+
+const PLACE = 'onedesk-pick-bar-place';
+const keepInside = ({ x, y }, el) => {
+  const w = el?.offsetWidth || 300;
+  const h = el?.offsetHeight || 56;
+  const { clientWidth, clientHeight } = document.documentElement; // inside the scrollbar
+  return { x: Math.min(Math.max(x, 8), clientWidth - w - 8), y: Math.min(Math.max(y, 8), clientHeight - h - 8) };
+};
+
+/** The picking bar: drag it anywhere by its empty parts, or fold it down to a small button. */
+function PickBar({ paused, count, onPause, onFinish }) {
+  const [place, setPlace] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(PLACE) || 'null');
+    } catch {
+      return null;
+    }
+  });
+  const [small, setSmall] = useState(() => sessionStorage.getItem(`${PLACE}-small`) === '1');
+  const [dragging, setDragging] = useState(false);
+  const bar = useRef(null);
+
+  // Stay on screen when the window gets smaller.
+  useEffect(() => {
+    if (!place) return undefined;
+    const fit = () => setPlace((p) => p && keepInside(p, bar.current));
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [place]);
+
+  const fold = (next) => {
+    setSmall(next);
+    sessionStorage.setItem(`${PLACE}-small`, next ? '1' : '0');
+    // Keep it on screen once its size changes.
+    requestAnimationFrame(() => setPlace((p) => p && keepInside(p, bar.current)));
+  };
+
+  const startDrag = (e) => {
+    if (e.button !== 0 || e.target.closest('button:not(.pick-bar__grip)')) return;
+    const r = bar.current.getBoundingClientRect();
+    const dx = e.clientX - r.left;
+    const dy = e.clientY - r.top;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let moved = false;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
+      moved = true;
+      setDragging(true);
+      setPlace(keepInside({ x: ev.clientX - dx, y: ev.clientY - dy }, bar.current));
+    };
+    const end = (ev) => {
+      ev.currentTarget.removeEventListener('pointermove', move);
+      ev.currentTarget.removeEventListener('pointerup', end);
+      ev.currentTarget.removeEventListener('pointercancel', end);
+      setDragging(false);
+      setPlace((p) => {
+        if (p) sessionStorage.setItem(PLACE, JSON.stringify(p));
+        return p;
+      });
+      // A tap on the folded bar (no drag) opens it again.
+      if (!moved && small) fold(false);
+    };
+    e.currentTarget.addEventListener('pointermove', move);
+    e.currentTarget.addEventListener('pointerup', end);
+    e.currentTarget.addEventListener('pointercancel', end);
+  };
+
+  // Arrow keys move it too, from the grip.
+  const nudge = (e) => {
+    const step = e.shiftKey ? 40 : 10;
+    const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const r = bar.current.getBoundingClientRect();
+    const next = keepInside({ x: r.left + d[0], y: r.top + d[1] }, bar.current);
+    setPlace(next);
+    sessionStorage.setItem(PLACE, JSON.stringify(next));
+  };
+
+  const style = place ? { left: place.x, top: place.y, bottom: 'auto', translate: 'none' } : undefined;
+  return (
+    <div
+      ref={bar}
+      className={cx('pick-bar', small && 'is-small', dragging && 'is-dragging', place && 'is-placed')}
+      style={style}
+      role="region"
+      aria-label="Choosing Premium buttons"
+      onPointerDown={startDrag}
+    >
+      <button type="button" className="pick-bar__grip" aria-label="Move this bar (or use the arrow keys)" title="Drag to move" onKeyDown={nudge}>
+        <GripVertical size={16} aria-hidden />
+      </button>
+      <span className="pick-bar__icon">{paused ? <Pause size={16} aria-hidden /> : <MousePointerClick size={16} aria-hidden />}</span>
+      {small ? (
+        <span className="pick-bar__count">{count} locked</span>
+      ) : (
+        <>
+          <p>
+            {paused ? (
+              'Paused: use Onedesk as normal to reach another page.'
+            ) : (
+              <>
+                Click any button to make it need Premium <Crown size={13} aria-hidden /> or free again.
+              </>
+            )}
+            <span className="hint"> {count} locked</span>
+          </p>
+          <button type="button" className="pick-bar__btn" onClick={onPause}>
+            {paused ? <Play size={14} aria-hidden /> : <Pause size={14} aria-hidden />} {paused ? 'Pick' : 'Pause'}
+          </button>
+          <button type="button" className="pick-bar__btn pick-bar__btn--done" onClick={onFinish} aria-label="Stop choosing buttons">
+            <X size={14} aria-hidden /> Finish
+          </button>
+        </>
+      )}
+      <button type="button" className="pick-bar__fold" onClick={() => fold(!small)} aria-label={small ? 'Open the bar' : 'Make the bar small'} title={small ? 'Open' : 'Make small'}>
+        {small ? <Maximize2 size={14} aria-hidden /> : <Minimize2 size={14} aria-hidden />}
+      </button>
+    </div>
   );
 }
