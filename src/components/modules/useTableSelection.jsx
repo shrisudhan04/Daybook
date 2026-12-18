@@ -288,7 +288,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
     if (how === 'down') perform((t, now) => shiftDown(t, picked, shownIds(), now));
     if (how === 'right') perform((t, now) => shiftRight(t, picked, now));
     if (how === 'row') perform((t, now) => addRows(t, above, picked.rows.length, now).table);
-    if (how === 'col') perform((t, now) => addColumns(t, rect.c0, picked.cols.length, now).table);
+    if (how === 'col') perform((t, now) => addColumns(t, colPicks ? Math.min(...colPicks) : rect.c0, picked.cols.length, now).table);
     focusGrid();
   };
   // Whole rows or columns selected: Ctrl+− and Ctrl++ act at once, as in Excel.
@@ -308,6 +308,21 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
     for (let x = c; x >= 0 && x <= lastCol; x -= step) if (!hidden.has(x)) return x;
     return c;
   };
+  // Hiding columns that hold the selection moves it to the nearest shown cell, so keys never act on what you can't see.
+  const hiddenKey = [...hidden].sort((x, y) => x - y).join();
+  useEffect(() => {
+    if (!sel || !hidden.size || !rect) return;
+    const cols = colPicks ? [...colPicks] : Array.from({ length: rect.c1 - rect.c0 + 1 }, (_, i) => rect.c0 + i);
+    if (!cols.some((c) => hidden.has(c)) && !hidden.has(sel.a[1])) return;
+    const left = cols.filter((c) => !hidden.has(c));
+    if (sel.kind === 'cols' && left.length) {
+      setSel({ a: [0, left[0]], f: [lastRow, left[0]], kind: 'cols', cols: left.length > 1 ? left : undefined });
+      return;
+    }
+    const at = [sel.a[0], shownCol(sel.a[1], 1)];
+    setSel({ a: at, f: at, kind: 'cells' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hiddenKey]);
   const move = (dr, dc, extend) => {
     if (!sel) return;
     const base = extend ? sel.f : sel.a;
@@ -333,7 +348,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
       const on = allHave(latest.current, picked, key);
       return handled(), perform((t, now) => styleCells(t, picked, { [key]: on ? null : true }, now));
     }
-    if (mod(e) && k.toLowerCase() === 'a') return handled(), setSel({ a: [0, 0], f: [lastRow, lastCol], kind: 'cells' });
+    if (mod(e) && k.toLowerCase() === 'a') return handled(), setSel({ a: [0, shownCol(0, 1)], f: [lastRow, lastCol], kind: 'cells' });
     if (mod(e) && (k === '-' || k === '_')) return handled(), askDelete();
     if (mod(e) && (k === '+' || k === '=')) return handled(), askInsert();
     if (mod(e) && k === ' ') return handled(), setSel({ ...sel, kind: 'cols' });
@@ -539,7 +554,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
             '-',
             { icon: Rows3, label: picked.rows.length > 1 ? 'Select rows' : 'Select row', keys: 'Shift+Space', onClick: () => setSel({ ...sel, kind: 'rows' }) },
             { icon: Columns3, label: picked.cols.length > 1 ? 'Select columns' : 'Select column', keys: 'Ctrl+Space', onClick: () => setSel({ ...sel, kind: 'cols' }) },
-            ...(onHide ? [{ icon: EyeOff, label: picked.cols.length > 1 ? 'Hide columns' : 'Hide column', onClick: () => onHide(picked.cols) }] : []),
+            ...(onHide && sel.kind !== 'rows' ? [{ icon: EyeOff, label: picked.cols.length > 1 ? 'Hide columns' : 'Hide column', onClick: () => onHide(picked.cols) }] : []),
           ]}
         />
       )}
@@ -581,7 +596,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
       />
     );
   };
-  const selectAll = () => setSel({ a: [0, 0], f: [lastRow, lastCol], kind: 'cells' });
+  const selectAll = () => setSel({ a: [0, shownCol(0, 1)], f: [lastRow, lastCol], kind: 'cells' });
 
   return {
     cellProps, rowHeadProps, colHeadProps, gridProps, ui, remember, active, picked, kind: sel?.kind, selecting: !!sel,

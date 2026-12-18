@@ -375,8 +375,18 @@
   .mtable-wrap.has-frozen .mtable thead th.is-frozen {
     z-index: 3;
   }
-  .mtable-wrap.has-frozen .mtable .is-frozen-edge {
-    box-shadow: inset -2px 0 0 var(--border-strong);
+  .mtable-wrap.has-frozen .mtable .is-frozen.is-found {
+    background-color: color-mix(in srgb, var(--marker) 45%, var(--surface));
+  }
+  .mtable-wrap.has-frozen .mtable .is-frozen-edge::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--border-strong);
+    pointer-events: none;
   }
 }
 .cols-menu__item[aria-checked='false'] {

@@ -47,6 +47,7 @@ const monthOf = (m) => MONTHS.indexOf(m.toLowerCase().slice(0, 3)) + 1;
 
 function dayKey(y, m, d) {
   if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 2000 && y < 2100)) return null;
+  if (new Date(y, m - 1, d).getDate() !== d) return null; // no 31 February
   return `${y}-${pad(m)}-${pad(d)}`;
 }
 

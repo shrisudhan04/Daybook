@@ -10,6 +10,9 @@ import { newId } from '../utils/cx';
 import { fromRemote, normalizeTime, resolveConflict, toRemote } from './merge';
 import { SYNCED_TABLES, TABLE_FOR_KIND } from './tracking';
 
+/** Passwords' Personal and Commercial folders (passwordService START_FOLDERS). */
+const START_FOLDER_IDS = new Set(['pw-folder-personal', 'pw-folder-commercial']);
+
 const PAGE = 500;
 // Rows committed a little out of order are caught by re-reading a short overlap.
 const OVERLAP_MS = 60 * 1000;
@@ -44,7 +47,7 @@ export async function applyRemote(db, remote) {
   const tKey = `${remote.kind}:${remote.id}`;
   const store = db.table(table);
 
-  await db.transaction('rw', store, db.tombstones, db.notes, async () => {
+  await db.transaction('rw', store, db.tombstones, db.notes, db.files, db.meta, async () => {
     const local = await store.get(remote.id);
     const tomb = await db.tombstones.get(tKey);
     await keepReplacedVault(store, table, local, remote);
@@ -53,6 +56,10 @@ export async function applyRemote(db, remote) {
       if (local && local._dirty && (local._mod || '') > mod) return; // edited here after the delete: it comes back
       if (local) await store.delete(remote.id);
       if (tomb) await db.tombstones.delete(tKey);
+      // A document's file is kept apart from its row: it goes with it.
+      if (table === 'notes') await db.files.delete(remote.id);
+      // Personal and Commercial deleted on another device: don't make them again here.
+      if (table === 'secrets' && START_FOLDER_IDS.has(remote.id)) await db.meta.put({ key: 'pw-folders-started', value: mod });
       return;
     }
 

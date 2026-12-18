@@ -83,8 +83,8 @@ export async function finishReminder(row, at = new Date()) {
   else await switchOff(row.id);
 }
 
-/** The switch on the Reminders page. Switched on again, it rings the next time its time comes round. */
-export async function setReminderOn(id, on) {
+/** The switch on the Reminders page. Switched on again, it rings the next time its time comes round (or on `day`). */
+export async function setReminderOn(id, on, day = null) {
   return db.transaction('rw', db.tasks, async () => {
     const row = await db.tasks.get(id);
     if (!isReminder(row)) throw new Error('This reminder no longer exists.');
@@ -93,7 +93,7 @@ export async function setReminderOn(id, on) {
       return row;
     }
     const now = new Date();
-    const dueDate = firstRing(row, now) || dayFor(row.dueTime, now);
+    const dueDate = day || firstRing(row, now) || dayFor(row.dueTime, now);
     await goTo(row, dueDate);
     return { ...row, dueDate, status: 'open' };
   });

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /**
  * Swiping sideways with a finger: the element follows the finger, and a swipe far or fast enough calls
@@ -6,11 +6,11 @@ import { useEffect, useRef } from 'react';
  * slides out, `onSwipe` changes it, and the new one slides in from the other side. Up-and-down scrolling is left alone.
  */
 export function useSwipe(onSwipe, enabled = true) {
-  const ref = useRef(null);
+  // A ref that hears when its element changes (the calendar swaps it between month, week and day).
+  const [el, ref] = useState(null);
   const handler = useRef(onSwipe);
   handler.current = onSwipe;
   useEffect(() => {
-    const el = ref.current;
     if (!el || !enabled) return undefined;
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let start = null; // { x, y, at }
@@ -86,6 +86,6 @@ export function useSwipe(onSwipe, enabled = true) {
       el.style.opacity = '';
       el.style.transition = '';
     };
-  }, [enabled]);
+  }, [enabled, el]);
   return ref;
 }

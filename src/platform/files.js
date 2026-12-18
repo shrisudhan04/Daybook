@@ -59,7 +59,11 @@ export async function openFile(blob, name) {
     if (problem) throw new Error(problem);
     return true;
   }
-  if (!/^(image|video|audio|text)\//.test(blob.type) && blob.type !== 'application/pdf') return false;
+  // A tab opened from here has Onedesk's own address, so a web page or SVG picture would run as Onedesk: only
+  // kinds that can't run scripts open in a tab; the rest are saved instead.
+  const type = (blob.type || '').toLowerCase();
+  const safe = /^(image\/(png|jpe?g|gif|webp|bmp|avif)|video\/|audio\/|text\/(plain|csv))/.test(type) || type === 'application/pdf';
+  if (!safe) return false;
   const url = URL.createObjectURL(blob);
   window.open(url, '_blank', 'noopener');
   setTimeout(() => URL.revokeObjectURL(url), 60_000);

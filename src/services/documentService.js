@@ -249,6 +249,9 @@ export async function uploadPendingFiles(store) {
     const document = await db.notes.get(saved.id);
     if (!hasFile(document) || !(await isCurrent(saved, document))) continue;
     await store.upload(cloudPath(document), new Blob([saved.data], { type: saved.type || '' }));
+    // Replaced while this one went up: the new file is still to go.
+    const now = await db.files.get(saved.id);
+    if (!now || now.version !== saved.version) continue;
     await db.files.update(saved.id, { uploaded: true });
     sent += 1;
   }

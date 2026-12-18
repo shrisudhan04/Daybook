@@ -329,6 +329,8 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
   const hidden = useMemo(() => new Set((look.hidden || []).filter((h) => table.columns.some((c) => c.id === h))), [look.hidden, table.columns]);
   const hiddenAt = useMemo(() => new Set(table.columns.flatMap((c, i) => (hidden.has(c.id) ? [i] : []))), [hidden, table.columns]);
   const shownCols = table.columns.filter((c) => !hidden.has(c.id));
+  // Find and replace looks only in the columns you can see.
+  const findTable = useMemo(() => (hidden.size ? { ...table, columns: table.columns.filter((c) => !hidden.has(c.id)) } : table), [table, hidden]);
   const freezeTo = look.freezeTo ? table.columns.findIndex((c) => c.id === look.freezeTo) : look.freezeCol ? 0 : -1;
   const lastFrozen = table.columns.reduce((last, c, i) => (i <= freezeTo && !hidden.has(c.id) ? i : last), -1);
   const hideCols = (ids) => {
@@ -804,8 +806,11 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
                       if (merge === 'covered') return null;
                       const span = merge?.colSpan ? shownSpan(ci, merge.colSpan) : 1;
                       if (span === 0 || (!merge?.colSpan && hidden.has(c.id))) return null;
-                      const fz = frozenProps(ci);
+                      // A merged cell that runs past the frozen columns scrolls with the rest.
+                      const fz = merge?.colSpan && ci + merge.colSpan - 1 > lastFrozen ? null : frozenProps(ci);
                       const cellCss = cssFor({ ...styleOf(row, c.id), ...ruled.get(`${row.id} ${c.id}`) }, row.fill);
+                      // A frozen cell needs a solid ground under its (see-through) colour, or the cells scrolling under it show.
+                      if (fz && cellCss?.background) cellCss.background = `linear-gradient(${cellCss.background}, ${cellCss.background}), var(--surface)`;
                       return (
                       <td key={c.id} {...pick.cellProps(r, ci)} rowSpan={merge?.rowSpan} colSpan={merge?.colSpan ? span : undefined} style={fz ? { ...cellCss, left: fz.left } : cellCss} className={cx(pick.cellProps(r, ci).className, fz?.className, merge && 'is-merged', `is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', saved?.cell === `${row.id} ${c.id}` && `is-saved is-saved--${saved.n % 2}`, hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
                         {renderCell(row, c)}
@@ -869,7 +874,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
       {finding && (
         <FindReplace
           id={id}
-          table={table}
+          table={findTable}
           rows={shown}
           current={foundCell}
           onShow={showFound}

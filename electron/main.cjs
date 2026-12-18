@@ -283,7 +283,7 @@ app.whenReady().then(() => {
   // A Documents file opens in its own program. It is written to a temporary folder of its own; older
   // ones are cleared when they can be (a file still open in Excel, say, stays until next time).
   // Programs and scripts are not started this way: save a copy to run one.
-  const RUNS = /\.(exe|msi|bat|cmd|com|scr|ps1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|pif|cpl|reg|jar)$/i;
+  const RUNS = /\.(exe|msi|msp|mst|bat|cmd|com|scr|ps1|psm1|psd1|vbs|vbe|vb|js|jse|ws|wsf|wsh|hta|lnk|pif|cpl|reg|jar|chm|msc|url|appref-ms|application|settingcontent-ms|scf|xll|inf|gadget|diagcab|library-ms|search-ms|appx|appxbundle|msix|msixbundle)$/i;
   ipcMain.handle('files:open', async (_event, name, data) => {
     try {
       const safe = path.basename(name).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'file';

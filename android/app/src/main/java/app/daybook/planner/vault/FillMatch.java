@@ -69,10 +69,24 @@ public final class FillMatch {
         return s;
     }
 
+    /** Endings where every name under them is someone else's site (src/utils/fillMatch.js has the same list). */
+    private static final String[] SHARED_HOSTS = { "github.io", "gitlab.io", "vercel.app", "netlify.app", "web.app", "firebaseapp.com", "pages.dev", "workers.dev", "herokuapp.com", "azurewebsites.net", "azurestaticapps.net", "cloudfront.net", "appspot.com", "blogspot.com", "wordpress.com", "onrender.com", "fly.dev", "glitch.me", "repl.co", "surge.sh", "ngrok.io", "ngrok-free.app", "trycloudflare.com", "s3.amazonaws.com", "sharepoint.com", "myshopify.com", "wixsite.com", "carrd.co", "neocities.org" };
+
     /** The name a site is registered under: "accounts.google.com" gives "google.com", "a.example.co.uk" "example.co.uk". */
     public static String site(String host) {
         String[] parts = host.split("\\.");
         int n = parts.length;
+        for (String shared : SHARED_HOSTS) {
+            if (host.endsWith("." + shared)) {
+                int keep = shared.split("\\.").length + 1;
+                StringBuilder own = new StringBuilder();
+                for (int i = n - keep; i < n; i++) {
+                    if (own.length() > 0) own.append('.');
+                    own.append(parts[i]);
+                }
+                return own.toString();
+            }
+        }
         if (n <= 2) return host;
         boolean country = parts[n - 1].length() == 2 && SECOND_LEVEL.contains(parts[n - 2]);
         int keep = country ? 3 : 2;

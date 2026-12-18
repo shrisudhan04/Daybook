@@ -17,7 +17,7 @@ import { formatMoment, formatTime, relativeDay, relativeDayInline, toDayKey } fr
 import { repeatLabel, repeats, ringsAt, timeUntil } from '../utils/reminders';
 import { isOpen, nextReminderAt } from '../utils/taskLogic';
 import { cx } from '../utils/cx';
-import { tripOver } from '../utils/tickets';
+import { remindAt, tripOver } from '../utils/tickets';
 import { deleteTicketReminder, undoTicketReminderDelete } from '../services/ticketService';
 
 /**
@@ -143,7 +143,17 @@ function TripRow({ note, reminder }) {
   const route = [t.from, t.to].filter(Boolean).join(' → ');
   const toggle = async () => {
     try {
-      await setReminderOn(reminder.id, !on);
+      if (!on) {
+        // A trip's reminder rings before departure, never on another day.
+        const at = remindAt(t);
+        if (!at || new Date(`${at.date}T${at.time}`) <= new Date()) {
+          toast.error("The time to remind you of this trip has passed.");
+          return;
+        }
+        await setReminderOn(reminder.id, true, at.date);
+        return;
+      }
+      await setReminderOn(reminder.id, false);
     } catch (err) {
       toast.error(err.message);
     }

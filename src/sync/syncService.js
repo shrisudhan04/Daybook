@@ -246,6 +246,8 @@ export async function signOutAndClear({ force = false } = {}) {
   }
   activeUserId = null;
   stopWatching();
+  // A sync under way could write the old account's rows after the device is emptied: let it end first.
+  if (running) await Promise.race([running.catch(() => {}), new Promise((done) => setTimeout(done, 5000))]);
   // What the phone keeps outside the database: alarms, the fingerprint key and logins for filling.
   await scheduleAlerts([]).catch(() => {});
   await stopFilling().catch(() => {});

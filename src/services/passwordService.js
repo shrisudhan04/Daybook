@@ -9,6 +9,7 @@
  */
 import { db } from '../db/database';
 import { recordTombstone } from '../sync/tracking';
+import { syncConfigured } from '../sync/supabase';
 import { newId } from '../utils/cx';
 import { sameLogin } from '../utils/passwords';
 import {
@@ -396,6 +397,8 @@ export async function openFolders() {
 export async function startFolders() {
   needKey();
   if ((await db.meta.get(STARTED_KEY))?.value) return;
+  // Signed in: wait for the first sync, which brings any delete of these folders from another device.
+  if (syncConfigured && !(await db.meta.get('lastSyncedAt'))?.value) return;
   for (const f of START_FOLDERS) {
     if (await db.secrets.get(f.id)) continue;
     if (await db.tombstones.get(`secret:${f.id}`)) continue;

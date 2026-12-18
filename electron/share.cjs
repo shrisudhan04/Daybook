@@ -7,7 +7,7 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const RUNS = /\.(exe|msi|bat|cmd|com|scr|ps1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|pif|cpl|reg|jar)$/i;
+const RUNS = /\.(exe|msi|msp|mst|bat|cmd|com|scr|ps1|psm1|psd1|vbs|vbe|vb|js|jse|ws|wsf|wsh|hta|lnk|pif|cpl|reg|jar|chm|msc|url|appref-ms|application|settingcontent-ms|scf|xll|inf|gadget|diagcab|library-ms|search-ms|appx|appxbundle|msix|msixbundle)$/i;
 
 function setUpShare({ app, ipcMain, getWindow, root }) {
   const exe = app.isPackaged ? path.join(process.resourcesPath, 'share-file.exe') : path.join(root, 'build', 'share-file.exe');

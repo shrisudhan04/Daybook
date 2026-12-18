@@ -16,12 +16,16 @@ beforeEach(async () => {
 });
 
 describe('password folders', () => {
-  it('starts with Personal and Commercial, once, and not again after deleting one', async () => {
+  it('starts with Personal and Commercial after the first sync, once, and not again after deleting one', async () => {
+    await startFolders();
+    expect(await openFolders()).toEqual([]); // the account's data isn't here yet
+    await db.meta.put({ key: 'lastSyncedAt', value: new Date().toISOString() });
     await startFolders();
     await startFolders();
     expect((await openFolders()).map((f) => f.name)).toEqual(['Commercial', 'Personal']);
     await deleteLogin('pw-folder-commercial');
     await db.meta.clear();
+    await db.meta.put({ key: 'lastSyncedAt', value: new Date().toISOString() });
     await startFolders();
     expect((await openFolders()).map((f) => f.name)).toEqual(['Personal']);
   });

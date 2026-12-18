@@ -17,10 +17,15 @@ export function host(url = '') {
   return s;
 }
 
+/** Endings where every name under them is someone else's site: alice.github.io and bob.github.io are not one site. */
+const SHARED_HOSTS = ['github.io', 'gitlab.io', 'vercel.app', 'netlify.app', 'web.app', 'firebaseapp.com', 'pages.dev', 'workers.dev', 'herokuapp.com', 'azurewebsites.net', 'azurestaticapps.net', 'cloudfront.net', 'appspot.com', 'blogspot.com', 'wordpress.com', 'onrender.com', 'fly.dev', 'glitch.me', 'repl.co', 'surge.sh', 'ngrok.io', 'ngrok-free.app', 'trycloudflare.com', 's3.amazonaws.com', 'sharepoint.com', 'myshopify.com', 'wixsite.com', 'carrd.co', 'neocities.org'];
+
 /** The name a site is registered under: "accounts.google.com" gives "google.com", "a.example.co.uk" "example.co.uk". */
 export function site(h = '') {
   const parts = h.split('.');
   const n = parts.length;
+  const shared = SHARED_HOSTS.find((s) => h.endsWith(`.${s}`));
+  if (shared) return parts.slice(n - shared.split('.').length - 1).join('.');
   if (n <= 2) return h;
   const country = parts[n - 1].length === 2 && SECOND_LEVEL.has(parts[n - 2]);
   return parts.slice(n - (country ? 3 : 2)).join('.');
@@ -30,6 +35,7 @@ export function site(h = '') {
 export function sameSite(loginUrl, pageUrl) {
   const a = host(loginUrl);
   const b = host(pageUrl);
+  if (/^\s*https:/i.test(loginUrl) && /^\s*http:/i.test(pageUrl)) return false; // not over an unsafe connection
   return !!a && !!b && site(a) === site(b);
 }
 
