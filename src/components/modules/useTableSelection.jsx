@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, ClipboardPaste, Columns3, Copy, Eraser, Grid2x2Plus, Heading, ImagePlus, TableCellsMerge, TableCellsSplit, Rows3, Scissors, TableColumnsSplit, TableRowsSplit } from 'lucide-react';
+import { Check, ChevronDown, ClipboardPaste, Columns3, Copy, Eraser, EyeOff, Grid2x2Plus, Heading, ImagePlus, TableCellsMerge, TableCellsSplit, Rows3, Scissors, TableColumnsSplit, TableRowsSplit } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { Popup } from '../ui/Popup';
@@ -42,8 +42,11 @@ const mod = (e) => e.ctrlKey || e.metaKey;
  * Ctrl+Z / Ctrl+Y undo and redo. Right-click (or hold on a phone) opens the same as a menu.
  *
  * `rows`: the rows as shown; `onEdit(rowId, colId, seed)` opens a cell for typing (seed: the key typed, or null).
+ * `hidden`: the indexes of hidden columns, which the arrow keys step over; `onHide(colIds)` hides columns.
  */
-export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
+const NONE = new Set();
+
+export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, onError, onDone }) {
   const { id, table } = entry;
   const columns = table.columns;
   const [sel, setSel] = useState(null); // { a: [r, c], f: [r, c], kind: 'cells' | 'rows' | 'cols' }
@@ -290,10 +293,16 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
     onEdit(row.id, columns[active[1]].id, seed);
   };
 
+  // The nearest shown column from c, looking the way you move first.
+  const shownCol = (c, step) => {
+    for (let x = c; x >= 0 && x <= lastCol; x += step) if (!hidden.has(x)) return x;
+    for (let x = c; x >= 0 && x <= lastCol; x -= step) if (!hidden.has(x)) return x;
+    return c;
+  };
   const move = (dr, dc, extend) => {
     if (!sel) return;
     const base = extend ? sel.f : sel.a;
-    const next = [clamp(base[0] + dr, 0, lastRow), clamp(base[1] + dc, 0, lastCol)];
+    const next = [clamp(base[0] + dr, 0, lastRow), shownCol(clamp(base[1] + dc, 0, lastCol), dc < 0 ? -1 : 1)];
     setSel(extend ? { ...sel, f: next, kind: sel.kind === 'cells' ? 'cells' : sel.kind } : { a: next, f: next, kind: 'cells' });
     requestAnimationFrame(() => grid.current?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
   };
@@ -512,6 +521,7 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
             '-',
             { icon: Rows3, label: picked.rows.length > 1 ? 'Select rows' : 'Select row', keys: 'Shift+Space', onClick: () => setSel({ ...sel, kind: 'rows' }) },
             { icon: Columns3, label: picked.cols.length > 1 ? 'Select columns' : 'Select column', keys: 'Ctrl+Space', onClick: () => setSel({ ...sel, kind: 'cols' }) },
+            ...(onHide ? [{ icon: EyeOff, label: picked.cols.length > 1 ? 'Hide columns' : 'Hide column', onClick: () => onHide(picked.cols) }] : []),
           ]}
         />
       )}

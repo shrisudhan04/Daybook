@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { clampWidth } from '../utils/tables';
 
 const STEP = 20; // px per arrow key
+const DEFAULT_WIDTH = 160; // a hidden column, when the table first gets fixed widths
 
 /**
  * Change column widths by dragging the edge of a heading, or with the arrow keys on it.
  * `saved` is a width per column, or null while the table sizes itself; `onSave(widths)` gets the new ones.
  * The first change fixes every column where it is, so only the dragged one moves.
+ * `count`: how many columns there are; a hidden one (no heading with its data-col) keeps the usual width.
  */
-export function useColumnResize(saved, onSave) {
+export function useColumnResize(saved, onSave, count) {
   const headRef = useRef(null); // the row of headings
   const stop = useRef(null);
   const [draft, setDraft] = useState(null);
@@ -17,7 +19,14 @@ export function useColumnResize(saved, onSave) {
   const key = saved?.join();
   useEffect(() => setDraft(null), [key]);
 
-  const current = () => draft || saved || [...headRef.current.cells].slice(0, -1).map((th) => Math.round(th.offsetWidth));
+  const measure = () => {
+    const cells = [...headRef.current.cells].slice(0, -1);
+    if (!count || cells.every((th) => th.dataset.col === undefined)) return cells.map((th) => Math.round(th.offsetWidth));
+    const widths = Array.from({ length: count }, () => DEFAULT_WIDTH);
+    for (const th of cells) if (th.dataset.col !== undefined) widths[Number(th.dataset.col)] = Math.round(th.offsetWidth);
+    return widths;
+  };
+  const current = () => draft || saved || measure();
   const changed = (from, i, by) => from.map((w, j) => (j === i ? clampWidth(w + by) : w));
 
   const start = (e, i) => {

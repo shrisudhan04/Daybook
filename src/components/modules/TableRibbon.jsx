@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ArrowDownAZ, ArrowUpAZ,
   ArrowUpDown, Banknote, Baseline, BetweenHorizontalEnd, BetweenHorizontalStart, BetweenVerticalEnd, BetweenVerticalStart, Bold, ChevronDown,
-  ChevronUp, ClipboardPaste, ImagePlus, Columns3, Copy, DecimalsArrowLeft, DecimalsArrowRight, Eraser, Eye, FileUp, FilterX, Grid3x3, Heading, Italic,
+  ChevronUp, ClipboardPaste, ImagePlus, Columns3, Copy, DecimalsArrowLeft, DecimalsArrowRight, Eraser, Eye, EyeOff, FileUp, FilterX, Grid3x3, Heading, Italic,
   ListFilter, Maximize2, Minimize2, PaintBucket, Paintbrush, PaintRoller, PanelLeft, PanelTop, Percent, Plus, Redo2, RemoveFormatting, Replace,
   Braces, Calculator, CalendarDays, Hash, Highlighter, Search, Sigma, Split, SquareFunction, Type,
   Scissors, Sheet, Sparkles, Square, Strikethrough, TableCellsMerge, TableCellsSplit, TableColumnsSplit, TableRowsSplit, Underline, Undo2, WrapText, ZoomIn, ZoomOut,
@@ -259,6 +259,36 @@ function MenuTile({ icon, label, tone, items, disabled }) {
 }
 
 /** Highlight rules (Excel's conditional formatting): the menu of conditions, the rule dialog and the list of rules. */
+/** Which columns show: one eye per column, as Excel's Hide and Unhide. */
+function ShowColumnsTile({ table, hidden, onHide, onShow }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Tile btnRef={ref} icon={Eye} label={hidden.size ? `${hidden.size} hidden` : 'Show columns'} tone="teal" on={hidden.size > 0} onClick={() => setOpen(!open)} />
+      {open && (
+        <Popup anchor={ref} onClose={() => setOpen(false)} className="popup--list rules-menu cols-menu" role="menu">
+          <div className="rules-menu__title">Columns to show</div>
+          {table.columns.map((c) => {
+            const on = !hidden.has(c.id);
+            const Icon = on ? Eye : EyeOff;
+            return (
+              <button key={c.id} type="button" role="menuitemcheckbox" aria-checked={on} className="option cols-menu__item" onClick={() => (on ? onHide([c.id]) : onShow([c.id]))}>
+                <Icon size={15} aria-hidden className="cols-menu__eye" />
+                <span className="option__label">{c.name.trim() || 'Untitled column'}</span>
+              </button>
+            );
+          })}
+          <hr className="rules-menu__line" />
+          <button type="button" role="menuitem" className="option" disabled={!hidden.size} onClick={() => onShow()}>
+            <span className="option__label">Show all columns</span>
+          </button>
+        </Popup>
+      )}
+    </>
+  );
+}
+
 function RulesTile({ table, pick, cols }) {
   const ref = useRef(null);
   const [open, setOpen] = useState(false);
@@ -376,7 +406,7 @@ const putCell = (t, rowId, colId, value, now) => ({
  * Excel's ribbon for a Onedesk table: Start (clipboard, font, alignment, numbers, row colour), Insert, Data and View.
  * `pick` is the table's selection (useTableSelection); everything here changes the table through it, so Ctrl+Z undoes it.
  */
-export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, filtered, onClearFilters, onFilter, onFind, onColumns, onImport, onHeading, onSheet, full, onFull }) {
+export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, filtered, onClearFilters, onFilter, onFind, onColumns, onImport, onHeading, onSheet, full, onFull, hidden = new Set(), onHideCols, onShowCols, freezeTo = -1 }) {
   const { table } = entry;
   const [tab, setTab] = useState(() => localStorage.getItem('ribbon-tab') || 'start');
   // Folded or open is kept apart for phones, where the ribbon starts folded so the table has the room.
@@ -702,9 +732,22 @@ export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, f
               <Group name="Freeze">
                 <Stack>
                   <Line><Labeled icon={PanelTop} label="Header row" on={!!look.freezeHead} onClick={() => onLook({ freezeHead: !look.freezeHead })} /></Line>
-                  <Line><Labeled icon={PanelLeft} label="First column" on={!!look.freezeCol} onClick={() => onLook({ freezeCol: !look.freezeCol })} /></Line>
+                  <Line><Labeled icon={PanelLeft} label="First column" on={freezeTo === 0} onClick={() => onLook({ freezeCol: false, freezeTo: freezeTo === 0 ? null : table.columns[0]?.id })} /></Line>
                 </Stack>
+                <Tile
+                  icon={Columns3}
+                  tone="violet"
+                  label={freezeTo > 0 ? `Up to ${table.columns[freezeTo].name}` : activeCol && pick.active[1] > 0 ? `Up to ${activeCol.name}` : 'Up to a column'}
+                  on={freezeTo > 0}
+                  disabled={freezeTo <= 0 && !(activeCol && pick.active[1] > 0)}
+                  onClick={() => onLook({ freezeCol: false, freezeTo: freezeTo > 0 ? null : activeCol.id })}
+                />
               </Group>
+              {onHideCols && (
+                <Group name="Columns">
+                  <ShowColumnsTile table={table} hidden={hidden} onHide={onHideCols} onShow={onShowCols} />
+                </Group>
+              )}
               <Group name="Show">
                 <Stack>
                   <Line><Labeled icon={Grid3x3} label="Gridlines" on={!!look.grid} onClick={() => onLook({ grid: !look.grid })} /></Line>

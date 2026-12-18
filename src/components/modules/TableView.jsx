@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Check, Image as ImageIcon, Columns3, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Rows3, Search, SearchX, Share2, Sheet, Table2, TableProperties, Trash2, X, ChevronsDown, ChevronsUp } from 'lucide-react';
+  ArrowDown, ArrowUp, Check, Image as ImageIcon, Columns3, Eye, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Rows3, Search, SearchX, Share2, Sheet, Table2, TableProperties, Trash2, X, ChevronsDown, ChevronsUp } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useColumnResize } from '../../hooks/useColumnResize';
 import { useRowMotion } from '../../hooks/useRowMotion';
@@ -324,9 +324,27 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
   const visible = shown.slice(0, limit);
   const merges = mergeLayout(visible, table.columns); // merged cells as shown now
   const [editing, setEditing] = useState(null); // { rowId, colId, seed }
+  const [look, setLook] = useTableLook(id);
+  // Columns you hid on this device, and the columns that stay put when you scroll sideways (up to freezeAt).
+  const hidden = useMemo(() => new Set((look.hidden || []).filter((h) => table.columns.some((c) => c.id === h))), [look.hidden, table.columns]);
+  const hiddenAt = useMemo(() => new Set(table.columns.flatMap((c, i) => (hidden.has(c.id) ? [i] : []))), [hidden, table.columns]);
+  const shownCols = table.columns.filter((c) => !hidden.has(c.id));
+  const freezeTo = look.freezeTo ? table.columns.findIndex((c) => c.id === look.freezeTo) : look.freezeCol ? 0 : -1;
+  const lastFrozen = table.columns.reduce((last, c, i) => (i <= freezeTo && !hidden.has(c.id) ? i : last), -1);
+  const hideCols = (ids) => {
+    const next = new Set([...hidden, ...ids]);
+    if (table.columns.every((c) => next.has(c.id))) {
+      toast.push({ message: 'Keep at least one column showing.' });
+      return;
+    }
+    setLook({ hidden: [...next] });
+  };
+  const showCols = (ids) => setLook({ hidden: ids ? [...hidden].filter((h) => !ids.includes(h)) : [] });
   const pick = useTableSelection({
     entry,
     rows: visible,
+    hidden: hiddenAt,
+    onHide: hideCols,
     onEdit: (rowId, colId, seed) => {
       const column = table.columns.find((c) => c.id === colId);
       if (column?.type === 'status' || column?.type === 'date') {
@@ -341,7 +359,6 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
     onError: (err) => toast.error(err.message),
     onDone: (message) => toast.push({ message }),
   });
-  const [look, setLook] = useTableLook(id);
   // Formulas: what each works out to; highlight rules: the colours they give (both from the whole table).
   const calc = useMemo(() => evaluateTable(table), [table]);
   const ruled = useMemo(() => ruleStyles(table, calc), [table, calc]);
@@ -358,7 +375,42 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [id, look.showFormulas, setLook]);
   const [viewing, setViewing] = useState(null); // the pictures of a cell in the pop-up: { rowId, colId }
-  const resize = useColumnResize(columnWidths(table.columns), (widths) => run(setColumnWidths(id, widths)));
+  const resize = useColumnResize(columnWidths(table.columns), (widths) => run(setColumnWidths(id, widths)), table.columns.length);
+  // Where each frozen column sticks: the widths of the shown frozen columns before it.
+  const [lefts, setLefts] = useState({});
+  const hasRows = shown.length > 0;
+  useLayoutEffect(() => {
+    const row = resize.headRef.current;
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    if (lastFrozen < 0 || !row) {
+      setLefts((l) => (same(l, {}) ? l : {}));
+      return undefined;
+    }
+    const measure = () => {
+      const next = {};
+      let x = 0;
+      for (const th of row.cells) {
+        const i = Number(th.dataset.col);
+        if (th.dataset.col === undefined || i > lastFrozen) continue;
+        next[i] = x;
+        x += th.offsetWidth;
+      }
+      setLefts((l) => (same(l, next) ? l : next));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    for (const th of row.cells) watch.observe(th);
+    return () => watch.disconnect();
+  }, [lastFrozen, hidden, table.columns, resize.widths, hasRows, look.zoom]);
+  const shownColsTitle = `Show ${table.columns.filter((c) => hidden.has(c.id)).map((c) => c.name).join(', ')}`;
+  const frozenProps = (i) =>
+    lastFrozen >= 0 && i <= lastFrozen && lefts[i] !== undefined ? { className: cx('is-frozen', i === lastFrozen && 'is-frozen-edge'), left: lefts[i] } : null;
+  // A merged cell spans only the columns still shown.
+  const shownSpan = (ci, span) => {
+    let n = 0;
+    for (let i = ci; i < ci + span; i++) if (!hiddenAt.has(i)) n++;
+    return n;
+  };
   const rowRef = (row) => (row.id === marked ? markedRef : row.id === added ? addedRef : undefined);
   const add = (options) => {
     motion.expect('add');
@@ -587,6 +639,10 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
         onFilter={() => setDialog('view')}
         onFind={() => setFinding((n) => (n || 0) + 1)}
         onColumns={() => setDialog('columns')}
+        hidden={hidden}
+        onHideCols={hideCols}
+        onShowCols={showCols}
+        freezeTo={freezeTo}
         onImport={() => setDialog('import')}
         onHeading={() => {
           const at = pick.active ? visible[pick.active[0]] : null;
@@ -619,7 +675,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
         </Button>
       </div>
 
-      {(sorted || filtered) && (
+      {(sorted || filtered || hidden.size > 0) && (
         <div className="view-chips" role="group" aria-label="Sorting and filters in use">
           {sorted && (
             <button type="button" className="status-chip is-active" onClick={() => setView({ ...view, sort: null })} aria-label={`Stop sorting by ${sorted.name}`}>
@@ -631,6 +687,11 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
               Filtered by {column.name} <X size={12} aria-hidden />
             </button>
           ))}
+          {hidden.size > 0 && (
+            <button type="button" className="status-chip is-active" onClick={() => showCols()} aria-label="Show the hidden columns" title={shownColsTitle}>
+              {plural(hidden.size, 'column')} hidden <Eye size={12} aria-hidden />
+            </button>
+          )}
           {filtered && (
             <>
               <span className="view-chips__count" role="status">
@@ -679,29 +740,35 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
         </div>
       ) : (
         <div
-          className={cx('mtable-wrap', pick.selecting && 'is-selecting', pick.painting && 'is-painting', look.freezeHead && 'is-freeze-head', look.freezeCol && 'is-freeze-col', look.grid && 'has-grid')}
+          className={cx('mtable-wrap', pick.selecting && 'is-selecting', pick.painting && 'is-painting', look.freezeHead && 'is-freeze-head', lastFrozen >= 0 && 'has-frozen', look.grid && 'has-grid')}
           style={look.zoom && look.zoom !== 100 ? { zoom: look.zoom / 100 } : undefined}
           {...pick.gridProps}
         >
           <table
             className={cx('mtable', resize.widths && 'is-sized')}
-            style={resize.widths && { '--table-width': `${resize.widths.reduce((a, b) => a + b, MENU_WIDTH)}px` }}
+            style={resize.widths && { '--table-width': `${resize.widths.reduce((a, b, i) => (hiddenAt.has(i) ? a : a + b), MENU_WIDTH)}px` }}
           >
             {resize.widths && (
               <colgroup>
-                {resize.widths.map((w, i) => (
-                  <col key={table.columns[i]?.id ?? i} style={{ width: w }} />
-                ))}
+                {resize.widths.map((w, i) => (hiddenAt.has(i) ? null : <col key={table.columns[i]?.id ?? i} style={{ width: w }} />))}
                 <col style={{ width: MENU_WIDTH }} />
               </colgroup>
             )}
             <thead>
               <tr ref={resize.headRef}>
-                {table.columns.map((c, i) => (
-                  <th key={c.id} scope="col" className={`is-${c.type}`} aria-sort={sorted === c ? (view.sort.dir === 'desc' ? 'descending' : 'ascending') : undefined}>
+                {table.columns.map((c, i) => hidden.has(c.id) ? null : (
+                  <th key={c.id} data-col={i} scope="col" className={cx(`is-${c.type}`, frozenProps(i)?.className)} style={frozenProps(i) ? { left: frozenProps(i).left } : undefined} aria-sort={sorted === c ? (view.sort.dir === 'desc' ? 'descending' : 'ascending') : undefined}>
                     <span className="mtable__name">
                       <span {...pick.colHeadProps(i)}>{c.name}</span>
-                      <ColumnMenu table={table} column={c} view={view} onChange={setView} />
+                      <ColumnMenu
+                        table={table}
+                        column={c}
+                        view={view}
+                        onChange={setView}
+                        onHide={() => hideCols([c.id])}
+                        frozen={freezeTo === i}
+                        onFreeze={() => setLook({ freezeTo: freezeTo === i ? null : c.id, freezeCol: false })}
+                      />
                     </span>
                     <span
                       role="separator"
@@ -723,7 +790,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
               {visible.map((row, r) =>
                 isSection(row) ? (
                   <tr key={row.id} data-row={row.id} className={cx('mtable__section', row.id === marked && 'is-marked')} ref={rowRef(row)}>
-                    <th colSpan={table.columns.length} scope="colgroup" className={isFound(row, null) ? 'is-found' : undefined} ref={isFound(row, null) ? foundRef : undefined}>
+                    <th colSpan={shownCols.length} scope="colgroup" className={isFound(row, null) ? 'is-found' : undefined} ref={isFound(row, null) ? foundRef : undefined}>
                       <EditableText value={row.section} label="Heading" placeholder="Untitled heading" startOpen={added === row.id} search={searchIn(null)} onSave={(v) => run(setSection(id, row.id, v))} />
                     </th>
                     <td {...pick.rowHeadProps(r)} className={cx('mtable__menu', pick.rowHeadProps(r).className)}>
@@ -735,8 +802,12 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
                     {table.columns.map((c, ci) => {
                       const merge = merges.get(`${r}:${ci}`);
                       if (merge === 'covered') return null;
+                      const span = merge?.colSpan ? shownSpan(ci, merge.colSpan) : 1;
+                      if (span === 0 || (!merge?.colSpan && hidden.has(c.id))) return null;
+                      const fz = frozenProps(ci);
+                      const cellCss = cssFor({ ...styleOf(row, c.id), ...ruled.get(`${row.id} ${c.id}`) }, row.fill);
                       return (
-                      <td key={c.id} {...pick.cellProps(r, ci)} rowSpan={merge?.rowSpan} colSpan={merge?.colSpan} style={cssFor({ ...styleOf(row, c.id), ...ruled.get(`${row.id} ${c.id}`) }, row.fill)} className={cx(pick.cellProps(r, ci).className, merge && 'is-merged', `is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', saved?.cell === `${row.id} ${c.id}` && `is-saved is-saved--${saved.n % 2}`, hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
+                      <td key={c.id} {...pick.cellProps(r, ci)} rowSpan={merge?.rowSpan} colSpan={merge?.colSpan ? span : undefined} style={fz ? { ...cellCss, left: fz.left } : cellCss} className={cx(pick.cellProps(r, ci).className, fz?.className, merge && 'is-merged', `is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', saved?.cell === `${row.id} ${c.id}` && `is-saved is-saved--${saved.n % 2}`, hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
                         {renderCell(row, c)}
                         {row.images?.[c.id]?.length > 0 && (
                           <button

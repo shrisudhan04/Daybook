@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowDownAZ, ArrowUp, ArrowUpZA, Check, ChevronDown, Filter, FilterX, ListRestart, Minus } from 'lucide-react';
+import { ArrowDown, ArrowDownAZ, ArrowUp, ArrowUpZA, Check, ChevronDown, EyeOff, Filter, FilterX, ListRestart, Minus, PanelLeft } from 'lucide-react';
 import { BLANK, conditionProblem, CONDITIONS, filterChoices, SORT_LABELS } from '../../utils/tableView';
 import { cx } from '../../utils/cx';
 import { Button } from '../ui/Button';
@@ -26,7 +26,7 @@ export function CheckItem({ checked, mixed = false, children, onClick }) {
 }
 
 /** Sorting and filtering by one column, as in Excel's column menu. `onChange(view)` gets the new sort and filters. */
-function SortFilterPanel({ table, column, view, onChange, onClose }) {
+function SortFilterPanel({ table, column, view, onChange, onClose, onHide, frozen, onFreeze }) {
   const { sort, filters = {} } = view;
   const filter = filters[column.id]?.type === column.type ? filters[column.id] : null;
   const errorId = useId();
@@ -107,6 +107,32 @@ function SortFilterPanel({ table, column, view, onChange, onClose }) {
         <button type="button" className="option row-menu__item" disabled={!filter} onClick={() => filterBy(null)}>
           <MenuIcon icon={FilterX} tone="red" /> <span className="option__label">Clear this filter</span>
         </button>
+        {onFreeze && (
+          <button
+            type="button"
+            className="option row-menu__item"
+            aria-pressed={!!frozen}
+            onClick={() => {
+              onFreeze();
+              onClose();
+            }}
+          >
+            <MenuIcon icon={PanelLeft} tone="violet" /> <span className="option__label">{frozen ? 'Unfreeze columns' : 'Freeze up to this column'}</span>
+            {frozen && <Check size={14} aria-hidden />}
+          </button>
+        )}
+        {onHide && (
+          <button
+            type="button"
+            className="option row-menu__item"
+            onClick={() => {
+              onClose();
+              onHide();
+            }}
+          >
+            <MenuIcon icon={EyeOff} tone="orange" /> <span className="option__label">Hide this column</span>
+          </button>
+        )}
       </div>
 
       <div className="column-menu__filter">
@@ -184,7 +210,7 @@ function SortFilterPanel({ table, column, view, onChange, onClose }) {
 }
 
 /** The arrow beside a column name; it shows when the column is sorted or filtered. */
-export function ColumnMenu({ table, column, view, onChange }) {
+export function ColumnMenu({ table, column, view, onChange, onHide, frozen, onFreeze }) {
   const ref = useRef(null);
   const panel = useRef(null);
   const [open, setOpen] = useState(false);
@@ -221,7 +247,7 @@ export function ColumnMenu({ table, column, view, onChange }) {
         <Popup anchor={ref} onClose={close} className="column-popup" role="dialog" aria-label={`Sort and filter ${column.name}`}>
           {/* The popup keeps the focus on its field; here you type inside it. */}
           <div ref={panel} onMouseDown={(e) => e.stopPropagation()}>
-            <SortFilterPanel table={table} column={column} view={view} onChange={onChange} onClose={close} />
+            <SortFilterPanel table={table} column={column} view={view} onChange={onChange} onClose={close} onHide={onHide} frozen={frozen} onFreeze={onFreeze} />
           </div>
         </Popup>
       )}

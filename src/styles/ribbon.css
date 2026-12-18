@@ -365,15 +365,32 @@
   z-index: 2;
   background: var(--surface);
 }
-.mtable-wrap.is-freeze-col .mtable td:first-child,
-.mtable-wrap.is-freeze-col .mtable th:first-child {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background: var(--surface);
+/* Frozen columns: from the first up to the one you chose, they stay put while the rest scroll sideways. */
+@media (min-width: 721px) {
+  .mtable-wrap.has-frozen .mtable .is-frozen {
+    position: sticky;
+    z-index: 1;
+    background-color: var(--surface);
+  }
+  .mtable-wrap.has-frozen .mtable thead th.is-frozen {
+    z-index: 3;
+  }
+  .mtable-wrap.has-frozen .mtable .is-frozen-edge {
+    box-shadow: inset -2px 0 0 var(--border-strong);
+  }
 }
-.mtable-wrap.is-freeze-col .mtable thead th:first-child {
-  z-index: 3;
+.cols-menu__item[aria-checked='false'] {
+  color: var(--text-3);
+}
+.cols-menu__item[aria-checked='false'] .option__label {
+  text-decoration: line-through;
+}
+.cols-menu__eye {
+  flex: none;
+  color: var(--accent);
+}
+.cols-menu__item[aria-checked='false'] .cols-menu__eye {
+  color: var(--text-3);
 }
 .mtable td .cell-text {
   font: inherit;
