@@ -1,0 +1,163 @@
+export const DOCUMENTS = [
+  {
+    id: 'documents-folders',
+    module: 'documents',
+    title: 'Folders',
+    summary: 'Make folders inside folders, as deep as you like, and move things between them.',
+    platforms: ['desktop', 'phone'],
+    updated: '2026-12-16',
+    video: 'v-documents',
+    keywords: ['new folder', 'rename folder', 'delete folder', 'subfolder', 'move folder', 'breadcrumb'],
+    purpose: ['Documents is organised in folders. The path at the top (**Documents › Folder › Subfolder**) shows where you are; choose any part to go back up.'],
+    where: 'Menu › [[Modules]] › the [[Documents]] tab.',
+    steps: {
+      all: [
+        { text: 'Open [[Modules]] and choose the [[Documents]] tab.', shot: 'documents-d' },
+        'Choose [[New folder]] (or press {{Ctrl+N}}), type a **Name** and choose [[Create folder]]. Inside a folder, the new one goes in it.',
+        'Choose a folder to open it. {{Backspace}} goes up one folder.',
+        'Inside a folder, its [[⋯]] menu has [[Rename folder]] and [[Delete folder]].',
+        'On a computer, drag a folder or file onto another folder, or onto a part of the path, to move it there.',
+      ],
+    },
+    notes: ['Deleting a folder with things in it asks first; everything goes to the trash with it and can be restored from Settings.', 'Search ("Search in …") looks only in the folder that is open.'],
+    issues: [
+      {
+        problem: "A folder can't go into itself",
+        message: '"Projects" can\'t go into itself or a folder inside it.',
+        fix: ['Drop it on a folder outside it.'],
+      },
+    ],
+    related: ['documents-files', 'documents-select'],
+  },
+  {
+    id: 'documents-files',
+    module: 'documents',
+    title: 'Add and manage files',
+    summary: 'Add files from your device, open them, rename, replace, save a copy, share or delete them.',
+    platforms: ['desktop', 'phone'],
+    updated: '2026-12-16',
+    keywords: ['upload', 'add files', 'drag and drop', 'rename file', 'replace file', 'save a copy', 'share file'],
+    purpose: [
+      'Files go into a folder (not at the top level). Signed in, they are also kept in your cloud, so your other devices can open them.',
+      'You can also list notes, meetings and tables in a folder next to the files with [[Add from Onedesk]]; that only adds a link, the item stays where it is.',
+    ],
+    steps: {
+      desktop: [
+        { text: 'Open a folder and choose [[Add files]] in its [[⋯]] menu, or drag files from your computer onto the page.', shot: 'documents-files-d' },
+        'Click a file to open it in the viewer (or in its own app when Onedesk can\'t show it).',
+        'The buttons on a file\'s row: [[Share]], [[Rename]], [[Replace]] with another file, [[Save a copy]] and [[Delete]].',
+      ],
+      phone: [
+        { text: 'Open a folder, tap [[⋯]] › [[Add files]] and pick the files.', shot: 'documents-p' },
+        'Tap a file to open it.',
+        'Tap the [[⋯]] on a file\'s row for **Share, Rename, Replace with another file, Save a copy, Delete**.',
+      ],
+    },
+    notes: ['A file can be up to 25 MB.', 'Replacing keeps the file\'s name.'],
+    issues: [
+      {
+        problem: 'The file is too large',
+        message: '"video.mp4" is larger than 25 MB.',
+        fix: ['Compress the file, or keep a link to it in a note instead.'],
+      },
+      {
+        problem: 'A file from another device does not open',
+        message: "This file isn't in the cloud yet. Open Onedesk on the device it was added on, so it can send it.",
+        cause: 'The file was added on another device that has not sent it to the cloud yet.',
+        fix: ['Open Onedesk on the device the file was added on, connected to the internet, and wait a moment.'],
+      },
+      {
+        problem: 'Onedesk will not open a program file',
+        message: 'Onedesk does not start programs. Save a copy to open it.',
+        cause: 'For your safety the Windows app never runs programs or scripts from Documents.',
+        fix: ['Choose [[Save a copy]], check the file, and open it from your Downloads folder if you trust it.'],
+      },
+    ],
+    related: ['documents-viewer', 'documents-select', 'sign-in-sync'],
+  },
+  {
+    id: 'documents-viewer',
+    module: 'documents',
+    title: 'View files',
+    summary: 'Look at pictures, PDFs, Word, Excel and text files in Onedesk, with zoom and find.',
+    platforms: ['desktop', 'phone'],
+    updated: '2026-12-16',
+    keywords: ['viewer', 'pdf', 'zoom', 'find in file', 'ctrl f', 'preview', 'page'],
+    purpose: ['Pictures, video, audio, PDF, Word (.docx), Excel (.xlsx, .xlsm, .csv) and text files open in Onedesk\'s viewer. Other kinds open in your device\'s app for them.'],
+    steps: {
+      desktop: [
+        { text: 'Click a file. The viewer shows its name, kind and size.', shot: 'viewer-d' },
+        'Zoom with [[Zoom in]] and [[Zoom out]], {{Ctrl}}+mouse wheel, or {{+}} / {{-}}; {{0}} or the % button fits the window.',
+        'Press {{Ctrl+F}} to find words ({{Enter}} next, {{Shift+Enter}} previous).',
+        'In a PDF or Word file, type a page number in the page box and press {{Enter}}.',
+        'Use {{←}} and {{→}} for the previous and next file in the folder. [[Close]] or {{Esc}} closes the viewer.',
+      ],
+      phone: [
+        'Tap a file to open it.',
+        'Pinch to zoom, or double-tap to zoom in and back out.',
+        'Tap [[Find (Ctrl+F)]] to find words. Open or save a copy from the file\'s row.',
+      ],
+    },
+    notes: ['The viewer shows the first 300 pages of a PDF and the first 2000 rows of a sheet; open the file in another app to see the rest.'],
+    issues: [
+      {
+        problem: "This file can't be shown here",
+        message: "This file can't be shown here.",
+        fix: ['Choose [[Open it in another app]] under the message.'],
+      },
+    ],
+    related: ['word-editing', 'documents-files'],
+  },
+  {
+    id: 'word-editing',
+    module: 'documents',
+    title: 'Edit Word documents',
+    summary: 'Change the text of a .docx file, format it, and add pictures, tables, shapes, links and comments.',
+    platforms: ['desktop', 'phone'],
+    updated: '2026-12-16',
+    keywords: ['word', 'docx', 'edit document', 'format text', 'comments', 'insert table', 'insert picture'],
+    purpose: ['A Word document (.docx) can be edited in the viewer. Select words to get a format bar like Word\'s: font, size, bold, colours, lists, alignment, links, labels and comments. Saving replaces the file.'],
+    steps: {
+      all: [
+        { text: 'Open the Word file and choose [[Edit the words]] (the pencil).', shot: 'word-d' },
+        'Type where you want. Select words to show the format bar.',
+        'The strip at the top has [[Undo]], [[Redo]], [[Picture]], [[Table]], [[Shapes]] and [[Comments]].',
+        'Click a picture to resize it from its corners, [[Crop]] it or align it.',
+        'Choose [[Save]] (or {{Ctrl+S}}) when you are done, or [[Cancel]] to drop the changes.',
+      ],
+    },
+    issues: [
+      {
+        problem: 'The changes could not be saved',
+        message: "The changes couldn't be saved.",
+        fix: ['Try [[Save]] again. If it keeps failing, choose [[Save a copy]] of the original first, then make the change again.'],
+      },
+    ],
+    related: ['documents-viewer'],
+  },
+  {
+    id: 'documents-select',
+    module: 'documents',
+    title: 'Select several files',
+    summary: 'Share, move or delete several files at once.',
+    platforms: ['desktop', 'phone'],
+    updated: '2026-12-17',
+    keywords: ['multi select', 'select files', 'move files', 'checkbox', 'long press'],
+    purpose: ['Selecting puts a checkbox on every file in the folder, and a bar with [[Share]], [[Move]] and [[Delete]]. Folders and listed Onedesk items cannot be selected.'],
+    steps: {
+      desktop: [
+        { text: 'Right-click a file, or choose the folder\'s [[⋯]] › [[Select files]].', shot: 'select-d' },
+        'Click more files to tick them; {{Shift}}+click ticks a range. **All files** ticks every file.',
+        'Choose [[Share]], [[Move]] or [[Delete]] in the bar. [[Move]] opens a list of folders to choose from.',
+        'Choose [[Cancel]] or press {{Esc}} to stop selecting.',
+      ],
+      phone: [
+        'Hold a file until the phone buzzes: it is ticked.',
+        'Tap more files to tick them.',
+        'Use the icons in the dark bar: select all, [[Share]], [[Move]], [[Delete]], or the cross to stop.',
+      ],
+    },
+    notes: ['Deleting and moving both have [[Undo]] in the message.'],
+    related: ['documents-files', 'documents-folders'],
+  },
+];

@@ -1,0 +1,1064 @@
+[
+  {
+    "id": "dashboard-d",
+    "platform": "desktop",
+    "module": "dashboard",
+    "file": "/screenshots/dashboard-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "The Dashboard on a computer",
+    "description": "Today's date, the progress bar, the four counts and the day's timeline, with quick add below.",
+    "alt": "The Dashboard on a computer",
+    "marks": [
+      {
+        "label": "Progress for today",
+        "x": 86.4,
+        "y": 12.11,
+        "w": 11.66,
+        "h": 3.72
+      },
+      {
+        "label": "The day's timeline",
+        "x": 18.89,
+        "y": 26.94,
+        "w": 79.17,
+        "h": 23.11
+      },
+      {
+        "label": "Quick add",
+        "x": 21.74,
+        "y": 52.39,
+        "w": 69.1,
+        "h": 4.89
+      }
+    ]
+  },
+  {
+    "id": "tour-d",
+    "platform": "desktop",
+    "module": "dashboard",
+    "file": "/screenshots/tour-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Finding your way on a computer",
+    "description": "The sidebar on the left opens every page; the letter beside each one is its key.",
+    "alt": "Finding your way on a computer",
+    "marks": [
+      {
+        "label": "New task and Quick note",
+        "x": 0.83,
+        "y": 7.67,
+        "w": 15.21,
+        "h": 4.89
+      },
+      {
+        "label": "The pages, with their keys",
+        "x": 0.83,
+        "y": 18.33,
+        "w": 15.21,
+        "h": 5.39
+      },
+      {
+        "label": "Light or dark",
+        "x": 0.83,
+        "y": 90.94,
+        "w": 15.21,
+        "h": 4.83
+      }
+    ]
+  },
+  {
+    "id": "dashboard-panels-d",
+    "platform": "desktop",
+    "module": "dashboard",
+    "file": "/screenshots/dashboard-panels-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Panels on the Dashboard",
+    "description": "Today's priorities, the reminders that went off with their buttons, and more below.",
+    "alt": "Panels on the Dashboard",
+    "marks": [
+      {
+        "label": "Today's priorities",
+        "x": 20.35,
+        "y": 0,
+        "w": 12.72,
+        "h": 4.22
+      },
+      {
+        "label": "A reminder that went off",
+        "x": 72.3,
+        "y": 11.56,
+        "w": 7.64,
+        "h": 4.22
+      }
+    ]
+  },
+  {
+    "id": "quick-add-d",
+    "platform": "desktop",
+    "module": "tasks",
+    "file": "/screenshots/quick-add-d.png",
+    "width": 632,
+    "height": 412,
+    "caption": "Quick add reads the day, time, priority and category",
+    "description": "Under \"Will be added\", chips show what Onedesk understood before you add the task.",
+    "alt": "Quick add reads the day, time, priority and category",
+    "marks": [
+      {
+        "label": "Type the task",
+        "x": 11.71,
+        "y": 33.74,
+        "w": 66.62,
+        "h": 12.62
+      },
+      {
+        "label": "What Onedesk understood",
+        "x": 11.71,
+        "y": 46.84,
+        "w": 13.22,
+        "h": 6.31
+      },
+      {
+        "label": "Add it",
+        "x": 84.65,
+        "y": 35.44,
+        "w": 8.7,
+        "h": 9.22
+      }
+    ]
+  },
+  {
+    "id": "quick-note-d",
+    "platform": "desktop",
+    "module": "notes",
+    "file": "/screenshots/quick-note-d.png",
+    "width": 632,
+    "height": 358,
+    "caption": "A quick note",
+    "description": "The first line becomes the title; \"- \" makes a bullet and \"[ ]\" a checklist item.",
+    "alt": "A quick note",
+    "marks": [
+      {
+        "label": "Save note",
+        "x": 80.17,
+        "y": 81.28,
+        "w": 14.6,
+        "h": 10.61
+      }
+    ]
+  },
+  {
+    "id": "task-editor-d",
+    "platform": "desktop",
+    "module": "tasks",
+    "file": "/screenshots/task-editor-d.png",
+    "width": 752,
+    "height": 824,
+    "caption": "The task editor",
+    "description": "Title, description, due date and time, priority, category, repeat, reminder and subtasks.",
+    "alt": "The task editor",
+    "marks": [
+      {
+        "label": "Due date and time",
+        "x": 4.39,
+        "y": 35.19,
+        "w": 45.08,
+        "h": 3.34
+      },
+      {
+        "label": "Reminder",
+        "x": 4.39,
+        "y": 72.03,
+        "w": 45.08,
+        "h": 3.34
+      }
+    ]
+  },
+  {
+    "id": "tasks-d",
+    "platform": "desktop",
+    "module": "tasks",
+    "file": "/screenshots/tasks-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "My Tasks on a computer",
+    "description": "The views with their counts, quick add, search and filters, and the tasks grouped by day.",
+    "alt": "My Tasks on a computer",
+    "marks": [
+      {
+        "label": "Views",
+        "x": 26.27,
+        "y": 14.53,
+        "w": 4.88,
+        "h": 3.06
+      },
+      {
+        "label": "Search and filters",
+        "x": 21.46,
+        "y": 30.58,
+        "w": 28.19,
+        "h": 3.39
+      },
+      {
+        "label": "Carried over from earlier days",
+        "x": 18.89,
+        "y": 39.67,
+        "w": 79.17,
+        "h": 21.56
+      }
+    ]
+  },
+  {
+    "id": "task-row-d",
+    "platform": "desktop",
+    "module": "tasks",
+    "file": "/screenshots/task-row-d.png",
+    "width": 1164,
+    "height": 601,
+    "caption": "A task in the list",
+    "description": "Tick the circle to complete it. Pointing at the row shows its buttons.",
+    "alt": "A task in the list",
+    "marks": [
+      {
+        "label": "Complete",
+        "x": 3.01,
+        "y": 34.65,
+        "w": 2.41,
+        "h": 4.66
+      },
+      {
+        "label": "Show subtasks",
+        "x": 90.81,
+        "y": 33.65,
+        "w": 3.44,
+        "h": 6.66
+      },
+      {
+        "label": "Delete",
+        "x": 93.56,
+        "y": 33.65,
+        "w": 3.44,
+        "h": 6.66
+      }
+    ]
+  },
+  {
+    "id": "pending-d",
+    "platform": "desktop",
+    "module": "tasks",
+    "file": "/screenshots/pending-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Pending: unfinished tasks from earlier days",
+    "description": "Move them all to today, or one at a time.",
+    "alt": "Pending: unfinished tasks from earlier days",
+    "marks": [
+      {
+        "label": "Move all to today",
+        "x": 85.88,
+        "y": 40,
+        "w": 11.06,
+        "h": 4.22
+      },
+      {
+        "label": "Move one task",
+        "x": 91.46,
+        "y": 57.08,
+        "w": 2.78,
+        "h": 4.44
+      }
+    ]
+  },
+  {
+    "id": "history-d",
+    "platform": "desktop",
+    "module": "tasks",
+    "file": "/screenshots/history-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "History",
+    "description": "Charts of finished tasks, completion and streak, and Look back for any past day.",
+    "alt": "History",
+    "marks": []
+  },
+  {
+    "id": "notes-d",
+    "platform": "desktop",
+    "module": "notes",
+    "file": "/screenshots/notes-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Notes on a computer",
+    "description": "The list of notes on the left and the open note with its formatting toolbar on the right.",
+    "alt": "Notes on a computer",
+    "marks": [
+      {
+        "label": "New note",
+        "x": 89.56,
+        "y": 7.39,
+        "w": 8.49,
+        "h": 4.89
+      },
+      {
+        "label": "Formatting",
+        "x": 76.81,
+        "y": 37.39,
+        "w": 2.78,
+        "h": 4.44
+      },
+      {
+        "label": "Tags",
+        "x": 69.23,
+        "y": 27.31,
+        "w": 25.91,
+        "h": 3.5
+      }
+    ]
+  },
+  {
+    "id": "notes-filter-d",
+    "platform": "desktop",
+    "module": "notes",
+    "file": "/screenshots/notes-filter-d.png",
+    "width": 372,
+    "height": 703,
+    "caption": "Finding notes",
+    "description": "Search, the All / Pinned / Linked to tasks filters, and pinned notes at the top.",
+    "alt": "Finding notes",
+    "marks": []
+  },
+  {
+    "id": "meetings-d",
+    "platform": "desktop",
+    "module": "meetings",
+    "file": "/screenshots/meetings-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Meetings",
+    "description": "Your meetings, the next one with its Start button, and the open questions.",
+    "alt": "Meetings",
+    "marks": []
+  },
+  {
+    "id": "meeting-new-d",
+    "platform": "desktop",
+    "module": "meetings",
+    "file": "/screenshots/meeting-new-d.png",
+    "width": 632,
+    "height": 824,
+    "caption": "Start a meeting from a template",
+    "description": "Pick the template, when, how long and who, and edit the starter questions.",
+    "alt": "Start a meeting from a template",
+    "marks": []
+  },
+  {
+    "id": "meeting-d",
+    "platform": "desktop",
+    "module": "meetings",
+    "file": "/screenshots/meeting-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "A meeting with its questions",
+    "description": "Each question has a circle to mark it answered and a box for the answer.",
+    "alt": "A meeting with its questions",
+    "marks": [
+      {
+        "label": "Start meeting",
+        "x": 87.4,
+        "y": 15.72,
+        "w": 9.47,
+        "h": 4.22
+      }
+    ]
+  },
+  {
+    "id": "meeting-mode-d",
+    "platform": "desktop",
+    "module": "meetings",
+    "file": "/screenshots/meeting-mode-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Meeting mode",
+    "description": "One question at a time, with a box for the answer and the timer at the top.",
+    "alt": "Meeting mode",
+    "marks": [
+      {
+        "label": "Write the answer",
+        "x": 8.33,
+        "y": 22.6,
+        "w": 48.89,
+        "h": 15.33
+      },
+      {
+        "label": "Next",
+        "x": 50.91,
+        "y": 39.27,
+        "w": 6.31,
+        "h": 4.89
+      },
+      {
+        "label": "End meeting",
+        "x": 88.97,
+        "y": 1.11,
+        "w": 9.64,
+        "h": 4.89
+      }
+    ]
+  },
+  {
+    "id": "meeting-export-d",
+    "platform": "desktop",
+    "module": "meetings",
+    "file": "/screenshots/meeting-export-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Word and Excel in and out",
+    "description": "Import Word, download the questions as Word, and export or import them as Excel.",
+    "alt": "Word and Excel in and out",
+    "marks": [
+      {
+        "label": "Download Word",
+        "x": 66.28,
+        "y": 55,
+        "w": 10.45,
+        "h": 4.22
+      },
+      {
+        "label": "Export Excel",
+        "x": 77.29,
+        "y": 55,
+        "w": 8.98,
+        "h": 4.22
+      },
+      {
+        "label": "Import Excel",
+        "x": 86.82,
+        "y": 55,
+        "w": 8.94,
+        "h": 4.22
+      }
+    ]
+  },
+  {
+    "id": "modules-d",
+    "platform": "desktop",
+    "module": "modules",
+    "file": "/screenshots/modules-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Modules",
+    "description": "Each module card shows its tables, rows and progress. Categories group them; pinned ones come first.",
+    "alt": "Modules",
+    "marks": [
+      {
+        "label": "New module",
+        "x": 88.43,
+        "y": 7.39,
+        "w": 9.63,
+        "h": 4.89
+      }
+    ]
+  },
+  {
+    "id": "categories-d",
+    "platform": "desktop",
+    "module": "modules",
+    "file": "/screenshots/categories-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Move a module to a category",
+    "description": "Right-click a card for Pin to the top and Move to.",
+    "alt": "Move a module to a category",
+    "marks": []
+  },
+  {
+    "id": "table-d",
+    "platform": "desktop",
+    "module": "modules",
+    "file": "/screenshots/table-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "A table on a computer",
+    "description": "The ribbon, the name box and fx bar, the status chips and the rows.",
+    "alt": "A table on a computer",
+    "marks": [
+      {
+        "label": "Ribbon",
+        "x": 19.58,
+        "y": 11.11,
+        "w": 6.35,
+        "h": 5.44
+      },
+      {
+        "label": "Name box and fx bar",
+        "x": 23.75,
+        "y": 36.69,
+        "w": 1.41,
+        "h": 3.06
+      },
+      {
+        "label": "Selected cell",
+        "x": 18.96,
+        "y": 56.39,
+        "w": 14.4,
+        "h": 6.28
+      }
+    ]
+  },
+  {
+    "id": "fill-d",
+    "platform": "desktop",
+    "module": "modules",
+    "file": "/screenshots/fill-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "A selected range with its fill handle",
+    "description": "Drag the small square at the corner to fill the cells next to it.",
+    "alt": "A selected range with its fill handle",
+    "marks": [
+      {
+        "label": "Drag to fill",
+        "x": 32.53,
+        "y": 72,
+        "w": 1.11,
+        "h": 1.78
+      }
+    ]
+  },
+  {
+    "id": "cell-menu-d",
+    "platform": "desktop",
+    "module": "modules",
+    "file": "/screenshots/cell-menu-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "The cell menu",
+    "description": "Right-click a cell (hold it on a phone) to cut, copy, paste, insert, delete, merge and more.",
+    "alt": "The cell menu",
+    "marks": []
+  },
+  {
+    "id": "ribbon-d",
+    "platform": "desktop",
+    "module": "modules",
+    "file": "/screenshots/ribbon-d.png",
+    "width": 1162,
+    "height": 179,
+    "caption": "The Start tab of the ribbon",
+    "description": "Font, colours, alignment, number formats, row colours and highlight rules.",
+    "alt": "The Start tab of the ribbon",
+    "marks": []
+  },
+  {
+    "id": "formulas-d",
+    "platform": "desktop",
+    "module": "modules",
+    "file": "/screenshots/formulas-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Formulas",
+    "description": "The Formulas tab lists every function; the fx bar shows the formula of the selected cell.",
+    "alt": "Formulas",
+    "marks": [
+      {
+        "label": "AutoSum",
+        "x": 20.28,
+        "y": 16.78,
+        "w": 5,
+        "h": 8.44
+      }
+    ]
+  },
+  {
+    "id": "highlight-d",
+    "platform": "desktop",
+    "module": "modules",
+    "file": "/screenshots/highlight-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Highlight rules",
+    "description": "Pick a condition to colour the cells that meet it.",
+    "alt": "Highlight rules",
+    "marks": []
+  },
+  {
+    "id": "filter-d",
+    "platform": "desktop",
+    "module": "modules",
+    "file": "/screenshots/filter-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Sort and filter a column",
+    "description": "Choose a sort, tick the values to show, or choose a condition.",
+    "alt": "Sort and filter a column",
+    "marks": []
+  },
+  {
+    "id": "hide-d",
+    "platform": "desktop",
+    "module": "modules",
+    "file": "/screenshots/hide-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Hide a column",
+    "description": "Right-click a column for Hide column. Ctrl+click picks several.",
+    "alt": "Hide a column",
+    "marks": []
+  },
+  {
+    "id": "freeze-d",
+    "platform": "desktop",
+    "module": "modules",
+    "file": "/screenshots/freeze-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Freeze columns from the View tab",
+    "description": "Select a cell, then View › Up to that column. Header row keeps the column names in view.",
+    "alt": "Freeze columns from the View tab",
+    "marks": []
+  },
+  {
+    "id": "columns-d",
+    "platform": "desktop",
+    "module": "modules",
+    "file": "/screenshots/columns-d.png",
+    "width": 752,
+    "height": 585,
+    "caption": "Columns and statuses",
+    "description": "Each column's name and type; for a status column, its statuses, colours and which count as done.",
+    "alt": "Columns and statuses",
+    "marks": []
+  },
+  {
+    "id": "find-d",
+    "platform": "desktop",
+    "module": "modules",
+    "file": "/screenshots/find-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Find and replace",
+    "description": "Matches are highlighted as you type; replace one or all.",
+    "alt": "Find and replace",
+    "marks": []
+  },
+  {
+    "id": "import-d",
+    "platform": "desktop",
+    "module": "modules",
+    "file": "/screenshots/import-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "The table menu",
+    "description": "Import Excel, Export to Excel, Share as Excel, Columns and statuses, and more.",
+    "alt": "The table menu",
+    "marks": []
+  },
+  {
+    "id": "documents-d",
+    "platform": "desktop",
+    "module": "documents",
+    "file": "/screenshots/documents-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Documents",
+    "description": "Folders, with the path at the top and a search for the folder that is open.",
+    "alt": "Documents",
+    "marks": [
+      {
+        "label": "Documents tab",
+        "x": 24.71,
+        "y": 13.17,
+        "w": 7.37,
+        "h": 5.06
+      },
+      {
+        "label": "New folder",
+        "x": 89.03,
+        "y": 7.39,
+        "w": 9.03,
+        "h": 4.89
+      }
+    ]
+  },
+  {
+    "id": "documents-files-d",
+    "platform": "desktop",
+    "module": "documents",
+    "file": "/screenshots/documents-files-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Files in a folder",
+    "description": "Each file shows its kind and size, with Share, Rename, Replace, Save a copy and Delete.",
+    "alt": "Files in a folder",
+    "marks": []
+  },
+  {
+    "id": "viewer-d",
+    "platform": "desktop",
+    "module": "documents",
+    "file": "/screenshots/viewer-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "The file viewer",
+    "description": "Zoom, find words, go to a page, and move to the next file.",
+    "alt": "The file viewer",
+    "marks": []
+  },
+  {
+    "id": "word-d",
+    "platform": "desktop",
+    "module": "documents",
+    "file": "/screenshots/word-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Editing a Word document",
+    "description": "Type where you want; the strip at the top adds pictures, tables, shapes and comments.",
+    "alt": "Editing a Word document",
+    "marks": []
+  },
+  {
+    "id": "select-d",
+    "platform": "desktop",
+    "module": "documents",
+    "file": "/screenshots/select-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Several files selected",
+    "description": "Ticked files can be shared, moved or deleted together.",
+    "alt": "Several files selected",
+    "marks": []
+  },
+  {
+    "id": "vault-setup-d",
+    "platform": "desktop",
+    "module": "passwords",
+    "file": "/screenshots/vault-setup-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Setting up Passwords",
+    "description": "Choose a master password of at least 10 characters and type it again.",
+    "alt": "Setting up Passwords",
+    "marks": []
+  },
+  {
+    "id": "recovery-key-d",
+    "platform": "desktop",
+    "module": "passwords",
+    "file": "/screenshots/recovery-key-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Your recovery key",
+    "description": "Copy it or save it as a file, and keep it somewhere safe. (Blurred here.)",
+    "alt": "Your recovery key",
+    "marks": []
+  },
+  {
+    "id": "vault-locked-d",
+    "platform": "desktop",
+    "module": "passwords",
+    "file": "/screenshots/vault-locked-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Passwords are locked",
+    "description": "Type your master password to unlock them.",
+    "alt": "Passwords are locked",
+    "marks": []
+  },
+  {
+    "id": "passwords-d",
+    "platform": "desktop",
+    "module": "passwords",
+    "file": "/screenshots/passwords-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Passwords, unlocked",
+    "description": "Logins and IDs, with folders, search and the Weak and Reused filters.",
+    "alt": "Passwords, unlocked",
+    "marks": []
+  },
+  {
+    "id": "vault-d",
+    "platform": "desktop",
+    "module": "passwords",
+    "file": "/screenshots/vault-d.png",
+    "width": 632,
+    "height": 701,
+    "caption": "Add a login",
+    "description": "Name, website, username, password (or make one), folder and notes.",
+    "alt": "Add a login",
+    "marks": []
+  },
+  {
+    "id": "calendar-d",
+    "platform": "desktop",
+    "module": "calendar",
+    "file": "/screenshots/calendar-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "The Calendar",
+    "description": "Tasks on their days, coloured by priority, with trips and reminders. The day you pick is listed beside the month.",
+    "alt": "The Calendar",
+    "marks": []
+  },
+  {
+    "id": "calendar-drag-d",
+    "platform": "desktop",
+    "module": "calendar",
+    "file": "/screenshots/calendar-drag-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "The week in the Calendar",
+    "description": "Drag an open task to another day. Double-click a day, or its +, to add a task there.",
+    "alt": "The week in the Calendar",
+    "marks": []
+  },
+  {
+    "id": "reminders-d",
+    "platform": "desktop",
+    "module": "reminders",
+    "file": "/screenshots/reminders-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Reminders",
+    "description": "Reminders that are on and off, each with its switch, and upcoming trips.",
+    "alt": "Reminders",
+    "marks": [
+      {
+        "label": "New reminder",
+        "x": 76.08,
+        "y": 7.39,
+        "w": 10.31,
+        "h": 4.89
+      }
+    ]
+  },
+  {
+    "id": "reminder-new-d",
+    "platform": "desktop",
+    "module": "reminders",
+    "file": "/screenshots/reminder-new-d.png",
+    "width": 632,
+    "height": 574,
+    "caption": "A new reminder",
+    "description": "What to remind you of, when, how it repeats and whether it rings as an alarm.",
+    "alt": "A new reminder",
+    "marks": [
+      {
+        "label": "Quick times",
+        "x": 5.22,
+        "y": 28.4,
+        "w": 17.52,
+        "h": 6.62
+      }
+    ]
+  },
+  {
+    "id": "tray-d",
+    "platform": "desktop",
+    "module": "reminders",
+    "file": "/screenshots/tray-d.png",
+    "width": 372,
+    "height": 205,
+    "caption": "A reminder that went off",
+    "description": "Snooze it, dismiss it, or mark it done.",
+    "alt": "A reminder that went off",
+    "marks": []
+  },
+  {
+    "id": "tickets-d",
+    "platform": "desktop",
+    "module": "tickets",
+    "file": "/screenshots/tickets-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Tickets",
+    "description": "Tickets grouped by month, with filters by kind and traveller, and your trips beside them.",
+    "alt": "Tickets",
+    "marks": [
+      {
+        "label": "Add ticket",
+        "x": 88.82,
+        "y": 7.39,
+        "w": 8.68,
+        "h": 4.89
+      }
+    ]
+  },
+  {
+    "id": "ticket-dialog-d",
+    "platform": "desktop",
+    "module": "tickets",
+    "file": "/screenshots/ticket-dialog-d.png",
+    "width": 632,
+    "height": 824,
+    "caption": "A ticket's details",
+    "description": "The kind, route, departure and arrival, seat, booking number, travellers and when to remind you.",
+    "alt": "A ticket's details",
+    "marks": []
+  },
+  {
+    "id": "settings-d",
+    "platform": "desktop",
+    "module": "settings",
+    "file": "/screenshots/settings-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Settings",
+    "description": "Profile, appearance, sync, notifications, categories, your data and the trash.",
+    "alt": "Settings",
+    "marks": []
+  },
+  {
+    "id": "settings-notify-d",
+    "platform": "desktop",
+    "module": "settings",
+    "file": "/screenshots/settings-notify-d.png",
+    "width": 828,
+    "height": 323,
+    "caption": "Reminders and notifications",
+    "description": "Turn notifications on, send a test, and choose the deadline warning and default reminder.",
+    "alt": "Reminders and notifications",
+    "marks": []
+  },
+  {
+    "id": "sign-in-d",
+    "platform": "desktop",
+    "module": "settings",
+    "file": "/screenshots/sign-in-d.png",
+    "width": 1440,
+    "height": 900,
+    "caption": "Signing in",
+    "description": "Type your email and choose Email me a code.",
+    "alt": "Signing in",
+    "marks": []
+  },
+  {
+    "id": "dashboard-p",
+    "platform": "phone",
+    "module": "dashboard",
+    "file": "/screenshots/dashboard-p.png",
+    "width": 780,
+    "height": 1688,
+    "caption": "The Dashboard on a phone",
+    "description": "The bottom bar has Today, Tasks, the round + for quick add, Modules and More.",
+    "alt": "The Dashboard on a phone",
+    "marks": []
+  },
+  {
+    "id": "tour-p",
+    "platform": "phone",
+    "module": "dashboard",
+    "file": "/screenshots/tour-p.png",
+    "width": 780,
+    "height": 1688,
+    "caption": "Finding your way on a phone",
+    "description": "The bottom bar: Today, Tasks, + (quick add), Modules and More.",
+    "alt": "Finding your way on a phone",
+    "marks": []
+  },
+  {
+    "id": "more-p",
+    "platform": "phone",
+    "module": "dashboard",
+    "file": "/screenshots/more-p.png",
+    "width": 780,
+    "height": 1688,
+    "caption": "The More menu on a phone",
+    "description": "Every other page: Notes, Meetings, Passwords, Calendar, Reminders, Tickets and Settings.",
+    "alt": "The More menu on a phone",
+    "marks": []
+  },
+  {
+    "id": "quick-add-p",
+    "platform": "phone",
+    "module": "tasks",
+    "file": "/screenshots/quick-add-p.png",
+    "width": 780,
+    "height": 1688,
+    "caption": "Quick add on a phone",
+    "description": "Tap the round + in the bottom bar and type the task.",
+    "alt": "Quick add on a phone",
+    "marks": []
+  },
+  {
+    "id": "tasks-p",
+    "platform": "phone",
+    "module": "tasks",
+    "file": "/screenshots/tasks-p.png",
+    "width": 780,
+    "height": 1688,
+    "caption": "My Tasks on a phone",
+    "description": "Slide the view tabs sideways; Filters folds the filter boxes away.",
+    "alt": "My Tasks on a phone",
+    "marks": [
+      {
+        "label": "Filters",
+        "x": 3.08,
+        "y": 39.81,
+        "w": 25.69,
+        "h": 5.21
+      }
+    ]
+  },
+  {
+    "id": "notes-p",
+    "platform": "phone",
+    "module": "notes",
+    "file": "/screenshots/notes-p.png",
+    "width": 780,
+    "height": 1688,
+    "caption": "Notes on a phone",
+    "description": "The list and the open note show one at a time.",
+    "alt": "Notes on a phone",
+    "marks": []
+  },
+  {
+    "id": "table-p",
+    "platform": "phone",
+    "module": "modules",
+    "file": "/screenshots/table-p.png",
+    "width": 780,
+    "height": 1688,
+    "caption": "A table on a phone",
+    "description": "Each row is a card with every field labelled. Tap a field to write; hold it for the cell menu.",
+    "alt": "A table on a phone",
+    "marks": []
+  },
+  {
+    "id": "documents-p",
+    "platform": "phone",
+    "module": "documents",
+    "file": "/screenshots/documents-p.png",
+    "width": 780,
+    "height": 1688,
+    "caption": "Documents on a phone",
+    "description": "Tap a file to open it; its … has Share, Rename, Replace, Save a copy and Delete.",
+    "alt": "Documents on a phone",
+    "marks": []
+  },
+  {
+    "id": "calendar-p",
+    "platform": "phone",
+    "module": "calendar",
+    "file": "/screenshots/calendar-p.png",
+    "width": 780,
+    "height": 1688,
+    "caption": "The Calendar on a phone",
+    "description": "Swipe for the next or previous month. Tap a day to see its list below.",
+    "alt": "The Calendar on a phone",
+    "marks": []
+  },
+  {
+    "id": "reminders-p",
+    "platform": "phone",
+    "module": "reminders",
+    "file": "/screenshots/reminders-p.png",
+    "width": 780,
+    "height": 1688,
+    "caption": "Reminders on a phone",
+    "description": "Hold a reminder to delete it; flip its switch to turn it on or off.",
+    "alt": "Reminders on a phone",
+    "marks": []
+  }
+]

@@ -1,0 +1,440 @@
+[
+  {
+    "id": "v-quick-add",
+    "file": "/videos/v-quick-add.webm",
+    "poster": "/videos/v-quick-add.jpg",
+    "duration": 23,
+    "width": 1280,
+    "height": 800,
+    "type": "video/webm",
+    "chapters": [
+      {
+        "at": 3,
+        "text": "My Tasks. Press T, or Ctrl+K, to open quick add."
+      },
+      {
+        "at": 5.1,
+        "text": "Write the task, with its day, time and priority."
+      },
+      {
+        "at": 8,
+        "text": "\"Will be added\" shows what Onedesk understood: Monday, 4:00 PM, High."
+      },
+      {
+        "at": 10.6,
+        "text": "Add a category with #, if it exists in Settings."
+      },
+      {
+        "at": 13.1,
+        "text": "Press Enter to add it."
+      },
+      {
+        "at": 14.8,
+        "text": "The task is added for Monday."
+      },
+      {
+        "at": 17.5,
+        "text": "It is under Upcoming, with its time, priority and category."
+      }
+    ]
+  },
+  {
+    "id": "v-task-editor",
+    "file": "/videos/v-task-editor.webm",
+    "poster": "/videos/v-task-editor.jpg",
+    "duration": 27,
+    "width": 1280,
+    "height": 800,
+    "type": "video/webm",
+    "chapters": [
+      {
+        "at": 3.1,
+        "text": "Choose New task for the full task editor."
+      },
+      {
+        "at": 5.9,
+        "text": "Type the title."
+      },
+      {
+        "at": 8.6,
+        "text": "Pick when it is due."
+      },
+      {
+        "at": 10.3,
+        "text": "Choose the priority."
+      },
+      {
+        "at": 12,
+        "text": "Add subtasks: type one and press Enter."
+      },
+      {
+        "at": 18.1,
+        "text": "Then Add task, or press Ctrl+Enter."
+      },
+      {
+        "at": 21.9,
+        "text": "The task is in Upcoming, with its subtasks."
+      }
+    ]
+  },
+  {
+    "id": "v-notes",
+    "file": "/videos/v-notes.webm",
+    "poster": "/videos/v-notes.jpg",
+    "duration": 22,
+    "width": 1280,
+    "height": 800,
+    "type": "video/webm",
+    "chapters": [
+      {
+        "at": 3.1,
+        "text": "Notes. Choose New note."
+      },
+      {
+        "at": 5.9,
+        "text": "Give it a title."
+      },
+      {
+        "at": 9,
+        "text": "Write in the body. The toolbar formats it."
+      },
+      {
+        "at": 15.9,
+        "text": "Add tags to find it again."
+      },
+      {
+        "at": 18,
+        "text": "Notes save by themselves as you type."
+      }
+    ]
+  },
+  {
+    "id": "v-meetings",
+    "file": "/videos/v-meetings.webm",
+    "poster": "/videos/v-meetings.jpg",
+    "duration": 24,
+    "width": 1280,
+    "height": 800,
+    "type": "video/webm",
+    "chapters": [
+      {
+        "at": 3.1,
+        "text": "Meetings. Open the menu and choose Use a template."
+      },
+      {
+        "at": 7.1,
+        "text": "Say what it is about."
+      },
+      {
+        "at": 10,
+        "text": "Pick a template. It adds three starter questions."
+      },
+      {
+        "at": 12.5,
+        "text": "Choose when and how long."
+      },
+      {
+        "at": 15.3,
+        "text": "Add the people. Those you met before are offered."
+      },
+      {
+        "at": 17,
+        "text": "Then Add meeting."
+      },
+      {
+        "at": 18.8,
+        "text": "The meeting opens with its questions, ready for the answers."
+      }
+    ]
+  },
+  {
+    "id": "v-meeting-mode",
+    "file": "/videos/v-meeting-mode.webm",
+    "poster": "/videos/v-meeting-mode.jpg",
+    "duration": 25,
+    "width": 1280,
+    "height": 800,
+    "type": "video/webm",
+    "chapters": [
+      {
+        "at": 3.2,
+        "text": "A meeting with four questions. Choose Start meeting."
+      },
+      {
+        "at": 6.6,
+        "text": "Meeting mode shows one question at a time, and the timer."
+      },
+      {
+        "at": 12.7,
+        "text": "Writing an answer marks the question answered. Next goes on."
+      },
+      {
+        "at": 15.5,
+        "text": "The dots at the top jump to any question."
+      },
+      {
+        "at": 19,
+        "text": "The wrap-up shows what was answered and how long it took."
+      }
+    ]
+  },
+  {
+    "id": "v-tables-basics",
+    "file": "/videos/v-tables-basics.webm",
+    "poster": "/videos/v-tables-basics.jpg",
+    "duration": 22,
+    "width": 1280,
+    "height": 800,
+    "type": "video/webm",
+    "chapters": [
+      {
+        "at": 3.3,
+        "text": "A table in a module. Click a cell to select it."
+      },
+      {
+        "at": 6.6,
+        "text": "Type to replace it, and press Enter."
+      },
+      {
+        "at": 9.2,
+        "text": "Shift+click selects a range. The name box shows it."
+      },
+      {
+        "at": 13.5,
+        "text": "Drag the small square at the corner to fill the cells below."
+      },
+      {
+        "at": 15.8,
+        "text": "Ctrl+Z undoes a change."
+      }
+    ]
+  },
+  {
+    "id": "v-formulas",
+    "file": "/videos/v-formulas.webm",
+    "poster": "/videos/v-formulas.jpg",
+    "duration": 23,
+    "width": 1280,
+    "height": 800,
+    "type": "video/webm",
+    "chapters": [
+      {
+        "at": 3.1,
+        "text": "The Total column uses formulas. Select one to see it in the fx bar."
+      },
+      {
+        "at": 7.9,
+        "text": "Type = to write your own, for example in Remarks."
+      },
+      {
+        "at": 10.5,
+        "text": "Press Enter: the cell shows the result."
+      },
+      {
+        "at": 12.5,
+        "text": "The Formulas tab lists every function, and AutoSum adds a total."
+      },
+      {
+        "at": 17.5,
+        "text": "Show formulas shows the formulas instead of their results."
+      }
+    ]
+  },
+  {
+    "id": "v-tables-view",
+    "file": "/videos/v-tables-view.webm",
+    "poster": "/videos/v-tables-view.jpg",
+    "duration": 20,
+    "width": 1280,
+    "height": 800,
+    "type": "video/webm",
+    "chapters": [
+      {
+        "at": 3.6,
+        "text": "The arrow beside a column name sorts and filters."
+      },
+      {
+        "at": 6.5,
+        "text": "Untick the values to hide, then OK."
+      },
+      {
+        "at": 9.5,
+        "text": "Only the rows still to do are shown. The chip above removes the filter."
+      },
+      {
+        "at": 12.1,
+        "text": "Right-click a column name to hide that column."
+      },
+      {
+        "at": 14.4,
+        "text": "A chip above the table brings it back. Hidden columns are kept on this device only."
+      }
+    ]
+  },
+  {
+    "id": "v-documents",
+    "file": "/videos/v-documents.webm",
+    "poster": "/videos/v-documents.jpg",
+    "duration": 25,
+    "width": 1280,
+    "height": 800,
+    "type": "video/webm",
+    "chapters": [
+      {
+        "at": 3.3,
+        "text": "Documents is a tab in Modules. Make a folder with New folder."
+      },
+      {
+        "at": 8.3,
+        "text": "Choose a folder to open it."
+      },
+      {
+        "at": 11.7,
+        "text": "Click a file to open it in the viewer."
+      },
+      {
+        "at": 15,
+        "text": "Zoom with the buttons or Ctrl and the mouse wheel. Ctrl+F finds words."
+      },
+      {
+        "at": 20.1,
+        "text": "Esc closes the viewer."
+      }
+    ]
+  },
+  {
+    "id": "v-passwords",
+    "file": "/videos/v-passwords.webm",
+    "poster": "/videos/v-passwords.jpg",
+    "duration": 36,
+    "width": 1280,
+    "height": 800,
+    "type": "video/webm",
+    "chapters": [
+      {
+        "at": 3.1,
+        "text": "Passwords. First, choose a master password of at least 10 characters."
+      },
+      {
+        "at": 12.5,
+        "text": "Onedesk shows your recovery key once. Copy it or save it as a file, and keep it safe. (Blurred here.)"
+      },
+      {
+        "at": 17.8,
+        "text": "Now add a login."
+      },
+      {
+        "at": 26.2,
+        "text": "Make a strong password with the wand."
+      },
+      {
+        "at": 30.9,
+        "text": "The login is saved, scrambled with your master password."
+      }
+    ]
+  },
+  {
+    "id": "v-calendar",
+    "file": "/videos/v-calendar.webm",
+    "poster": "/videos/v-calendar.jpg",
+    "duration": 18,
+    "width": 1280,
+    "height": 800,
+    "type": "video/webm",
+    "chapters": [
+      {
+        "at": 3.2,
+        "text": "The Calendar shows tasks on their days, with trips and reminders."
+      },
+      {
+        "at": 5.6,
+        "text": "Switch to Week or Day."
+      },
+      {
+        "at": 12.2,
+        "text": "Back to the month. The arrows move to the next or previous one."
+      }
+    ]
+  },
+  {
+    "id": "v-reminders",
+    "file": "/videos/v-reminders.webm",
+    "poster": "/videos/v-reminders.jpg",
+    "duration": 17,
+    "width": 1280,
+    "height": 800,
+    "type": "video/webm",
+    "chapters": [
+      {
+        "at": 3.4,
+        "text": "Reminders. Choose New reminder."
+      },
+      {
+        "at": 7,
+        "text": "Pick a time."
+      },
+      {
+        "at": 8.7,
+        "text": "Ring as an alarm makes the apps ring until you stop it."
+      },
+      {
+        "at": 11.6,
+        "text": "It is on, with its switch to turn it off."
+      }
+    ]
+  },
+  {
+    "id": "v-tickets",
+    "file": "/videos/v-tickets.webm",
+    "poster": "/videos/v-tickets.jpg",
+    "duration": 21,
+    "width": 1280,
+    "height": 800,
+    "type": "video/webm",
+    "chapters": [
+      {
+        "at": 3.1,
+        "text": "Tickets. Choose Add ticket and pick the ticket file."
+      },
+      {
+        "at": 8.5,
+        "text": "Onedesk reads the route, date, time, seat and booking number. Check them."
+      },
+      {
+        "at": 11.7,
+        "text": "Choose when to be reminded before departure, then save."
+      },
+      {
+        "at": 15,
+        "text": "The ticket is listed by its month of travel, and the trip is on the Reminders page."
+      }
+    ]
+  },
+  {
+    "id": "v-phone-tour",
+    "file": "/videos/v-phone-tour.webm",
+    "poster": "/videos/v-phone-tour.jpg",
+    "duration": 18,
+    "width": 390,
+    "height": 844,
+    "type": "video/webm",
+    "chapters": [
+      {
+        "at": 3.2,
+        "text": "Onedesk on a phone: Today opens the Dashboard."
+      },
+      {
+        "at": 6.2,
+        "text": "Tasks in the bottom bar opens My Tasks."
+      },
+      {
+        "at": 8.9,
+        "text": "More opens every other page."
+      },
+      {
+        "at": 13.3,
+        "text": "Here, Notes."
+      }
+    ]
+  }
+]

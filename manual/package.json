@@ -1,0 +1,28 @@
+{
+  "name": "onedesk-manual",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Onedesk user manual and documentation website",
+  "scripts": {
+    "dev": "vite --port 5240",
+    "build": "vite build",
+    "preview": "vite preview --port 5241",
+    "capture": "node scripts/capture.mjs",
+    "pdf": "node scripts/make-pdfs.mjs",
+    "check": "node scripts/check-content.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^1.90.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/onest": "^5.3.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "playwright": "^1.66.1",
+    "vite": "^8.4.2"
+  }
+}

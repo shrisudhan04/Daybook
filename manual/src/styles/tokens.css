@@ -1,0 +1,82 @@
+/* Onedesk's own colours and type (from the app's src/styles/tokens.css), so the manual looks like the product. */
+:root {
+  --font-ui: 'Onest Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'Consolas', monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.375rem;
+  --text-xl: 1.875rem;
+  --text-2xl: clamp(2rem, 4.2vw, 3rem);
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
+
+  --header-h: 60px;
+  --sidebar-w: 272px;
+  --toc-w: 220px;
+  --content-max: 760px;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #e5e9f0;
+  --border: #dde2ea;
+  --border-strong: #c3cad6;
+  --text: #182034;
+  --text-muted: #556079;
+  --text-faint: #6f7990;
+  --accent: #2f55d4;
+  --accent-hover: #2445b4;
+  --accent-soft: #e6ecfc;
+  --accent-text: #2442a8;
+  --on-accent: #ffffff;
+  --note-bg: #e8f0fd;
+  --note-border: #9db4ef;
+  --warn-bg: #fdf3e3;
+  --warn-border: #e7b35c;
+  --warn-text: #7a4b05;
+  --tip-bg: #e7f6ee;
+  --tip-border: #78c39c;
+  --mark: #e5484d;
+  --shadow: 0 1px 2px rgba(24, 32, 52, 0.06), 0 4px 16px rgba(24, 32, 52, 0.06);
+  --shadow-lg: 0 12px 40px rgba(24, 32, 52, 0.16);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0d1220;
+  --surface: #141a2a;
+  --surface-raised: #1a2134;
+  --surface-sunken: #0a0e19;
+  --border: #242d43;
+  --border-strong: #36415e;
+  --text: #e5e9f3;
+  --text-muted: #a3acc2;
+  --text-faint: #8590a9;
+  --accent: #7f97f8;
+  --accent-hover: #9aadfb;
+  --accent-soft: #1d2850;
+  --accent-text: #a9b9fb;
+  --on-accent: #0d1220;
+  --note-bg: #17213f;
+  --note-border: #3a4f94;
+  --warn-bg: #2b2112;
+  --warn-border: #8a6420;
+  --warn-text: #f0c574;
+  --tip-bg: #122a20;
+  --tip-border: #2f7a52;
+  --mark: #ff6b6f;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.5);
+}

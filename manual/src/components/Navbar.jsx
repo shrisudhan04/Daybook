@@ -1,0 +1,54 @@
+import { ArrowLeft, Download, Menu, Moon, Search, Sun } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { SearchBar } from './SearchBar';
+
+function useTheme() {
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
+  const toggle = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem('manual-theme', next);
+    } catch {}
+    setTheme(next);
+  };
+  return [theme, toggle];
+}
+
+/** Top bar: logo, search (a button that opens it on phones), downloads and the light/dark switch. */
+export function Navbar({ onMenu, menuOpen }) {
+  const [theme, toggle] = useTheme();
+  const [searching, setSearching] = useState(false);
+  return (
+    <header className="topbar no-print">
+      <button type="button" className="icon-btn menu-btn" onClick={onMenu} aria-label="Open the documentation menu" aria-expanded={menuOpen} aria-controls="sidebar">
+        <Menu size={20} />
+      </button>
+      <Link to="/" className="brand" aria-label="Onedesk User Manual, home">
+        <img src="/icon-192.png" alt="" width="30" height="30" />
+        <strong>Onedesk</strong>
+        <span>User Manual</span>
+      </Link>
+      <div className={`topbar__search${searching ? ' mobile-open' : ''}`}>
+        {searching && (
+          <button type="button" className="icon-btn search-close" onClick={() => setSearching(false)} aria-label="Close search">
+            <ArrowLeft size={19} />
+          </button>
+        )}
+        <SearchBar shortcut autoFocus={searching} onDone={() => setSearching(false)} />
+      </div>
+      <div className="topbar__links">
+        <button type="button" className="icon-btn search-toggle" onClick={() => setSearching(true)} aria-label="Search the manual">
+          <Search size={19} />
+        </button>
+        <Link to="/downloads" className="text-btn" aria-label="Download the manuals">
+          <Download size={17} aria-hidden="true" /> <span className="label">Downloads</span>
+        </Link>
+        <button type="button" className="icon-btn" onClick={toggle} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'}>
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
+      </div>
+    </header>
+  );
+}
