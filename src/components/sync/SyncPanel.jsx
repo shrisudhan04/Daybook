@@ -10,6 +10,46 @@ import { getSyncState, signOutAndClear, subscribeSync, syncNow } from '../../syn
 
 export const useSyncState = () => useSyncExternalStore(subscribeSync, getSyncState);
 
+/**
+ * The sign-out questions: are you sure, and (if something hasn't reached the cloud yet) sign out anyway? Used by the
+ * Sync panel in Settings and the Sign out button at the bottom of the sidebar.
+ */
+export function SignOutDialogs({ onClose }) {
+  const [busy, setBusy] = useState(false);
+  const [unsent, setUnsent] = useState(null); // why signing out had to wait, and how much is waiting
+  const signOut = async (force = false) => {
+    setBusy(true);
+    try {
+      await signOutAndClear({ force }); // reloads the app when done
+    } catch (err) {
+      setUnsent(err.message);
+      setBusy(false);
+    }
+  };
+  if (unsent) {
+    return (
+      <ConfirmDialog
+        title="Not everything is saved yet"
+        message={`${unsent} If you sign out anyway, what hasn't been saved is lost.`}
+        confirmLabel="Sign out anyway"
+        busy={busy}
+        onConfirm={() => signOut(true)}
+        onCancel={onClose}
+      />
+    );
+  }
+  return (
+    <ConfirmDialog
+      title="Sign out of Onedesk?"
+      message="Everything is saved in your account. This device will be emptied: sign in again, here or anywhere, to get it all back. Excel file links on this computer will need linking again."
+      confirmLabel={busy ? 'Saving…' : 'Sign out'}
+      busy={busy}
+      onConfirm={() => signOut()}
+      onCancel={onClose}
+    />
+  );
+}
+
 function statusLine(s) {
   if (s.status === 'syncing') return 'Syncing…';
   if (s.status === 'offline') return 'Offline. Changes are saved here and sync when you are back online.';
@@ -22,8 +62,6 @@ export function SyncPanel() {
   const sync = useSyncState();
   const toast = useToast();
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [unsent, setUnsent] = useState(null); // why signing out had to wait, and how much is waiting
 
   if (!sync.configured) {
     return (
@@ -35,16 +73,6 @@ export function SyncPanel() {
       </Panel>
     );
   }
-
-  const signOut = async (force = false) => {
-    setBusy(true);
-    try {
-      await signOutAndClear({ force }); // reloads the app when done
-    } catch (err) {
-      setUnsent(err.message);
-      setBusy(false);
-    }
-  };
 
   if (sync.user) {
     return (
@@ -72,7 +100,7 @@ export function SyncPanel() {
             <Button size="sm" icon={RefreshCw} onClick={() => syncNow()} disabled={sync.status === 'syncing'}>
               Sync now
             </Button>
-            <Button size="sm" variant="ghost" icon={LogOut} onClick={() => setAsking(true)} disabled={busy}>
+            <Button size="sm" variant="ghost" icon={LogOut} onClick={() => setAsking(true)}>
               Sign out
             </Button>
           </div>
@@ -81,29 +109,7 @@ export function SyncPanel() {
           Everything you add is kept in your account. Theme and notification switches stay per device. Signing out empties
           this device; sign in again to get it all back.
         </p>
-        {asking && !unsent && (
-          <ConfirmDialog
-            title="Sign out of Onedesk?"
-            message="Everything is saved in your account. This device will be emptied: sign in again, here or anywhere, to get it all back. Excel file links on this computer will need linking again."
-            confirmLabel={busy ? 'Saving…' : 'Sign out'}
-            busy={busy}
-            onConfirm={() => signOut()}
-            onCancel={() => setAsking(false)}
-          />
-        )}
-        {unsent && (
-          <ConfirmDialog
-            title="Not everything is saved yet"
-            message={`${unsent} If you sign out anyway, what hasn't been saved is lost.`}
-            confirmLabel="Sign out anyway"
-            busy={busy}
-            onConfirm={() => signOut(true)}
-            onCancel={() => {
-              setUnsent(null);
-              setAsking(false);
-            }}
-          />
-        )}
+        {asking && <SignOutDialogs onClose={() => setAsking(false)} />}
       </Panel>
     );
   }

@@ -1,9 +1,10 @@
 import { NavLink, matchPath, useLocation } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Menu, Plus } from 'lucide-react';
+import { BookOpen, LogOut, Menu, Plus } from 'lucide-react';
 import { cx } from '../../utils/cx';
 import { Popup } from '../ui/Popup';
 import { openManual } from '../../utils/links';
+import { SignOutDialogs, useSyncState } from '../sync/SyncPanel';
 
 const IN_BAR = ['/', '/tasks', '/modules'];
 const SHORT = { 'My Tasks': 'Tasks', Dashboard: 'Today' };
@@ -19,6 +20,8 @@ const Item = ({ to, label, icon: Icon, end, ...rest }) => (
 export function MobileNav({ items, onAdd }) {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const sync = useSyncState();
+  const [signingOut, setSigningOut] = useState(false);
   const bar = useRef(null);
   const more = useRef(null);
   const sheet = useRef(null);
@@ -91,9 +94,24 @@ export function MobileNav({ items, onAdd }) {
               <BookOpen size={22} aria-hidden />
               <span>Manual</span>
             </button>
+            {sync.user && (
+              <button
+                type="button"
+                className="mobile-nav__link"
+                aria-label={`Sign out (${sync.user.email})`}
+                onClick={() => {
+                  setOpen(false);
+                  setSigningOut(true);
+                }}
+              >
+                <LogOut size={22} aria-hidden />
+                <span>Sign out</span>
+              </button>
+            )}
           </nav>
         </Popup>
       )}
+      {signingOut && <SignOutDialogs onClose={() => setSigningOut(false)} />}
     </nav>
   );
 }
