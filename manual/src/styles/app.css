@@ -2060,3 +2060,17 @@ html.theme-fade, html.theme-fade * {
 @media (prefers-reduced-motion: reduce) {
   .reveal-on [data-reveal]:not(.is-in) { opacity: 1; }
 }
+
+/* The Welcome card on the home page: its drawing on top, the words and buttons under it. */
+.welcome-card {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.welcome-card .ill--welcome {
+  max-width: 380px;
+  margin: 0 auto 6px;
+}
+.welcome-card .btn-row {
+  margin-top: auto !important;
+  padding-top: 10px;
+}

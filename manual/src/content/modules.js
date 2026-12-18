@@ -131,7 +131,10 @@ export const MODULES = [
     summary: 'Sign-in and sync, your name, theme, notifications, categories, backups, the trash and updates.',
     keywords: ['preferences', 'account', 'sync', 'backup', 'trash', 'theme'],
     where: 'Menu › [[Settings]] (key {{S}}). On a phone, [[More]] › [[Settings]].',
-    intro: ['Settings is where you sign in to sync your devices, and choose how Onedesk looks and reminds you. It is also where your backups, the trash and your history are.'],
+    intro: [
+      'Settings is where you sign in to sync your devices, and choose how Onedesk looks and reminds you. It is also where your backups, the trash and your history are.',
+      'Each section opens and closes from its header, so a guide that says [[Settings]] › **Your data** means: open Settings, then open **Your data**.',
+    ],
     shot: 'settings-d',
   },
   {

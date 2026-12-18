@@ -1,5 +1,34 @@
 export const SETTINGS = [
   {
+    id: 'settings-sections',
+    module: 'settings',
+    title: 'Settings sections and the user manual',
+    summary: 'Open and close the sections of Settings, and open this manual from Onedesk.',
+    platforms: ['desktop', 'phone'],
+    updated: '2026-12-18',
+    keywords: ['accordion', 'open all', 'close all', 'sections', 'help', 'manual', 'user manual', 'guide'],
+    purpose: [
+      'Settings is a list of sections: Profile, Sync between devices, Appearance and calendar, Reminders and notifications and the rest. Each one opens and closes from its header, so you only see the part you need.',
+      'Onedesk remembers which sections you keep open, on each device. The first time, only **Profile** is open.',
+    ],
+    where: 'Menu › [[Settings]] (key {{S}}). On a phone, [[More]] › [[Settings]].',
+    steps: {
+      all: [
+        'Choose a section\'s header (its name, or the arrow on the right) to open it. Choose it again to close it.',
+        '[[Open all]] at the top opens every section; when any is open it reads [[Close all]] and closes them.',
+        'To open this manual: [[Settings]] › **About Onedesk** › [[Open the manual]]. It opens in your browser.',
+      ],
+    },
+    extra: [
+      {
+        heading: 'Other ways to open the manual',
+        list: ['On a computer: [[User manual]] at the bottom of the sidebar.', 'On a phone: [[More]] › [[Manual]] (at the end of the row).'],
+      },
+    ],
+    notes: ['Onedesk 1.30.13 and later. Older versions show every section open, with no manual link.'],
+    related: ['set-name', 'menu-keys'],
+  },
+  {
     id: 'sign-in-sync',
     module: 'settings',
     title: 'Sign in and sync your devices',

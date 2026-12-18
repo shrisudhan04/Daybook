@@ -389,3 +389,39 @@ export function HeroArt() {
     </Svg>
   );
 }
+
+/** The Welcome card: an open manual with steps and a screenshot, a play button and a search glass around it. */
+export function WelcomeArt() {
+  return (
+    <Svg box="0 0 320 150" className="ill--welcome">
+      <ellipse className="i-blob" cx="160" cy="82" rx="140" ry="62" />
+      <circle className="i-dot i-twinkle" cx="26" cy="40" r="3.5" />
+      <circle className="i-dot i-twinkle i-delay-2" cx="300" cy="118" r="4" />
+      <g className="i-rise">
+        <path className="i-card" d="M160 34c-22-10-50-12-74-8v96c24-4 52-2 74 8z" />
+        <path className="i-card" d="M160 34c22-10 50-12 74-8v96c-24-4-52-2-74 8z" />
+        {[48, 62, 76].map((y, i) => (
+          <g key={y}>
+            <circle className="i-accent" cx="100" cy={y + 3} r="4" />
+            <rect className="i-soft" x="110" y={y} width={[38, 32, 40][i]} height="6" rx="3" />
+          </g>
+        ))}
+        <rect className="i-soft" x="98" y="94" width="48" height="6" rx="3" />
+        <rect className="i-screen" x="172" y="44" width="50" height="34" rx="4" />
+        <rect className="i-accent" x="172" y="44" width="12" height="34" rx="4" />
+        <rect className="i-soft-2" x="188" y="52" width="26" height="4" rx="2" />
+        <rect className="i-soft-2" x="188" y="61" width="20" height="4" rx="2" />
+        <rect className="i-soft" x="172" y="88" width="48" height="6" rx="3" />
+        <rect className="i-soft" x="172" y="100" width="36" height="6" rx="3" />
+      </g>
+      <g className="i-float">
+        <circle className="i-accent i-shadow" cx="262" cy="42" r="17" />
+        <path className="i-white" d="M257 34l13 8-13 8z" />
+      </g>
+      <g className="i-float i-delay-2">
+        <circle className="i-lens" cx="58" cy="98" r="13" />
+        <rect className="i-ink" x="65" y="106" width="6" height="18" rx="3" transform="rotate(-45 68 115)" />
+      </g>
+    </Svg>
+  );
+}

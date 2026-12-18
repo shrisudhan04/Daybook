@@ -60,7 +60,7 @@ export const APPS = [
       {
         problem: "The alarm doesn't show over the lock screen",
         message: "Alarms ring, but Android won't show them over the lock screen yet.",
-        fix: ['In [[Settings]] or on the Reminders page, choose [[Allow alarm screen]] and allow full-screen notifications for Onedesk.'],
+        fix: ['In [[Settings]] › **Reminders and notifications** or on the Reminders page, choose [[Allow alarm screen]] and allow full-screen notifications for Onedesk.'],
       },
       {
         problem: 'Nothing rings',

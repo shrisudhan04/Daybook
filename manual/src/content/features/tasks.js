@@ -258,7 +258,7 @@ export const TASKS = [
     where: '[[Settings]] › **Your data** › [[Open history]]. History is not in the menu.',
     steps: {
       all: [
-        'Open [[Settings]] and choose [[Open history]].',
+        'Open [[Settings]] › **Your data** and choose [[Open history]].',
         'Choose **Daily**, **Weekly** or **Monthly** for the charts.',
         'In **Look back**, use [[Previous day]] and [[Next day]], or pick a date in "Choose a day". [[Yesterday]] jumps back.',
         'Choose a task, note or meeting to open it.',

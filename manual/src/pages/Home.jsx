@@ -1,7 +1,7 @@
 import { ArrowRight, Download, FileDown, Monitor, PlayCircle, Smartphone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ModuleCard } from '../components/FeatureCard';
-import { HeroArt } from '../components/Illustrations';
+import { HeroArt, WelcomeArt } from '../components/Illustrations';
 import { SearchBar } from '../components/SearchBar';
 import { VideoCard } from '../components/VideoCard';
 import { FEATURES, GETTING_STARTED, MANUALS, MODULES, POPULAR, RECENT, SITE, VIDEO_LIST, featureById, featuresOf, moduleById } from '../content';
@@ -45,7 +45,8 @@ export default function Home() {
       <div className="home-grid">
         <section className="home-section" aria-labelledby="welcome">
           <div className="split">
-            <div className="card" style={{ justifyContent: 'center' }}>
+            <div className="card welcome-card">
+              <WelcomeArt />
               <h2 id="welcome">Welcome</h2>
               <p style={{ fontSize: 'var(--text-base)' }}>{SITE.welcome}</p>
               <div className="btn-row" style={{ marginTop: 10 }}>
@@ -61,7 +62,7 @@ export default function Home() {
               {GETTING_STARTED.map((g) => (
                 <li key={g.id}>
                   <Link to={`/getting-started/${g.id}`}>
-                    <span className="card__icon" style={{ width: 34, height: 34, margin: 0 }}>
+                    <span className="card__icon" style={{ width: 34, height: 34, margin: 0, flex: 'none' }}>
                       <Icon name={g.icon} size={17} />
                     </span>
                     <span>

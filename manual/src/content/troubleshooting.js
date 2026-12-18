@@ -52,7 +52,7 @@ export const ISSUES = [
         problem: 'A change does not show on my other device',
         cause: 'The device that made it has not synced yet (it was offline or closed), or the other device is signed in with another email.',
         fix: [
-          'Open Onedesk on the device that made the change, online, and choose [[Settings]] › [[Sync now]].',
+          'Open Onedesk on the device that made the change, online, and choose [[Settings]] › **Sync between devices** › [[Sync now]].',
           'Then choose [[Sync now]] on the other device.',
           'Check **Sync between devices** shows the same email on both.',
         ],
@@ -70,7 +70,7 @@ export const ISSUES = [
         problem: "A reminder didn't go off",
         cause: 'Notifications are off for Onedesk, the Windows app was quit from the tray, or (on Android) the phone stopped Onedesk to save battery.',
         fix: [
-          'In [[Settings]], choose [[Send a test]]. If nothing shows, allow notifications for Onedesk.',
+          'In [[Settings]] › **Reminders and notifications**, choose [[Send a test]]. If nothing shows, allow notifications for Onedesk.',
           'On Windows, keep Onedesk in the tray: close the window instead of choosing [[Quit Onedesk]], and switch on **Start with Windows**.',
           'On Android, allow **Alarms & reminders** ([[Allow exact timing]]), and set Onedesk\'s battery use to **Unrestricted**. Some phones also need **Auto-start** allowed.',
         ],
