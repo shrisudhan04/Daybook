@@ -251,6 +251,7 @@ export function cleanValue(column, value) {
   if (!text.trim()) return undefined;
   if (column.type === 'status') return column.options.some((o) => o.id === text) ? text : undefined;
   if (text.length > TABLE_LIMITS.cell) throw new Error(`Keep a cell under ${TABLE_LIMITS.cell} characters.`);
+  if ((column.type === 'number' || column.type === 'text') && /^=\s*\S/.test(text.trim())) return text.trim(); // a formula
   if (column.type === 'number' && !/^[-+]?[\d\s,.]*\d%?$/.test(text.trim())) throw new Error(`"${column.name}" takes numbers only.`);
   if (column.type === 'date') {
     const day = parseDay(text);
@@ -330,10 +331,10 @@ export function mergeTable(winner, loser) {
     if (!mine || (r.updatedAt || '') > (mine.updatedAt || '')) rows.set(r.id, r);
   }
   const shape = (b.columnsAt || '') > (a.columnsAt || '') ? b : a;
-  return {
-    ...winner,
-    table: { columns: shape.columns, columnsAt: shape.columnsAt, main: shape.main, rows: [...rows.values()] },
-  };
+  const look = (b.rulesAt || '') > (a.rulesAt || '') ? b : a; // highlight rules: the newer list
+  const table = { columns: shape.columns, columnsAt: shape.columnsAt, main: shape.main, rows: [...rows.values()] };
+  if (look.rules) Object.assign(table, { rules: look.rules, rulesAt: look.rulesAt });
+  return { ...winner, table };
 }
 
 /** A whole table from columns and plain rows: each is { section } or { cells }. */

@@ -5,6 +5,7 @@ import { canShare, safeFileName, saveFile, shareFile } from '../../platform/file
 import { plural } from '../../utils/cx';
 import { IconButton } from '../ui/Button';
 import { usableFilters, viewRows } from '../../utils/tableView';
+import { withResults } from '../../utils/formulas';
 
 /**
  * A table as it is filtered: with a column filter saved on it (the Filtered by … chips), only the rows those filters
@@ -17,11 +18,13 @@ export function asFiltered(entry) {
   } catch {
     // no saved view
   }
-  if (!entry.table || !usableFilters(entry.table, saved.filters).length) return entry;
-  return { ...entry, table: { ...entry.table, rows: viewRows(entry.table, { filters: saved.filters }) } };
+  if (!entry.table) return entry;
+  // Formulas go out as what they work out to, worked out on the whole table.
+  if (!usableFilters(entry.table, saved.filters).length) return { ...entry, table: withResults(entry.table) };
+  return { ...entry, table: withResults(entry.table, viewRows(entry.table, { filters: saved.filters })) };
 }
 const filteredAll = (tables) => tables.map(asFiltered);
-const anyFiltered = (tables, shown) => shown.some((t, i) => t !== tables[i]);
+const anyFiltered = (tables, shown) => shown.some((t, i) => t.table?.rows.length !== tables[i].table?.rows.length);
 
 /** Saves tables as an Excel file named `name`, one sheet per table: the rows their filters show, or every row. */
 export function ExportButton({ tables, name, label }) {

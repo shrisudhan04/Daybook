@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ArrowDownAZ, ArrowUpAZ,
   ArrowUpDown, Banknote, Baseline, BetweenHorizontalEnd, BetweenHorizontalStart, BetweenVerticalEnd, BetweenVerticalStart, Bold, ChevronDown,
   ChevronUp, ClipboardPaste, ImagePlus, Columns3, Copy, DecimalsArrowLeft, DecimalsArrowRight, Eraser, Eye, FileUp, FilterX, Grid3x3, Heading, Italic,
   ListFilter, Maximize2, Minimize2, PaintBucket, Paintbrush, PaintRoller, PanelLeft, PanelTop, Percent, Plus, Redo2, RemoveFormatting, Replace,
+  Braces, Calculator, CalendarDays, Hash, Highlighter, Search, Sigma, Split, SquareFunction, Type,
   Scissors, Sheet, Sparkles, Square, Strikethrough, TableCellsMerge, TableCellsSplit, TableColumnsSplit, TableRowsSplit, Underline, Undo2, WrapText, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { Popup } from '../ui/Popup';
@@ -13,7 +14,11 @@ import {
   allHave, clearStyles, CURRENCIES, decimalsOf, DEFAULT_SIZE, FILL_COLORS, fillRows, FONTS, FORMATS, SIZES, styleCells, styleOf, TEXT_COLORS,
 } from '../../utils/cellStyle';
 import { addColumns, addRows } from '../../utils/tableEdits';
-import { isSection } from '../../utils/tables';
+import { isSection, liveRows } from '../../utils/tables';
+import { cellName, columnLetter, FUNCTION_HELP, isFormula, valueOfText } from '../../utils/formulas';
+import { newRule, RULE_OPS, withRules } from '../../utils/highlightRules';
+import { formulaInput, formulaPick } from './formulaInput';
+import { ManageRules, RULE_MENU, RuleDialog } from './HighlightRules';
 import { richEditing } from './RichCellEditor';
 import { RUN_KEYS } from '../../utils/textRuns';
 
@@ -22,6 +27,7 @@ const PHONE = () => typeof window !== 'undefined' && window.matchMedia('(max-wid
 const TABS = [
   { id: 'start', label: 'Start', icon: Sparkles, tone: 'blue' },
   { id: 'insert', label: 'Insert', icon: Plus, tone: 'green' },
+  { id: 'formulas', label: 'Formulas', icon: SquareFunction, tone: 'violet' },
   { id: 'data', label: 'Data', icon: ArrowUpDown, tone: 'orange' },
   { id: 'view', label: 'View', icon: Eye, tone: 'teal' },
 ];
@@ -186,6 +192,186 @@ function Labeled({ icon: Icon, label, on, disabled, onClick }) {
   );
 }
 
+/** A tool with an icon and its name that opens a list (the Formulas tab's function groups). */
+function LabeledMenu({ icon: Icon, label, items, disabled }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button ref={ref} type="button" className="rb-labeled" disabled={disabled} onMouseDown={keep} onClick={() => setOpen(!open)}>
+        <Icon size={16} aria-hidden />
+        <span>{label}</span>
+        <ChevronDown size={12} aria-hidden className="rb-labeled__more" />
+      </button>
+      {open && (
+        <Popup anchor={ref} onClose={() => setOpen(false)} className="popup--list fn-menu" role="menu">
+          {items.map((x) => (
+            <button
+              key={x.label}
+              type="button"
+              role="menuitem"
+              className="option fn-menu__item"
+              onMouseDown={keep}
+              onClick={() => {
+                setOpen(false);
+                x.onClick();
+              }}
+            >
+              <span className="option__label">{x.label}</span>
+              {x.hint && <span className="fn-menu__hint">{x.hint}</span>}
+            </button>
+          ))}
+        </Popup>
+      )}
+    </>
+  );
+}
+
+/** A big tile that opens a list. */
+function MenuTile({ icon, label, tone, items, disabled }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Tile btnRef={ref} icon={icon} label={label} tone={tone} disabled={disabled} onClick={() => setOpen(!open)} />
+      {open && (
+        <Popup anchor={ref} onClose={() => setOpen(false)} className="popup--list fn-menu" role="menu">
+          {items.map((x) => (
+            <button
+              key={x.label}
+              type="button"
+              role="menuitem"
+              className="option fn-menu__item"
+              onMouseDown={keep}
+              onClick={() => {
+                setOpen(false);
+                x.onClick();
+              }}
+            >
+              <span className="option__label">{x.label}</span>
+              {x.hint && <span className="fn-menu__hint">{x.hint}</span>}
+            </button>
+          ))}
+        </Popup>
+      )}
+    </>
+  );
+}
+
+/** Highlight rules (Excel's conditional formatting): the menu of conditions, the rule dialog and the list of rules. */
+function RulesTile({ table, pick, cols }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [managing, setManaging] = useState(false);
+  const rules = table.rules || [];
+  const firstCol = cols[0] || table.columns[0]?.id;
+  const save = (list, message) => pick.perform((t, now) => withRules(t, list, now), message);
+  const start = (op) => {
+    setOpen(false);
+    setEditing(newRule({ cols: [firstCol], op, a: RULE_OPS[op].count ? '10' : '' }));
+  };
+  const here = rules.filter((r) => r.cols.some((c) => cols.includes(c)));
+  const colName = table.columns.find((c) => c.id === cols[0])?.name;
+  return (
+    <>
+      <Tile btnRef={ref} icon={Highlighter} label="Highlight rules" tone="orange" on={rules.length > 0} onClick={() => setOpen(!open)} />
+      {open && (
+        <Popup anchor={ref} onClose={() => setOpen(false)} className="popup--list rules-menu" role="menu">
+          <div className="rules-menu__title">Colour the cells that are…</div>
+          {RULE_MENU.map((group, gi) => (
+            <div key={gi} className="rules-menu__group">
+              {gi > 0 && <hr className="rules-menu__line" />}
+              {group.map((op) => (
+                <button key={op} type="button" role="menuitem" className="option" onClick={() => start(op)}>
+                  <span className="option__label">
+                    {RULE_OPS[op].label.replace('…', '')}
+                    {RULE_OPS[op].args ? '…' : ''}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ))}
+          <hr className="rules-menu__line" />
+          <button
+            type="button"
+            role="menuitem"
+            className="option"
+            onClick={() => {
+              setOpen(false);
+              setManaging(true);
+            }}
+          >
+            <span className="option__label">Manage rules…{rules.length ? ` (${rules.length})` : ''}</span>
+          </button>
+          {here.length > 0 && (
+            <button
+              type="button"
+              role="menuitem"
+              className="option"
+              onClick={() => {
+                setOpen(false);
+                save(
+                  rules.filter((r) => !here.includes(r)),
+                  'Rules cleared from the column. Ctrl+Z brings them back.',
+                );
+              }}
+            >
+              <span className="option__label">Clear rules from {cols.length > 1 ? 'these columns' : `"${colName}"`}</span>
+            </button>
+          )}
+          {rules.length > 0 && (
+            <button
+              type="button"
+              role="menuitem"
+              className="option"
+              onClick={() => {
+                setOpen(false);
+                save([], 'All highlight rules cleared. Ctrl+Z brings them back.');
+              }}
+            >
+              <span className="option__label">Clear all rules</span>
+            </button>
+          )}
+        </Popup>
+      )}
+      {editing && (
+        <RuleDialog
+          table={table}
+          rule={editing}
+          onClose={() => setEditing(null)}
+          onSave={(r) => {
+            const known = rules.some((x) => x.id === r.id);
+            save(known ? rules.map((x) => (x.id === r.id ? r : x)) : [...rules, r], known ? 'Rule saved.' : 'Rule added. Manage rules changes or removes it.');
+            setEditing(null);
+          }}
+        />
+      )}
+      {managing && !editing && (
+        <ManageRules
+          table={table}
+          onChange={(list) => save(list)}
+          onEdit={(r) => setEditing(r)}
+          onNew={() => setEditing(newRule({ cols: [firstCol] }))}
+          onClose={() => setManaging(false)}
+        />
+      )}
+    </>
+  );
+}
+
+const AUTO = [
+  ['SUM', 'Sum'],
+  ['AVERAGE', 'Average'],
+  ['COUNT', 'Count numbers'],
+  ['MAX', 'Max'],
+  ['MIN', 'Min'],
+];
+const putCell = (t, rowId, colId, value, now) => ({
+  ...t,
+  rows: t.rows.map((r) => (r.id === rowId ? { ...r, cells: { ...r.cells, [colId]: value }, updatedAt: now } : r)),
+});
+
 /**
  * Excel's ribbon for a Onedesk table: Start (clipboard, font, alignment, numbers, row colour), Insert, Data and View.
  * `pick` is the table's selection (useTableSelection); everything here changes the table through it, so Ctrl+Z undoes it.
@@ -225,6 +411,53 @@ export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, f
     return set({ [key]: has(key) ? null : true });
   };
   const align = (key, value) => set({ [key]: style[key] === value ? null : value });
+
+  // Formulas tab
+  const canFormula = !!activeRow && !!activeCol && !isSection(activeRow) && (activeCol.type === 'text' || activeCol.type === 'number');
+  const insertFn = (fn) => formulaInput.current?.start(`=${fn}(`);
+  const fnItems = (group) =>
+    Object.entries(FUNCTION_HELP)
+      .filter(([, h]) => h[0] === group)
+      .map(([fn, [, syntax, what]]) => ({ label: syntax, hint: what, onClick: () => insertFn(fn) }));
+  const usable = (colId) => ['text', 'number'].includes(table.columns.find((c) => c.id === colId)?.type);
+  const letterOf = (colId) => columnLetter(table.columns.findIndex((c) => c.id === colId));
+  /** AutoSum: one cell → over the numbers just above it; several → under each selected column. */
+  const autoSum = (fn) => {
+    if (!sel || !activeCol) return;
+    const live = liveRows(table);
+    const at = new Map(live.map((r, i) => [r.id, i]));
+    if (!(sel.rows.length > 1 || sel.cols.length > 1)) {
+      if (!canFormula) return;
+      const r = at.get(activeRow.id);
+      let top = r;
+      while (top > 0) {
+        const above = live[top - 1];
+        const v = isSection(above) ? null : above.cells?.[activeCol.id];
+        if (!(isFormula(v) || typeof valueOfText(v) === 'number')) break;
+        top -= 1;
+      }
+      if (top === r) return insertFn(fn);
+      const L = letterOf(activeCol.id);
+      pick.perform((t, now) => putCell(t, activeRow.id, activeCol.id, `=${fn}(${L}${top + 1}:${L}${r})`, now), `${fn} added. Its formula is in the fx bar.`);
+      return;
+    }
+    const spots = sel.rows.map((id) => at.get(id)).filter((i) => i !== undefined);
+    const first = Math.min(...spots);
+    const last = Math.max(...spots);
+    const cols = sel.cols.filter(usable);
+    if (!cols.length) return;
+    pick.perform((t, now) => {
+      let next = t;
+      let target = live[last + 1];
+      if (!target || isSection(target)) {
+        const added = addRows(next, live[last].id, 1, now);
+        next = added.table;
+        target = { id: added.ids[0] };
+      }
+      for (const c of cols) next = putCell(next, target.id, c, `=${fn}(${letterOf(c)}${first + 1}:${letterOf(c)}${last + 1})`, now);
+      return next;
+    }, `${fn} added under the selection.`);
+  };
 
   const insertRows = (below) =>
     sel &&
@@ -375,6 +608,7 @@ export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, f
               <Group name="Styles">
                 <ColorTool tile icon={PaintRoller} label="Row colour" tone="pink" colors={FILL_COLORS} value={activeRow?.fill} disabled={none} onPick={(v) => sel && pick.perform((t, now) => fillRows(t, sel.rows, v, now))} />
                 <Tile icon={RemoveFormatting} label="Clear formats" tone="grey" disabled={none} onClick={() => sel && pick.perform((t, now) => clearStyles(t, sel, now, pick.kind === 'rows'))} />
+                <RulesTile table={table} pick={pick} cols={sel?.cols || (activeCol ? [activeCol.id] : [])} />
               </Group>
             </>
           )}
@@ -403,6 +637,38 @@ export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, f
                 <Tile icon={ImagePlus} label="Picture" tone="violet" disabled={none} onClick={() => pick.chooseImages()} />
                 <Tile icon={Heading} label="Heading" tone="green" onClick={onHeading} />
                 <Tile icon={FileUp} label="Import Excel" tone="blue" onClick={onImport} />
+              </Group>
+            </>
+          )}
+
+          {tab === 'formulas' && (
+            <>
+              <Group name="Function library">
+                <MenuTile icon={Sigma} label="AutoSum" tone="violet" disabled={none} items={AUTO.map(([fn, label]) => ({ label, hint: `=${fn}(…)`, onClick: () => autoSum(fn) }))} />
+                <Stack>
+                  <Line>
+                    <LabeledMenu icon={Calculator} label="Math" disabled={!canFormula} items={fnItems('Math')} />
+                    <LabeledMenu icon={Split} label="Logical" disabled={!canFormula} items={fnItems('Logical')} />
+                    <LabeledMenu icon={Type} label="Text" disabled={!canFormula} items={fnItems('Text')} />
+                  </Line>
+                  <Line>
+                    <LabeledMenu icon={Hash} label="Count" disabled={!canFormula} items={fnItems('Count')} />
+                    <LabeledMenu icon={Search} label="Lookup" disabled={!canFormula} items={fnItems('Lookup')} />
+                    <LabeledMenu icon={CalendarDays} label="Date" disabled={!canFormula} items={fnItems('Date')} />
+                  </Line>
+                </Stack>
+              </Group>
+              <Group name="Formula auditing">
+                <Stack>
+                  <Line><Labeled icon={Braces} label="Show formulas" on={!!look.showFormulas} onClick={() => onLook({ showFormulas: !look.showFormulas })} /></Line>
+                  <Line><span className="rb-hint">Ctrl + ` switches too</span></Line>
+                </Stack>
+              </Group>
+              <Group name="How to">
+                <Stack>
+                  <Line><span className="rb-hint">Type = in a cell: =B2*C2, =SUM(B2:B9)</span></Line>
+                  <Line><span className="rb-hint">In the fx bar, click cells to add them</span></Line>
+                </Stack>
               </Group>
             </>
           )}
@@ -475,48 +741,105 @@ export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, f
 export function FormulaBar({ table, rows, pick, onSave }) {
   const [draft, setDraft] = useState(null);
   const cancelled = useRef(false);
-  const letter = (i) => {
-    let s = '';
-    for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
-    return s;
-  };
-  const name = (r, c) => `${letter(c)}${r + 1}`;
+  const input = useRef(null);
+  const lastRef = useRef(null); // the cell name a click put in last: { start, end, anchor }
+  const live = liveRows(table);
+  const rowNo = new Map(live.map((r, i) => [r.id, i]));
+  // Names follow the table's own order (headings count), so sorting or filtering the view doesn't change them.
+  const name = (r, c) => cellName(rowNo.get(rows[r]?.id) ?? r, c);
   const sel = pick.picked;
   const active = pick.active;
+  const row = active ? rows[active[0]] : null;
+  const col = active ? table.columns[active[1]] : null;
+  const heading = row ? isSection(row) : false;
+  const raw = !row ? '' : heading ? row.section || '' : String(row.cells[col.id] ?? '');
+  const editable = !!row && !heading && (col.type === 'text' || col.type === 'number');
+  const value = draft ?? raw;
+  const typingFormula = editable && draft !== null && /^=/.test(draft);
+
+  // Formulas tab: put "=SUM(" here and type on.
+  useEffect(() => {
+    const me = {
+      start: (text) => {
+        if (!editable) return;
+        lastRef.current = null;
+        setDraft(text);
+        requestAnimationFrame(() => {
+          const el = input.current;
+          if (!el) return;
+          el.focus({ preventScroll: true });
+          el.setSelectionRange(text.length, text.length);
+        });
+      },
+    };
+    formulaInput.current = me;
+    return () => {
+      if (formulaInput.current === me) formulaInput.current = null;
+    };
+  });
+  // While a formula is typed here, a click on a cell adds its name (Shift+click: a range), as in Excel.
+  useEffect(() => {
+    if (!typingFormula) return undefined;
+    const pickCell = (r, c, shift) => {
+      const el = input.current;
+      const text = el?.value ?? draft;
+      const ref = name(r, c);
+      const last = lastRef.current;
+      let start = el ? el.selectionStart : text.length;
+      let end = el ? el.selectionEnd : text.length;
+      let put = ref;
+      if (last && start === last.end && end === last.end) {
+        start = last.start; // another click changes the name just put in, as Excel does
+        if (shift) put = `${last.anchor}:${ref}`;
+      }
+      const next = text.slice(0, start) + put + text.slice(end);
+      lastRef.current = { start, end: start + put.length, anchor: shift && last ? last.anchor : ref };
+      setDraft(next);
+      requestAnimationFrame(() => {
+        el?.focus({ preventScroll: true });
+        el?.setSelectionRange(start + put.length, start + put.length);
+      });
+    };
+    formulaPick.current = pickCell;
+    return () => {
+      if (formulaPick.current === pickCell) formulaPick.current = null;
+    };
+  });
+
   if (!active || !sel) {
     return (
       <div className="fx-bar is-idle" data-keeps-selection>
         <span className="fx-bar__name">—</span>
         <span className="fx-bar__fx">fx</span>
-        <span className="fx-bar__hint">{PHONE() ? 'Tap a cell to select it.' : 'Click a cell to select it. Drag or Shift-click for more; right-click for actions.'}</span>
+        <span className="fx-bar__hint">{PHONE() ? 'Tap a cell to select it.' : 'Click a cell to select it. Drag or Shift-click for more; right-click for actions. Type = for a formula.'}</span>
       </div>
     );
   }
-  const row = rows[active[0]];
-  const col = table.columns[active[1]];
   const r0 = rows.findIndex((x) => x.id === sel.rows[0]);
   const c0 = table.columns.findIndex((x) => x.id === sel.cols[0]);
   const many = sel.rows.length > 1 || sel.cols.length > 1;
   const label = many ? `${name(r0, c0)}:${name(r0 + sel.rows.length - 1, c0 + sel.cols.length - 1)}` : name(active[0], active[1]);
-  const heading = isSection(row);
-  const raw = heading ? row.section || '' : String(row.cells[col.id] ?? '');
-  const editable = !heading && (col.type === 'text' || col.type === 'number');
-  const shown = editable ? raw : col.type === 'status' ? col.options.find((o) => o.id === raw)?.label || '' : raw;
+  const shown = editable ? value : col.type === 'status' ? col.options.find((o) => o.id === raw)?.label || '' : raw;
   return (
-    <div className="fx-bar" data-keeps-selection>
+    <div className={cx('fx-bar', typingFormula && 'is-formula')} data-keeps-selection>
       <span className="fx-bar__name">{label}</span>
       <span className="fx-bar__fx">fx</span>
       <input
+        ref={input}
         className="fx-bar__input"
         aria-label={`Content of ${label}`}
-        value={draft ?? shown}
+        value={shown}
         readOnly={!editable}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => {
+          lastRef.current = null;
+          setDraft(e.target.value);
+        }}
         onFocus={() => {
           cancelled.current = false;
         }}
         onBlur={() => {
           if (!cancelled.current && draft !== null && draft !== raw) onSave(row.id, col.id, draft);
+          lastRef.current = null;
           setDraft(null);
         }}
         onKeyDown={(e) => {
@@ -531,6 +854,7 @@ export function FormulaBar({ table, rows, pick, onSave }) {
           }
         }}
       />
+      {typingFormula && <span className="fx-bar__tip">Click cells to add them · Enter to save</span>}
     </div>
   );
 }

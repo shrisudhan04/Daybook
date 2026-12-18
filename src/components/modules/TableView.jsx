@@ -29,6 +29,8 @@ import { FormulaBar, TableRibbon, useTableLook } from './TableRibbon';
 import { CellImageViewer } from './CellImageViewer';
 import { withoutImage } from '../../services/cellImageService';
 import { headingsToRows, mergeLayout, rowsToHeadings } from '../../utils/tableEdits';
+import { evaluateTable, isFormula, withResults } from '../../utils/formulas';
+import { ruleStyles } from '../../utils/highlightRules';
 import { cssFor, formatShown, styleOf } from '../../utils/cellStyle';
 import { FindReplace } from './FindReplace';
 import { ImportDialog } from './ImportDialog';
@@ -252,7 +254,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
   const sorted = view.sort && table.columns.find((c) => c.id === view.sort.column);
   const filtered = !!query.trim() || !!filter || filters.length > 0;
   // Export and Share as Excel: only the rows the filter or search shows, when one is on; otherwise every row.
-  const toExport = filtered ? { ...entry, table: { ...table, rows: shown } } : entry;
+  const toExport = filtered ? { ...entry, table: withResults(table, shown) } : entry;
   const showAll = () => {
     setQuery('');
     setStatus(null);
@@ -340,6 +342,21 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
     onDone: (message) => toast.push({ message }),
   });
   const [look, setLook] = useTableLook(id);
+  // Formulas: what each works out to; highlight rules: the colours they give (both from the whole table).
+  const calc = useMemo(() => evaluateTable(table), [table]);
+  const ruled = useMemo(() => ruleStyles(table, calc), [table, calc]);
+  const showFormulas = !!look.showFormulas;
+  // Ctrl+` shows the formulas in place of their results, as in Excel.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key !== '`') return;
+      if (!document.activeElement?.closest?.(`[data-table="${id}"]`)) return;
+      e.preventDefault();
+      setLook({ showFormulas: !look.showFormulas });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [id, look.showFormulas, setLook]);
   const [viewing, setViewing] = useState(null); // the pictures of a cell in the pop-up: { rowId, colId }
   const resize = useColumnResize(columnWidths(table.columns), (widths) => run(setColumnWidths(id, widths)));
   const rowRef = (row) => (row.id === marked ? markedRef : row.id === added ? addedRef : undefined);
@@ -433,7 +450,14 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
     return (
       <EditableText
         value={cellText(c, value)}
-        shown={formatShown(cellText(c, value), styleOf(row, c.id))}
+        shown={
+          isFormula(value)
+            ? showFormulas
+              ? value
+              : formatShown(calc.get(row.id, c.id)?.text ?? '', styleOf(row, c.id))
+            : formatShown(cellText(c, value), styleOf(row, c.id))
+        }
+        className={isFormula(value) ? cx('is-formula', calc.get(row.id, c.id)?.error && 'is-formula-error') : undefined}
         label={c.name}
         numeric={c.type === 'number'}
         startOpen={added === row.id && c.id === firstTyped}
@@ -712,7 +736,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
                       const merge = merges.get(`${r}:${ci}`);
                       if (merge === 'covered') return null;
                       return (
-                      <td key={c.id} {...pick.cellProps(r, ci)} rowSpan={merge?.rowSpan} colSpan={merge?.colSpan} style={cssFor(styleOf(row, c.id), row.fill)} className={cx(pick.cellProps(r, ci).className, merge && 'is-merged', `is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', saved?.cell === `${row.id} ${c.id}` && `is-saved is-saved--${saved.n % 2}`, hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
+                      <td key={c.id} {...pick.cellProps(r, ci)} rowSpan={merge?.rowSpan} colSpan={merge?.colSpan} style={cssFor({ ...styleOf(row, c.id), ...ruled.get(`${row.id} ${c.id}`) }, row.fill)} className={cx(pick.cellProps(r, ci).className, merge && 'is-merged', `is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', saved?.cell === `${row.id} ${c.id}` && `is-saved is-saved--${saved.n % 2}`, hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
                         {renderCell(row, c)}
                         {row.images?.[c.id]?.length > 0 && (
                           <button

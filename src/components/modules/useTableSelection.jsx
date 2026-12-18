@@ -29,6 +29,7 @@ import { editTable } from '../../services/moduleService';
 import { allHave, pasteStyle, styleCells } from '../../utils/cellStyle';
 import { storeImages, withImages } from '../../services/cellImageService';
 import { MenuIcon } from '../ui/MenuIcon';
+import { formulaPick } from './formulaInput';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const mod = (e) => e.ctrlKey || e.metaKey;
@@ -339,7 +340,16 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
     return {
       'data-cell': `${r}:${c}`,
       className: cx(isSel && 'is-sel', isActive && 'is-active', fill?.dir && r >= fill.r0 && r <= fill.r1 && c >= fill.c0 && c <= fill.c1 && 'is-fill'),
+      onMouseDown: (e) => {
+        if (formulaPick.current) e.preventDefault(); // keeps the formula bar in focus
+      },
       onPointerDown: (e) => {
+        // Typing a formula in the formula bar: the click adds this cell's name to it.
+        if (formulaPick.current && e.button === 0) {
+          e.preventDefault();
+          formulaPick.current(r, c, e.shiftKey);
+          return;
+        }
         if (e.button !== 0 && e.button !== 2) return;
         // Pop-ups opened from a cell pass their clicks up to it (React does that through portals): not a cell click.
         if (!e.currentTarget.contains(e.target) || e.target.closest('textarea, input, .mtable__resize, .fill-handle, .fill-options, .cell-img, [data-popup]')) return;

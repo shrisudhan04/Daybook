@@ -8,6 +8,7 @@
  */
 import { cellText, cleanValue, isSection, newColumn, tidy } from './tables';
 import { newId } from './cx';
+import { isFormula, shiftFormula } from './formulas';
 
 const byId = (table) => new Map(table.rows.map((r) => [r.id, r]));
 
@@ -279,7 +280,10 @@ export function restoreTable(current, before, now) {
   });
   for (const r of before.rows) if (!rows.some((x) => x.id === r.id)) rows.push({ ...r, updatedAt: now });
   const sameColumns = JSON.stringify(before.columns) === JSON.stringify(current.columns);
-  return { ...current, columns: before.columns, main: before.main, columnsAt: sameColumns ? current.columnsAt : now, rows };
+  const out = { ...current, columns: before.columns, main: before.main, columnsAt: sameColumns ? current.columnsAt : now, rows };
+  // Highlight rules come back too (a rule change is undone like any other).
+  if (JSON.stringify(before.rules || []) !== JSON.stringify(current.rules || [])) Object.assign(out, { rules: before.rules || [], rulesAt: now });
+  return out;
 }
 
 
@@ -356,6 +360,9 @@ export function fillCells(table, source, target, direction, mode, now) {
   };
   const srcRows = source.rows.filter((id) => !isSection(rowsById.get(id)));
   const tgtRows = target.rows.filter((id) => !isSection(rowsById.get(id)));
+  // Formulas move their references by how far they are filled, as in Excel.
+  const rowAt = new Map(table.rows.filter((r) => !r.deletedAt).sort((x, y) => x.order - y.order).map((r, i) => [r.id, i]));
+  const colAt = new Map(table.columns.map((c, i) => [c.id, i]));
 
   if (vertical) {
     const order = back ? [...tgtRows].reverse() : tgtRows; // nearest first
@@ -367,7 +374,9 @@ export function fillCells(table, source, target, direction, mode, now) {
       const n = srcRows.length;
       order.forEach((rowId, k) => {
         const p = back ? -(k + 1) : n + k;
-        const v = next(p);
+        const from = srcRows[((p % n) + n) % n];
+        const own = values[((p % n) + n) % n];
+        const v = isFormula(own) ? shiftFormula(own, rowAt.get(rowId) - rowAt.get(from), 0) : next(p);
         put(rowId, colId, column.type === 'status' || column.type === 'date' ? v : v == null ? undefined : String(v), styles[((p % n) + n) % n]);
       });
     }
@@ -384,7 +393,8 @@ export function fillCells(table, source, target, direction, mode, now) {
         const p = back ? -(k + 1) : n + k;
         const to = table.columns.find((c) => c.id === colId);
         const from = cols[((p % n) + n) % n];
-        const value = repeats && from.type === to.type && (from.type !== 'status' || from.id === to.id) ? row.cells[from.id] : valueFromText(to, next(p));
+        const own = row.cells[from.id];
+        const value = isFormula(own) ? shiftFormula(own, 0, colAt.get(colId) - colAt.get(from.id)) : repeats && from.type === to.type && (from.type !== 'status' || from.id === to.id) ? row.cells[from.id] : valueFromText(to, next(p));
         put(rowId, colId, value, row.styles?.[from.id]);
       });
     }
