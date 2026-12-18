@@ -83,5 +83,4 @@ export function createDatabase(name) {
   return db;
 }
 
-// The manual's demo (demo/main.jsx) names a database per signed-in email before the app loads.
-export const db = createDatabase(globalThis.__ONEDESK_DB__ || 'daybook');
+export const db = createDatabase('daybook');
