@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Check, Columns3, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Rows3, Search, SearchX, Share2, Sheet, Table2, TableProperties, Trash2, X,
+  ArrowDown, ArrowUp, Check, Image as ImageIcon, Columns3, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Rows3, Search, SearchX, Share2, Sheet, Table2, TableProperties, Trash2, X,
 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useColumnResize } from '../../hooks/useColumnResize';
@@ -26,6 +26,8 @@ import { ActionsMenu } from '../ui/ActionsMenu';
 import { SheetGrid } from './SheetGrid';
 import { useTableSelection } from './useTableSelection';
 import { FormulaBar, TableRibbon, useTableLook } from './TableRibbon';
+import { CellImageViewer } from './CellImageViewer';
+import { withoutImage } from '../../services/cellImageService';
 import { cssFor, formatShown, styleOf } from '../../utils/cellStyle';
 import { FindReplace } from './FindReplace';
 import { ImportDialog } from './ImportDialog';
@@ -310,6 +312,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
     onDone: (message) => toast.push({ message }),
   });
   const [look, setLook] = useTableLook(id);
+  const [viewing, setViewing] = useState(null); // the pictures of a cell in the pop-up: { rowId, colId }
   const resize = useColumnResize(columnWidths(table.columns), (widths) => run(setColumnWidths(id, widths)));
   const rowRef = (row) => (row.id === marked ? markedRef : row.id === added ? addedRef : undefined);
   const add = (options) => {
@@ -638,6 +641,24 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
                     {table.columns.map((c, ci) => (
                       <td key={c.id} {...pick.cellProps(r, ci)} style={cssFor(styleOf(row, c.id), row.fill)} className={cx(pick.cellProps(r, ci).className, `is-${c.type}`, long.has(c.id) && 'is-long', isFound(row, c.id) && 'is-found', saved?.cell === `${row.id} ${c.id}` && `is-saved is-saved--${saved.n % 2}`, hasMatch(row, c) && 'has-match')} ref={isFound(row, c.id) ? foundRef : undefined} data-label={c.name}>
                         {renderCell(row, c)}
+                        {row.images?.[c.id]?.length > 0 && (
+                          <button
+                            type="button"
+                            className="cell-img"
+                            title={row.images[c.id].length === 1 ? `Open the picture: ${row.images[c.id][0].name}` : `Open the ${row.images[c.id].length} pictures`}
+                            aria-label={row.images[c.id].length === 1 ? 'Open the picture' : `Open the ${row.images[c.id].length} pictures`}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onDoubleClick={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setViewing({ rowId: row.id, colId: c.id });
+                            }}
+                          >
+                            <ImageIcon size={13} aria-hidden />
+                            {row.images[c.id].length > 1 && <span>{row.images[c.id].length}</span>}
+                          </button>
+                        )}
+                        {pick.corner(r, ci)}
                         {c.type !== 'status' && saved?.cell === `${row.id} ${c.id}` && <Check key={saved.n} size={14} strokeWidth={3} className="saved-tick" aria-hidden />}
                       </td>
                     ))}
@@ -661,6 +682,20 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
       )}
 
       {pick.ui}
+      {viewing && (() => {
+        const row = table.rows.find((x) => x.id === viewing.rowId);
+        const column = table.columns.find((x) => x.id === viewing.colId);
+        const images = row?.images?.[viewing.colId] || [];
+        return (
+          <CellImageViewer
+            tableId={id}
+            images={images}
+            title={images.length > 1 ? `${column?.name || 'Cell'}: ${images.length} pictures` : column?.name || 'Picture'}
+            onRemove={(image) => pick.perform((t, now) => withoutImage(t, viewing.rowId, viewing.colId, image.id, now), 'Picture removed. Ctrl+Z brings it back.')}
+            onClose={() => setViewing(null)}
+          />
+        );
+      })()}
       {cheers > 0 && <Confetti key={cheers} screen />}
       {finding && (
         <FindReplace

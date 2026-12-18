@@ -204,6 +204,9 @@ export const hasFile = (note) => note?.kind === 'document' || note?.kind === 'ti
 /** Where a version of a document's file is kept in the cloud, below the account's own folder. */
 export const cloudPath = (document) => `${document.id}/${document.fileVersion || 'first'}`;
 
+/** Where a picture pasted into a table cell is kept in the cloud. */
+export const cellImagePath = (tableId, imageId) => `cells/${tableId}/${imageId}`;
+
 /** True when the copy kept here is the document's current file. */
 async function isCurrent(saved, document) {
   if (!saved) return false;
@@ -236,6 +239,13 @@ export async function uploadPendingFiles(store) {
   const pending = await db.files.filter((f) => !f.uploaded).toArray();
   let sent = 0;
   for (const saved of pending) {
+    if (saved.table) {
+      // A picture in a table cell (cellImageService): kept under its table.
+      await store.upload(cellImagePath(saved.table, saved.id), new Blob([saved.data], { type: saved.type || '' }));
+      await db.files.update(saved.id, { uploaded: true });
+      sent += 1;
+      continue;
+    }
     const document = await db.notes.get(saved.id);
     if (!hasFile(document) || !(await isCurrent(saved, document))) continue;
     await store.upload(cloudPath(document), new Blob([saved.data], { type: saved.type || '' }));
@@ -249,6 +259,10 @@ export async function uploadPendingFiles(store) {
 export async function pendingFileCount() {
   let n = 0;
   for (const saved of await db.files.filter((f) => !f.uploaded).toArray()) {
+    if (saved.table) {
+      n += 1;
+      continue;
+    }
     const document = await db.notes.get(saved.id);
     if (hasFile(document) && (await isCurrent(saved, document))) n += 1;
   }

@@ -68,3 +68,36 @@ describe('Excel actions on a table', () => {
     expect(back.rows[0].updatedAt).toBe(NOW);
   });
 });
+
+describe('fill handle', () => {
+  it('continues numbers, dates and numbered texts like Excel', async () => {
+    const { seriesOf } = await import('../src/utils/tableEdits');
+    expect([0, 1, 2].map(seriesOf(['9'], 'number', 'auto'))).toEqual(['9', '9', '9']);
+    expect([1, 2].map(seriesOf(['9'], 'number', 'series'))).toEqual(['10', '11']);
+    expect([2, 3].map(seriesOf(['2', '4'], 'number', 'auto'))).toEqual(['6', '8']);
+    expect([1, -1].map(seriesOf(['2026-12-30'], 'date', 'auto'))).toEqual(['2026-12-31', '2026-12-29']);
+    expect([1, 2].map(seriesOf(['Stage 6'], 'text', 'auto'))).toEqual(['Stage 7', 'Stage 8']);
+    expect([1, 2].map(seriesOf(['Item 01'], 'text', 'auto'))).toEqual(['Item 02', 'Item 03']);
+    expect([1, 2, 3].map(seriesOf(['a', 'b'], 'text', 'auto'))).toEqual(['b', 'a', 'b']);
+    expect([1].map(seriesOf(['Stage 6'], 'text', 'copy'))).toEqual(['Stage 6']);
+  });
+  it('fills down, up and across, with or without formatting', async () => {
+    const { fillCells } = await import('../src/utils/tableEdits');
+    const { table, a, b, ids } = make();
+    const styled = { ...table, rows: table.rows.map((r) => (r.id === ids[0] ? { ...r, styles: { [a]: { b: true } } } : r)) };
+    const down = fillCells(styled, { rows: [ids[0]], cols: [a] }, { rows: ids.slice(1), cols: [a] }, 'down', 'auto', NOW);
+    expect(col(down, a)).toEqual(['a1', 'a2', 'a3', 'a4']);
+    expect(liveRows(down)[3].styles[a]).toEqual({ b: true });
+    const copy = fillCells(styled, { rows: [ids[0]], cols: [a] }, { rows: ids.slice(1, 3), cols: [a] }, 'down', 'copy', NOW);
+    expect(col(copy, a)).toEqual(['a1', 'a1', 'a1', 'a4']);
+    const formats = fillCells(styled, { rows: [ids[0]], cols: [a] }, { rows: [ids[1]], cols: [a] }, 'down', 'formats', NOW);
+    expect(col(formats, a)[1]).toBe('a2');
+    expect(liveRows(formats)[1].styles[a]).toEqual({ b: true });
+    const values = fillCells(styled, { rows: [ids[0]], cols: [a] }, { rows: [ids[1]], cols: [a] }, 'down', 'values', NOW);
+    expect(liveRows(values)[1].styles).toBeUndefined();
+    const up = fillCells(table, { rows: [ids[3]], cols: [a] }, { rows: ids.slice(0, 3), cols: [a] }, 'up', 'series', NOW);
+    expect(col(up, a)).toEqual(['a1', 'a2', 'a3', 'a4']);
+    const across = fillCells(table, { rows: [ids[0]], cols: [a] }, { rows: [ids[0]], cols: [b] }, 'right', 'copy', NOW);
+    expect(liveRows(across)[0].cells[b]).toBe('a1');
+  });
+});

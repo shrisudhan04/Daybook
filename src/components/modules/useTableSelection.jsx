@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ClipboardPaste, Columns3, Copy, Eraser, Rows3, Scissors, TableColumnsSplit, TableRowsSplit } from 'lucide-react';
+import { Check, ChevronDown, ClipboardPaste, Columns3, Copy, Eraser, Grid2x2Plus, ImagePlus, Rows3, Scissors, TableColumnsSplit, TableRowsSplit } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { Popup } from '../ui/Popup';
@@ -12,6 +12,7 @@ import {
   copyText,
   deleteColumns,
   deleteRows,
+  fillCells,
   parseClipboard,
   pasteGrid,
   restoreTable,
@@ -22,6 +23,7 @@ import {
 } from '../../utils/tableEdits';
 import { editTable } from '../../services/moduleService';
 import { allHave, pasteStyle, styleCells } from '../../utils/cellStyle';
+import { storeImages, withImages } from '../../services/cellImageService';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const mod = (e) => e.ctrlKey || e.metaKey;
@@ -48,6 +50,14 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
   const painter = useRef(null); // { style, armed }: armed once the click that picked it up is over
   const [painting, setPainting] = useState(false);
   const pickedRef = useRef(null);
+  const filling = useRef(null); // the fill handle being dragged: { from: rect }
+  const [fill, setFillState] = useState(null); // while dragging: { dir, r0, r1, c0, c1 } (the new cells)
+  const fillNow = useRef(null);
+  const setFill = (v) => {
+    fillNow.current = v;
+    setFillState(v);
+  };
+  const [lastFill, setLastFill] = useState(null); // after: { source, target, dir, mode, before, at: [r, c] }
   const latest = useRef(table);
   latest.current = table;
 
@@ -91,12 +101,95 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
 
   const focusGrid = () => grid.current?.focus({ preventScroll: true });
 
+  // Dragging the fill handle: the cell under the pointer (mouse or finger) says how far, and which way, to fill.
+  useEffect(() => {
+    if (!fill && !filling.current) return undefined;
+    const move = (e) => {
+      const from = filling.current?.from;
+      if (!from) return;
+      const td = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('td[data-cell]');
+      if (!td || !grid.current?.contains(td)) return;
+      const [r, c] = td.dataset.cell.split(':').map(Number);
+      const below = r - from.r1;
+      const above = from.r0 - r;
+      const right = c - from.c1;
+      const left = from.c0 - c;
+      const v = Math.max(below, above);
+      const h = Math.max(right, left);
+      if (v <= 0 && h <= 0) setFill({ dir: null });
+      else if (v >= h) setFill(below > 0 ? { dir: 'down', r0: from.r1 + 1, r1: r, c0: from.c0, c1: from.c1 } : { dir: 'up', r0: r, r1: from.r0 - 1, c0: from.c0, c1: from.c1 });
+      else setFill(right > 0 ? { dir: 'right', r0: from.r0, r1: from.r1, c0: from.c1 + 1, c1: c } : { dir: 'left', r0: from.r0, r1: from.r1, c0: c, c1: from.c0 - 1 });
+    };
+    const up = () => {
+      const from = filling.current?.from;
+      filling.current = null;
+      const f = fillNow.current;
+      setFill(null);
+      {
+        if (from && f?.dir) {
+          const area = (q) => ({ rows: rows.slice(q.r0, q.r1 + 1).map((x) => x.id), cols: columns.slice(q.c0, q.c1 + 1).map((x) => x.id) });
+          const source = area(from);
+          const target = area(f);
+          const before = latest.current;
+          perform((t, now) => fillCells(t, source, target, f.dir, 'auto', now));
+          // Which of Excel's options that was: a copy, or a series.
+          const copied = JSON.stringify(fillCells(before, source, target, f.dir, 'copy', 'x').rows) === JSON.stringify(fillCells(before, source, target, f.dir, 'auto', 'x').rows);
+          const all = { r0: Math.min(from.r0, f.r0), r1: Math.max(from.r1, f.r1), c0: Math.min(from.c0, f.c0), c1: Math.max(from.c1, f.c1) };
+          setSel({ a: [from.r0, from.c0], f: [all.r1, all.c1], kind: 'cells' });
+          setLastFill({ source, target, dir: f.dir, mode: copied ? 'copy' : 'series', before, at: [all.r1, all.c1] });
+        }
+      }
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+    document.addEventListener('pointercancel', up);
+    return () => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      document.removeEventListener('pointercancel', up);
+    };
+  }, [!!fill]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Fill options, as Excel's button after a fill: does it again from the table as it was, as one undo step. */
+  const refill = (mode) => {
+    if (!lastFill) return;
+    const { source, target, dir, before } = lastFill;
+    perform((t, now) => fillCells(restoreTable(t, before, now), source, target, dir, mode, now), null, { replace: true });
+    setLastFill({ ...lastFill, mode });
+    focusGrid();
+  };
+
+  /** Pictures into the active cell (pasted, dropped or chosen). */
+  const addImages = async (files) => {
+    if (!active) return;
+    const row = rows[active[0]];
+    if (isSection(row)) {
+      onError(new Error('Pick a cell, not a heading, for the picture.'));
+      return;
+    }
+    const col = columns[active[1]];
+    try {
+      const images = await storeImages(id, files);
+      await perform((t, now) => withImages(t, row.id, col.id, images, now), images.length === 1 ? 'Picture added. Its icon opens it.' : `${images.length} pictures added. The icon opens them.`);
+    } catch (err) {
+      onError(err);
+    }
+  };
+  const chooseImages = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.multiple = true;
+    input.onchange = () => input.files?.length && addImages(input.files);
+    input.click();
+  };
+
   /** Runs an action as one step that Ctrl+Z can take back. */
-  const perform = async (change, message) => {
+  const perform = async (change, message, { replace = false } = {}) => {
     const before = latest.current;
     try {
       await editTable(id, (t) => change(t, new Date().toISOString()));
-      history.current.undo.push(before);
+      if (!replace) history.current.undo.push(before); // a redone fill keeps the one undo step it had
       history.current.redo = [];
       if (message) onDone?.(message);
     } catch (err) {
@@ -202,6 +295,7 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
   const onKeyDown = (e) => {
     if (e.target.closest('textarea, input, [data-popup]') || document.body.classList.contains('has-modal')) return;
     const k = e.key;
+    if (!['Control', 'Shift', 'Meta', 'Alt'].includes(k)) setLastFill(null);
     const handled = () => {
       e.preventDefault();
       e.stopPropagation();
@@ -239,10 +333,12 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
     const timer = { t: null };
     return {
       'data-cell': `${r}:${c}`,
-      className: cx(isSel && 'is-sel', isActive && 'is-active'),
+      className: cx(isSel && 'is-sel', isActive && 'is-active', fill?.dir && r >= fill.r0 && r <= fill.r1 && c >= fill.c0 && c <= fill.c1 && 'is-fill'),
       onPointerDown: (e) => {
         if (e.button !== 0 && e.button !== 2) return;
-        if (e.target.closest('textarea, input, .mtable__resize')) return;
+        // Pop-ups opened from a cell pass their clicks up to it (React does that through portals): not a cell click.
+        if (!e.currentTarget.contains(e.target) || e.target.closest('textarea, input, .mtable__resize, .fill-handle, .fill-options, .cell-img, [data-popup]')) return;
+        setLastFill(null);
         if (e.pointerType === 'touch') {
           // A tap edits as before; holding selects the cell and opens the menu.
           const { clientX: x, clientY: y } = e;
@@ -296,7 +392,7 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
         if (!isSection(row)) onEdit(row.id, columns[c].id, null);
       },
       onContextMenu: (e) => {
-        if (e.target.closest('textarea, input')) return;
+        if (!e.currentTarget.contains(e.target) || e.target.closest('textarea, input')) return;
         e.preventDefault();
         setMenu({ x: e.clientX, y: e.clientY });
       },
@@ -355,7 +451,14 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
     onPaste: (e) => {
       if (!active || e.target.closest('textarea, input')) return;
       e.preventDefault();
-      paste(e.clipboardData.getData('text/plain'));
+      const text = e.clipboardData.getData('text/plain');
+      // A picture, and no text with it: copied cells from Excel come with a picture of themselves, and text.
+      const images = [...(e.clipboardData.files || [])].filter((x) => x.type.startsWith('image/'));
+      if (images.length && !text.trim()) {
+        addImages(images);
+        return;
+      }
+      paste(text);
     },
   };
 
@@ -374,6 +477,7 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
           title={picked.rows.length * picked.cols.length > 1 ? `${picked.rows.length} × ${picked.cols.length} cells` : null}
           items={[
             { icon: TableRowsSplit, label: 'Insert…', keys: 'Ctrl++', onClick: askInsert },
+            { icon: ImagePlus, label: 'Insert picture…', onClick: chooseImages },
             { icon: TableColumnsSplit, label: 'Delete…', keys: 'Ctrl+−', danger: true, onClick: askDelete },
             { icon: Eraser, label: many ? 'Clear contents' : 'Clear', keys: 'Del', onClick: () => perform((t, now) => clearCells(t, picked, now)) },
             '-',
@@ -401,11 +505,30 @@ export function useTableSelection({ entry, rows, onEdit, onError, onDone }) {
     setPainting(!!style);
     focusGrid();
   };
+  /** What sits in a cell's corner: the fill handle on the selection's last cell, then Excel's fill options button. */
+  const corner = (r, c) => {
+    if (lastFill && !fill && lastFill.at[0] === r && lastFill.at[1] === c) return <FillOptions mode={lastFill.mode} onPick={refill} />;
+    if (!rect || fill || r !== rect.r1 || c !== rect.c1) return null;
+    return (
+      <span
+        className="fill-handle"
+        title="Drag to fill"
+        aria-hidden
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setLastFill(null);
+          filling.current = { from: rect };
+          setFill({ dir: null });
+        }}
+      />
+    );
+  };
   const selectAll = () => setSel({ a: [0, 0], f: [lastRow, lastCol], kind: 'cells' });
 
   return {
     cellProps, rowHeadProps, colHeadProps, gridProps, ui, remember, active, picked, kind: sel?.kind, selecting: !!sel,
-    clear: () => setSel(null), move, perform, clearCells: () => picked && perform((t, now) => clearCells(t, picked, now)), undo, copy, paste, askInsert, askDelete, doInsert, focusGrid, startPainting, painting, selectAll,
+    clear: () => setSel(null), move, perform, clearCells: () => picked && perform((t, now) => clearCells(t, picked, now)), corner, chooseImages, addImages, undo, copy, paste, askInsert, askDelete, doInsert, focusGrid, startPainting, painting, selectAll,
     canUndo: () => history.current.undo.length > 0, canRedo: () => history.current.redo.length > 0,
   };
 }
@@ -501,5 +624,58 @@ function ShiftDialog({ kind, onPick, onClose }) {
         ))}
       </div>
     </Modal>
+  );
+}
+
+const FILL_MODES = [
+  ['copy', 'Copy cells'],
+  ['series', 'Fill series'],
+  ['formats', 'Fill formatting only'],
+  ['values', 'Fill without formatting'],
+];
+
+/** Excel's small button after a fill: how the dragged cells were filled, and the other ways. */
+function FillOptions({ mode, onPick }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const shown = mode;
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        className={cx('fill-options', open && 'is-open')}
+        aria-label="Fill options"
+        title="Fill options"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen(!open);
+        }}
+      >
+        <Grid2x2Plus size={14} aria-hidden />
+        <ChevronDown size={11} aria-hidden />
+      </button>
+      {open && (
+        <Popup anchor={ref} onClose={() => setOpen(false)} className="fill-menu" role="menu">
+          {FILL_MODES.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="menuitemradio"
+              aria-checked={shown === value}
+              className={cx('fill-menu__item', shown === value && 'is-on')}
+              onClick={() => {
+                setOpen(false);
+                onPick(value);
+              }}
+            >
+              <span className="fill-menu__dot">{shown === value && <Check size={12} strokeWidth={3} aria-hidden />}</span>
+              {label}
+            </button>
+          ))}
+        </Popup>
+      )}
+    </>
   );
 }

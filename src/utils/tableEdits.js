@@ -282,3 +282,124 @@ export function restoreTable(current, before, now) {
   return { ...current, columns: before.columns, main: before.main, columnsAt: sameColumns ? current.columnsAt : now, rows };
 }
 
+
+/* ---------- Fill handle (drag the corner of a selection, as in Excel) ---------- */
+
+const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)$/;
+const TRAILING = /^(.*?)(\d+)(\D*)$/;
+const dayAdd = (day, n) => {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+const dayDiff = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+const tidyNumber = (n) => String(Number(n.toFixed(10)));
+
+/**
+ * How a run of values continues: a function from a position (0..n-1 are the values themselves, n and up after them,
+ * -1 and down before them) to the value there. `mode` 'copy' repeats them; 'series' continues numbers, dates and
+ * "Item 1"-like texts; 'auto' is Excel's choice (one number is copied, everything else that can continue does).
+ */
+export function seriesOf(values, type, mode) {
+  const n = values.length;
+  const repeat = (p) => values[((p % n) + n) % n];
+  if (mode === 'copy' || !n) return repeat;
+  const texts = values.map((v) => (v == null ? '' : String(v).trim()));
+  if (type === 'date' && texts.every((t) => /^\d{4}-\d{2}-\d{2}$/.test(t))) {
+    const step = n > 1 ? dayDiff(texts[0], texts[n - 1]) / (n - 1) : 1;
+    return (p) => dayAdd(texts[0], Math.round(step * p));
+  }
+  if (texts.every((t) => NUMBER.test(t))) {
+    if (mode === 'auto' && n === 1) return repeat;
+    const nums = texts.map(Number);
+    const step = n > 1 ? (nums[n - 1] - nums[0]) / (n - 1) : 1;
+    return (p) => tidyNumber(nums[0] + step * p);
+  }
+  const parts = texts.map((t) => TRAILING.exec(t));
+  if (type !== 'status' && parts.every(Boolean) && parts.every((m) => m[1] === parts[0][1] && m[3] === parts[0][3])) {
+    const nums = parts.map((m) => Number(m[2]));
+    const step = n > 1 ? (nums[n - 1] - nums[0]) / (n - 1) : 1;
+    const width = parts[0][2].length;
+    return (p) => {
+      const k = Math.round(nums[0] + step * p);
+      return `${parts[0][1]}${k < 0 ? k : String(k).padStart(width, '0')}${parts[0][3]}`;
+    };
+  }
+  return repeat;
+}
+
+/**
+ * Fills from the selected cells (`source`) over the cells dragged to (`target`, the new cells only, in shown order),
+ * going 'down', 'up', 'right' or 'left'. `mode`: 'auto' | 'copy' | 'series' | 'formats' (formatting only) |
+ * 'values' (without formatting). Headings are skipped. Gives the new table.
+ */
+export function fillCells(table, source, target, direction, mode, now) {
+  const rowsById = new Map(table.rows.map((r) => [r.id, r]));
+  const vertical = direction === 'down' || direction === 'up';
+  const back = direction === 'up' || direction === 'left';
+  const withValues = mode !== 'formats';
+  const withStyle = mode !== 'values';
+  const valueMode = mode === 'series' ? 'series' : mode === 'copy' ? 'copy' : 'auto';
+  const updates = new Map(); // rowId → { cells, styles }
+  const put = (rowId, colId, value, style) => {
+    const row = rowsById.get(rowId);
+    const u = updates.get(rowId) || { cells: { ...row.cells }, styles: { ...(row.styles || {}) } };
+    if (withValues) {
+      if (value === undefined || value === '') delete u.cells[colId];
+      else u.cells[colId] = value;
+    }
+    if (withStyle) {
+      if (style) u.styles[colId] = style;
+      else delete u.styles[colId];
+    }
+    updates.set(rowId, u);
+  };
+  const srcRows = source.rows.filter((id) => !isSection(rowsById.get(id)));
+  const tgtRows = target.rows.filter((id) => !isSection(rowsById.get(id)));
+
+  if (vertical) {
+    const order = back ? [...tgtRows].reverse() : tgtRows; // nearest first
+    for (const colId of source.cols) {
+      const column = table.columns.find((c) => c.id === colId);
+      const values = srcRows.map((id) => rowsById.get(id).cells[colId]);
+      const styles = srcRows.map((id) => rowsById.get(id).styles?.[colId]);
+      const next = seriesOf(values, column.type, valueMode);
+      const n = srcRows.length;
+      order.forEach((rowId, k) => {
+        const p = back ? -(k + 1) : n + k;
+        const v = next(p);
+        put(rowId, colId, column.type === 'status' || column.type === 'date' ? v : v == null ? undefined : String(v), styles[((p % n) + n) % n]);
+      });
+    }
+  } else {
+    const order = back ? [...target.cols].reverse() : target.cols;
+    for (const rowId of srcRows) {
+      const row = rowsById.get(rowId);
+      const cols = source.cols.map((id) => table.columns.find((c) => c.id === id));
+      const texts = cols.map((c) => cellText(c, row.cells[c.id]));
+      const next = seriesOf(texts, 'text', valueMode);
+      const n = cols.length;
+      const repeats = valueMode === 'copy' || (valueMode === 'auto' && !fillsAsSeries(texts, 'text'));
+      order.forEach((colId, k) => {
+        const p = back ? -(k + 1) : n + k;
+        const to = table.columns.find((c) => c.id === colId);
+        const from = cols[((p % n) + n) % n];
+        const value = repeats && from.type === to.type && (from.type !== 'status' || from.id === to.id) ? row.cells[from.id] : valueFromText(to, next(p));
+        put(rowId, colId, value, row.styles?.[from.id]);
+      });
+    }
+  }
+  return {
+    ...table,
+    rows: table.rows.map((row) => {
+      const u = updates.get(row.id);
+      if (!u) return row;
+      const next = { ...row, cells: u.cells, styles: u.styles, updatedAt: now };
+      if (!Object.keys(u.styles).length) delete next.styles;
+      return JSON.stringify(next.cells) === JSON.stringify(row.cells) && JSON.stringify(next.styles) === JSON.stringify(row.styles) ? row : next;
+    }),
+  };
+}
+
+/** Whether a fill of these values has a series to offer (Excel shows "Fill Series" either way; this is its default). */
+export const fillsAsSeries = (values, type) => seriesOf(values, type, 'auto')(values.length) !== seriesOf(values, type, 'copy')(values.length);

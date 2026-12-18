@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import {
   AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ArrowDownAZ, ArrowUpAZ,
   ArrowUpDown, Banknote, Baseline, BetweenHorizontalEnd, BetweenHorizontalStart, BetweenVerticalEnd, BetweenVerticalStart, Bold, ChevronDown,
-  ChevronUp, ClipboardPaste, Columns3, Copy, DecimalsArrowLeft, DecimalsArrowRight, Eraser, Eye, FileUp, FilterX, Grid3x3, Heading, Italic,
+  ChevronUp, ClipboardPaste, ImagePlus, Columns3, Copy, DecimalsArrowLeft, DecimalsArrowRight, Eraser, Eye, FileUp, FilterX, Grid3x3, Heading, Italic,
   ListFilter, Maximize2, Minimize2, PaintBucket, Paintbrush, PaintRoller, PanelLeft, PanelTop, Percent, Plus, Redo2, RemoveFormatting, Replace,
   Scissors, Sheet, Sparkles, Square, Strikethrough, TableColumnsSplit, TableRowsSplit, Underline, Undo2, WrapText, ZoomIn, ZoomOut,
 } from 'lucide-react';
@@ -385,6 +385,7 @@ export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, f
                 </Stack>
               </Group>
               <Group name="Add">
+                <Tile icon={ImagePlus} label="Picture" tone="violet" disabled={none} onClick={() => pick.chooseImages()} />
                 <Tile icon={Heading} label="Heading" tone="green" onClick={onHeading} />
                 <Tile icon={FileUp} label="Import Excel" tone="blue" onClick={onImport} />
               </Group>
