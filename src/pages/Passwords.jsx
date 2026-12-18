@@ -40,6 +40,7 @@ import { Field } from '../components/ui/Field';
 import { Modal } from '../components/ui/Modal';
 import { Segmented } from '../components/ui/Segmented';
 import { RowMenu } from '../components/modules/TableView';
+import { ActionsMenu } from '../components/ui/ActionsMenu';
 import { LoginDialog } from '../components/passwords/LoginDialog';
 import { IdDialog } from '../components/passwords/IdDialog';
 import { ShareSecretDialog } from '../components/passwords/ShareSecretDialog';
@@ -867,9 +868,14 @@ export default function Passwords() {
         subtitle={onIds ? (ids.length ? plural(ids.length, 'ID') : 'Unlocked') : logins.length ? plural(logins.length, 'login') : 'Unlocked'}
         actions={
           <>
-            <IconButton tip icon={FolderPlus} label={current ? `New folder in ${current.name}` : 'New folder'} onClick={() => setFolderDialog({ new: true })} />
-            <IconButton tip icon={Lock} label="Lock now" onClick={lock} />
-            <RowMenu label="More password actions" items={menu} />
+            <ActionsMenu
+              items={[
+                { icon: FolderPlus, label: current ? `New folder in ${current.name}` : 'New folder', onClick: () => setFolderDialog({ new: true }) },
+                { icon: Lock, label: 'Lock now', onClick: lock },
+                '-',
+                ...menu,
+              ]}
+            />
             {addButton}
           </>
         }

@@ -12,6 +12,7 @@ import { OpenQuestion } from '../components/meetings/OpenQuestion';
 import { Avatar } from '../components/meetings/People';
 import { WordImportDialog } from '../components/meetings/WordImportDialog';
 import { Button, IconButton } from '../components/ui/Button';
+import { ActionsMenu } from '../components/ui/ActionsMenu';
 import { EmptyState, SectionBadge } from '../components/ui/misc';
 import { Segmented } from '../components/ui/Segmented';
 import { createMeeting } from '../services/meetingService';
@@ -143,10 +144,12 @@ export default function Meetings() {
         }
         actions={
           <>
-            <IconButton tip icon={FileUp} size={18} label="Import Word as a new meeting" onClick={() => setImporting(true)} />
-            <Button icon={LayoutTemplate} onClick={() => setPlanning(true)}>
-              Use a template
-            </Button>
+            <ActionsMenu
+              items={[
+                { icon: LayoutTemplate, label: 'Use a template', onClick: () => setPlanning(true) },
+                { icon: FileUp, label: 'Import Word as a new meeting', onClick: () => setImporting(true) },
+              ]}
+            />
             <Button variant="primary" icon={Plus} onClick={newMeeting}>
               New meeting
             </Button>

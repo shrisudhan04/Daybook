@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ExternalLink, FileSpreadsheet, FileUp, Pencil, Plus, Table2, Trash2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, FileDown, FileSpreadsheet, FileUp, Pencil, Plus, Share2, Table2, Trash2 } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useFullScreen } from '../hooks/useFullScreen';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
 import { NewModuleDialog, NewTableDialog, RenameDialog, UploadDialog } from '../components/modules/ModuleDialogs';
-import { ExportButton, ShareExcelButton } from '../components/modules/ExportButton';
+import { useExcelActions } from '../components/modules/ExportButton';
+import { ActionsMenu } from '../components/ui/ActionsMenu';
 import { ModuleSearch } from '../components/modules/ModuleSearch';
 import { StatusBar } from '../components/modules/StatusBar';
 import { TableView } from '../components/modules/TableView';
@@ -35,6 +36,7 @@ const ViewTabs = ({ documents, onPick }) => (
 const byOrder = (a, b) => (a.order || 0) - (b.order || 0) || a.createdAt.localeCompare(b.createdAt);
 
 export default function Modules() {
+  const excel = useExcelActions();
   const { modules, tables, loading } = usePlanner();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
@@ -81,11 +83,20 @@ export default function Modules() {
           subtitle={modules.length ? plural(modules.length, 'module') : 'Your own tables, made by hand or from an Excel file'}
           actions={
             <>
-              <IconButton tip icon={FileUp} size={18} label="Import Excel files as a new module" onClick={() => setDialog('module')} />
-              {everything.some((e) => e.tables.length) && (
-                <ExportButton tables={everything.flatMap((e) => e.tables)} name="Onedesk modules" label="Export all modules to Excel" />
-              )}
-              <IconButton tip icon={Plus} size={18} label="New module" onClick={() => setDialog('module')} />
+              <ActionsMenu
+                items={[
+                  { icon: FileUp, label: 'Import Excel files as a new module', onClick: () => setDialog('module') },
+                  {
+                    icon: FileDown,
+                    label: 'Export all modules to Excel',
+                    hidden: !everything.some((e) => e.tables.length),
+                    onClick: () => excel.exportTables(everything.flatMap((e) => e.tables), 'Onedesk modules'),
+                  },
+                ]}
+              />
+              <Button variant="primary" icon={Plus} onClick={() => setDialog('module')}>
+                New module
+              </Button>
             </>
           }
         />
@@ -239,16 +250,19 @@ export default function Modules() {
         subtitle={[selected.subtitle, p.total > 0 && `${p.done} of ${p.total} completed`].filter(Boolean).join(' · ')}
         actions={
           <>
-            <IconButton tip size={18} icon={Pencil} label="Edit module title" onClick={() => setDialog('rename')} />
-            <IconButton tip size={18} icon={Trash2} tone="danger" label="Delete module" onClick={removeModule} />
-            <IconButton tip size={18} icon={FileUp} label="Import Excel files" onClick={() => setDialog('upload')} />
-            {kept.length > 0 && (
-              <>
-                <ExportButton tables={kept} name={selected.title} label="Export all tables to Excel" />
-                <ShareExcelButton tables={kept} name={selected.title} label="Share all tables as an Excel file" />
-              </>
-            )}
-            <IconButton tip size={18} icon={Plus} label="New table" onClick={() => setDialog('table')} />
+            <ActionsMenu
+              items={[
+                { icon: FileUp, label: 'Import Excel files', onClick: () => setDialog('upload') },
+                { icon: FileDown, label: 'Export all tables to Excel', hidden: !kept.length, onClick: () => excel.exportTables(kept, selected.title) },
+                { icon: Share2, label: 'Share all tables as Excel', hidden: !kept.length || !excel.canShare, onClick: () => excel.shareTables(kept, selected.title) },
+                '-',
+                { icon: Pencil, label: 'Rename module', onClick: () => setDialog('rename') },
+                { icon: Trash2, label: 'Delete module', danger: true, onClick: removeModule },
+              ]}
+            />
+            <Button variant="primary" icon={Plus} onClick={() => setDialog('table')}>
+              New table
+            </Button>
           </>
         }
       />

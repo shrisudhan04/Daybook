@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Check, Columns3, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Search, SearchX, Table2, TableProperties, Trash2, X,
+  ArrowDown, ArrowUp, Check, Columns3, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Search, SearchX, Share2, Table2, TableProperties, Trash2, X,
 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useColumnResize } from '../../hooks/useColumnResize';
@@ -21,7 +21,8 @@ import { Popup } from '../ui/Popup';
 import { Select } from '../ui/Select';
 import { ColumnMenu, SortFilterDialog } from './ColumnMenu';
 import { ColumnsDialog } from './ColumnsDialog';
-import { ExportButton, ShareExcelButton } from './ExportButton';
+import { useExcelActions } from './ExportButton';
+import { ActionsMenu } from '../ui/ActionsMenu';
 import { FindReplace } from './FindReplace';
 import { ImportDialog } from './ImportDialog';
 import { RenameDialog } from './ModuleDialogs';
@@ -171,6 +172,7 @@ export function RowMenu({ label, items }) {
  */
 export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
   const toast = useToast();
+  const excel = useExcelActions();
   const { id, table } = entry;
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState(null);
@@ -373,12 +375,20 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
         </div>
         <div className="module-table__actions">
           {onFull && <IconButton tip size={18} icon={full ? Minimize2 : Maximize2} label={full ? 'Leave full screen (Esc)' : 'Full screen'} onClick={() => onFull(!full)} />}
-          <IconButton tip size={18} icon={Columns3} label="Columns and statuses" onClick={() => setDialog('columns')} />
-          <IconButton tip size={18} icon={FileUp} label="Import Excel into this table" onClick={() => setDialog('import')} />
-          <ExportButton tables={[entry]} name={entry.title} label="Export this table to Excel" />
-          <ShareExcelButton tables={[entry]} name={entry.title} label="Share this table as an Excel file" />
-          <IconButton tip size={18} icon={Pencil} label="Edit table title" onClick={() => setDialog('rename')} />
-          <IconButton tip size={18} icon={Trash2} tone="danger" label="Delete table" onClick={removeTable} />
+          <ActionsMenu
+            items={[
+              { icon: Columns3, label: 'Columns and statuses', onClick: () => setDialog('columns') },
+              { icon: Replace, label: 'Find and replace (Ctrl+H)', hidden: !all.length, onClick: () => setFinding((n) => (n || 0) + 1) },
+              { icon: Heading, label: 'Add heading', onClick: () => add({ section: '' }) },
+              '-',
+              { icon: FileUp, label: 'Import Excel', onClick: () => setDialog('import') },
+              { icon: FileDown, label: 'Export to Excel', onClick: () => excel.exportTables([entry], entry.title) },
+              { icon: Share2, label: 'Share as Excel', hidden: !excel.canShare, onClick: () => excel.shareTables([entry], entry.title) },
+              '-',
+              { icon: Pencil, label: 'Rename table', onClick: () => setDialog('rename') },
+              { icon: Trash2, label: 'Delete table', danger: true, onClick: removeTable },
+            ]}
+          />
         </div>
       </header>
 
@@ -424,10 +434,8 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
         {all.length > 0 && (
           <>
             <IconButton tip size={18} icon={ListFilter} className="module-table__view" label="Sort and filter" onClick={() => setDialog('view')} />
-            <IconButton tip size={18} icon={Replace} label="Find and replace (Ctrl+H)" onClick={() => setFinding((n) => (n || 0) + 1)} />
           </>
         )}
-        <IconButton tip size={18} icon={Heading} label="Add heading" onClick={() => add({ section: '' })} />
         <Button variant="primary" icon={Plus} onClick={() => add()}>
           Add row
         </Button>

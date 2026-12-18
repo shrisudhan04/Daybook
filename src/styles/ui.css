@@ -1238,3 +1238,14 @@ input[type='datetime-local'].input {
     width: 280px;
   }
 }
+
+/* The Actions dropdown in page and table headers */
+.actions-menu__chev {
+  margin-left: 2px;
+  opacity: 0.7;
+}
+.actions-menu__line {
+  margin: 4px 6px;
+  border: 0;
+  border-top: 1px solid var(--border);
+}

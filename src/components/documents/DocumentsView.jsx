@@ -24,6 +24,7 @@ import { noteTitle } from '../../utils/notes';
 import { meetingTitle } from '../../utils/meetings';
 import { cx, plural } from '../../utils/cx';
 import { useHoldToSelect } from '../../hooks/useHoldToSelect';
+import { ActionsMenu } from '../ui/ActionsMenu';
 
 const MOVE_TYPE = 'application/x-onedesk-move';
 
@@ -661,12 +662,19 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
         subtitle={current ? countIn(current) : live.length ? plural(live.filter((f) => !f.parentId).length, 'folder') : 'Folders for your files and Onedesk items'}
         actions={
           <>
-            {current && <IconButton tip size={18} icon={Pencil} label="Rename folder" onClick={() => setDialog('rename')} />}
-            {current && <IconButton tip size={18} icon={Trash2} tone="danger" label="Delete folder" onClick={() => deleteFolder(current)} />}
-            {current && <IconButton tip size={18} icon={Link2} label="Add from Onedesk" onClick={() => setDialog('pick')} />}
-            {current && files.length > 0 && <IconButton tip size={18} icon={ListChecks} label="Select files" onClick={startSelecting} />}
-            {current && <IconButton tip size={18} icon={FileUp} label="Add files" onClick={() => fileInput.current.click()} />}
-            <IconButton tip size={18} icon={FolderPlus} label="New folder" onClick={() => setDialog('folder')} />
+            <ActionsMenu
+              items={[
+                { icon: FileUp, label: 'Add files', hidden: !current, onClick: () => fileInput.current.click() },
+                { icon: Link2, label: 'Add from Onedesk', hidden: !current, onClick: () => setDialog('pick') },
+                { icon: ListChecks, label: 'Select files', hidden: !current || !files.length, onClick: startSelecting },
+                '-',
+                { icon: Pencil, label: 'Rename folder', hidden: !current, onClick: () => setDialog('rename') },
+                { icon: Trash2, label: 'Delete folder', danger: true, hidden: !current, onClick: () => deleteFolder(current) },
+              ]}
+            />
+            <Button variant="primary" icon={FolderPlus} onClick={() => setDialog('folder')}>
+              New folder
+            </Button>
           </>
         }
       />
