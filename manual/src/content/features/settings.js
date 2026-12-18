@@ -82,6 +82,46 @@ export const SETTINGS = [
     related: ['sign-in-sync'],
   },
   {
+    id: 'premium',
+    module: 'settings',
+    title: 'Onedesk Premium',
+    summary: 'Unlock Meetings, Tickets and the Excel features with a monthly or yearly plan, and stop renewing any time.',
+    platforms: ['desktop', 'phone'],
+    updated: '2026-12-19',
+    keywords: ['premium', 'upgrade', 'subscription', 'pay', 'payment', 'price', 'plan', 'renew', 'cancel', 'razorpay', 'upi', 'locked', 'crown'],
+    purpose: [
+      'Premium unlocks **Meetings**, **Tickets** and the **Excel features**: importing and exporting Excel files, Share as Excel, tables linked to Excel files and the Excel panel. Everything else in Onedesk is free.',
+      'Premium belongs to your account, so it works on every device you sign in on. In Onedesk, premium parts carry a small crown.',
+    ],
+    where: '[[Settings]] › **Premium**, or [[Get Premium]] on any locked page or button.',
+    steps: {
+      all: [
+        'Choose [[Get Premium]]: in [[Settings]] › **Premium**, on the Meetings or Tickets page, or where an Excel import would be.',
+        'Pick **Monthly** or **Yearly**. The yearly card shows what you save.',
+        'Choose [[Continue to payment]] and pay with UPI, a card or net banking in the Razorpay window.',
+        'Premium turns on as soon as the payment is confirmed. [[Settings]] › **Premium** shows your plan and when it renews.',
+      ],
+    },
+    extra: [
+      {
+        heading: 'Stop renewing',
+        list: ['[[Settings]] › **Premium** › [[Stop renewing]], then confirm.', 'Premium stays on until the end of the period you paid for, then the account goes back to the free plan.'],
+      },
+    ],
+    notes: [
+      'Onedesk 1.30.14 and later, signed in. Nothing is deleted without Premium: meetings, tickets and linked tables are kept and come back when Premium is on.',
+      'Paid on another device? Premium appears when Onedesk opens or comes back to the front.',
+    ],
+    issues: [
+      {
+        problem: 'The payment went through but the page is still locked',
+        cause: 'The payment had not been confirmed when Onedesk last looked.',
+        fix: ['Switch to another app and back, or close and open Onedesk. In the Excel panel, choose [[I have Premium now]].'],
+      },
+    ],
+    related: ['sign-in-sync', 'sign-out'],
+  },
+  {
     id: 'sign-out',
     module: 'settings',
     title: 'Sign out',
@@ -93,6 +133,12 @@ export const SETTINGS = [
     steps: {
       all: ['Open [[Settings]] › **Sync between devices** and choose [[Sign out]].', 'Confirm with [[Sign out]] in **Sign out of Onedesk?**.'],
     },
+    extra: [
+      {
+        heading: 'Quicker ways to sign out (1.30.14 and later)',
+        list: ['On a computer: [[Sign out]] at the bottom of the sidebar. Pointing at it shows which email is signed in.', 'On a phone: [[More]] › [[Sign out]] (at the end of the row).'],
+      },
+    ],
     warnings: ['If Onedesk says **Not everything is saved yet**, connect to the internet and try again. [[Sign out anyway]] loses the changes that haven\'t been sent.'],
     notes: ['Signing out also clears scheduled alarms, the logins kept for filling on Android and fingerprint unlock. Excel file links on this computer need linking again afterwards.'],
     related: ['sign-in-sync'],

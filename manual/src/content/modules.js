@@ -49,6 +49,7 @@ export const MODULES = [
     intro: [
       'A meeting in Onedesk is a list of questions you want to raise, the answers you get, the minutes and the action items.',
       'Open questions can move to a follow-up meeting, and Word and Excel files go in and out.',
+      'Meetings is part of Onedesk Premium (1.30.14 and later). Without Premium the page shows what it does and a [[Get Premium]] button; meetings you already made are kept.',
     ],
     shot: 'meetings-d',
   },
@@ -62,6 +63,7 @@ export const MODULES = [
     intro: [
       'A module is a folder of tables. A table works much like an Excel sheet: select cells, type, copy and paste, use formulas, colour cells, sort and filter.',
       'A Status column shows how far along each row is. Tables can come from Excel files, go back to Excel, or stay linked to an Excel file so changes flow both ways.',
+      'Modules and tables are free. The Excel features are part of Onedesk Premium (1.30.14 and later): importing and exporting Excel files, Share as Excel, tables linked to Excel files and the Excel panel.',
     ],
     shot: 'table-d',
   },
@@ -121,7 +123,10 @@ export const MODULES = [
     summary: 'Keep bus, train and flight tickets in one place, read from the ticket file, with a reminder before you leave.',
     keywords: ['travel', 'trip', 'train', 'bus', 'flight', 'pnr'],
     where: 'Menu › [[Tickets]] (key {{I}}). On a phone, [[More]] › [[Tickets]].',
-    intro: ['Upload a ticket file and Onedesk reads the route, date, time, seat and booking number. It adds a reminder before departure, and shows the trip in the Calendar.'],
+    intro: [
+      'Upload a ticket file and Onedesk reads the route, date, time, seat and booking number. It adds a reminder before departure, and shows the trip in the Calendar.',
+      'Tickets is part of Onedesk Premium (1.30.14 and later). Without Premium the page shows what it does and a [[Get Premium]] button; tickets you already added are kept.',
+    ],
     shot: 'tickets-d',
   },
   {
