@@ -1,0 +1,15 @@
+node_modules
+dist
+dist-addin
+release
+android
+ios
+electron
+build
+manual
+browser-extension
+addin
+tests
+demo
+.env.local
+.env.*.local
