@@ -109,6 +109,14 @@ export const SETTINGS = [
         list: ['[[Settings]] › **Premium** › [[Stop renewing]], then confirm.', 'Premium stays on until the end of the period you paid for, then the account goes back to the free plan.'],
       },
       {
+        heading: 'Reminders before it ends or renews',
+        list: [
+          'A few days before your Premium or free trial ends, a bar at the top of Onedesk says when. Choose [[Add more time]] (or [[Get Premium]] on a trial) in the bar to keep it.',
+          'If your Premium renews with AutoPay, a bar says when the next charge is and how much. Choose [[Manage]] to open [[Settings]] › **Premium**, where you can stop renewing.',
+          'Close the bar with **×** to hide it for a day.',
+        ],
+      },
+      {
         heading: 'Paid once: add more time',
         list: [
           'Premium paid once ends at the end of the month or year you paid for; nothing renews or is charged again.',
@@ -186,7 +194,7 @@ export const SETTINGS = [
         '**Accounts**: find an account by email and open it to see when it joined and last signed in, how many items and files it keeps (never their content), its devices, its Premium and its payments. From there: [[Give Premium]], [[Remove Premium]], [[Cancel subscription]] (now or at the end of the paid period), [[Refund]] a payment (all or part), [[Block]] or [[Unblock]], and [[Delete account]].',
         '**Prices**: the monthly and yearly price, and whether each is on sale. New prices apply to new subscriptions; the public Pricing page follows them.',
         '**Coupons**: [[New code]] for a percent discount or free months, with an optional limit and last day. Turn a code off, edit it or delete it.',
-        '**Offers**: the free trial in days (0 for none), and which features need Premium. Untick a feature to make it free for everyone. Under **Ways to pay**, tick **Pay once**, **Renews automatically** or both; subscriptions need recurring payments switched on in your Razorpay account.',
+        '**Offers**: the free trial in days (0 for none), and which features need Premium. Untick a feature to make it free for everyone. Under **Reminders**, set how many days before Premium ends, and before an AutoPay charge, the reminder bar appears (0 turns it off), then choose [[Save]]. Under **Ways to pay**, tick **Pay once**, **Renews automatically** or both; subscriptions need recurring payments switched on in your Razorpay account.',
         '**Offers** › [[Choose buttons in the app]]: a bar appears at the bottom of Onedesk. Click any button or menu item to make it need Premium, or click it again to make it free. Use [[Pause]] to move to another page, then [[Pick]] to carry on, and [[Finish]] when done. The bar floats: drag it anywhere by an empty part or by the dotted grip on its left (or focus the grip and use the arrow keys; Shift moves further) so it never covers the button you want. The button at its right end makes it small, showing only how many buttons are locked; tap the small bar to open it again. It stays where you left it, on every page and after a reload. The list under **Buttons that need Premium** shows them all, each with [[Make free]]. Menu items count on every page; other buttons on the page you chose them on. Buttons to pay, close, go back or sign out, and the Settings and Admin pages, always stay free.',
         '**Announcements**: [[New announcement]] with a message, an optional link, and who sees it: everyone, free accounts or Premium accounts.',
         '**Activity**: everything changed from this page, newest first.',

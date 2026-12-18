@@ -20,7 +20,7 @@ export const PREMIUM_FEATURES = {
 const CACHE = 'onedesk-premium';
 /** The features that need Premium until the admin changes it (Admin › Offers). */
 export const DEFAULT_LOCKED = ['meetings', 'tickets', 'excel'];
-const open = { loading: false, premium: true, admin: false, status: null, plan: null, currentEnd: null, locked: [], lockedButtons: [], paymentModes: ['once', 'subscription'], blocked: false, error: null };
+const open = { loading: false, premium: true, admin: false, status: null, plan: null, currentEnd: null, locked: [], lockedButtons: [], paymentModes: ['once', 'subscription'], reminderDays: 0, autopayDays: 0, renewAmount: null, blocked: false, error: null };
 
 let state = syncConfigured ? { ...open, premium: false, loading: true, locked: DEFAULT_LOCKED } : open;
 const subscribers = new Set();
@@ -73,6 +73,9 @@ export async function refreshPremium() {
     currentEnd: data?.current_end ?? null,
     locked: Array.isArray(data?.locked) ? data.locked : DEFAULT_LOCKED,
     lockedButtons: Array.isArray(data?.locked_buttons) ? data.locked_buttons : [],
+    reminderDays: Number.isFinite(data?.reminder_days) ? data.reminder_days : 7,
+    autopayDays: Number.isFinite(data?.autopay_days) ? data.autopay_days : 3,
+    renewAmount: data?.renew_amount ?? null,
     paymentModes: Array.isArray(data?.payment_modes) && data.payment_modes.length ? data.payment_modes : ['once', 'subscription'],
     blocked: !!data?.blocked,
   };
@@ -258,6 +261,12 @@ export async function adminLockButton(key, lock) {
   set({ lockedButtons: list || [] });
   return list || [];
 }
+/** How many days before Premium ends, and before an AutoPay renewal, accounts are reminded (0: never). */
+export async function adminReminderDays(reminderDays, autopayDays) {
+  await rpc('onedesk_admin_reminder_days', { p_reminder_days: reminderDays, p_autopay_days: autopayDays });
+  set({ reminderDays, autopayDays });
+}
+
 /** Which ways to pay are offered: 'once', 'subscription' or both. */
 export async function adminPaymentModes(modes) {
   await rpc('onedesk_admin_payment_modes', { p_modes: modes });

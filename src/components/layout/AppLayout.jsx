@@ -16,7 +16,7 @@ import { MobileNav } from './MobileNav';
 import { openManual } from '../../utils/links';
 import { PremiumBadge, UpgradeHost } from '../../premium/PremiumUI';
 import { usePremium } from '../../premium/usePremium';
-import { AnnouncementBar, BlockedScreen } from '../../premium/AccountNotices';
+import { AnnouncementBar, BlockedScreen, PremiumReminderBar } from '../../premium/AccountNotices';
 import { ButtonLocks } from '../../premium/ButtonLocks';
 import { isUnlocked } from '../../premium/premiumService';
 import { SignOutDialogs, useSyncState } from '../sync/SyncPanel';
@@ -173,6 +173,7 @@ export function AppLayout() {
 
       <main id="main" className="main" tabIndex={-1}>
         <AnnouncementBar />
+        {!premium.blocked && <PremiumReminderBar />}
         {premium.blocked ? <BlockedScreen /> : <Outlet />}
         <UpgradeHost />
         <ButtonLocks />

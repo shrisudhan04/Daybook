@@ -20,6 +20,7 @@ import {
   adminSaveSettings,
   adminLockButton,
   adminPaymentModes,
+  adminReminderDays,
   adminSetPremium,
   adminSettings,
   adminSummary,
@@ -865,8 +866,60 @@ function Offers() {
         </Button>
       </div>
       <PaymentModes />
+      <ReminderDays />
       <PremiumButtons />
     </Panel>
+  );
+}
+
+/** How many days ahead accounts are reminded that Premium ends, or that AutoPay will charge. */
+function ReminderDays() {
+  const toast = useToast();
+  const { reminderDays = 7, autopayDays = 3 } = usePremium();
+  const [ending, setEnding] = useState(String(reminderDays));
+  const [autopay, setAutopay] = useState(String(autopayDays));
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setEnding(String(reminderDays)), [reminderDays]);
+  useEffect(() => setAutopay(String(autopayDays)), [autopayDays]);
+  const e = Number(ending);
+  const a = Number(autopay);
+  const valid = Number.isInteger(e) && e >= 0 && e <= 60 && Number.isInteger(a) && a >= 0 && a <= 30;
+  const changed = e !== reminderDays || a !== autopayDays;
+  const save = async () => {
+    setBusy(true);
+    try {
+      await adminReminderDays(e, a);
+      toast.success('Saved. Accounts see it the next time Onedesk checks Premium.');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <h3 className="admin__h3">Reminders</h3>
+      <p className="hint">
+        A bar at the top of Onedesk reminds an account before its Premium ends (paid once, stopped renewing, given until a date, or a free trial),
+        and before AutoPay charges a renewal. Closing it hides it for a day. 0 turns a reminder off.
+      </p>
+      <div className="admin__until">
+        <label>
+          Before Premium ends{' '}
+          <input className="input admin__days" type="number" min="0" max="60" value={ending} onChange={(ev) => setEnding(ev.target.value)} /> days
+        </label>
+        <label>
+          Before an AutoPay charge{' '}
+          <input className="input admin__days" type="number" min="0" max="30" value={autopay} onChange={(ev) => setAutopay(ev.target.value)} /> days
+        </label>
+      </div>
+      {!valid && <p className="hint">Use 0 to 60 days before Premium ends, and 0 to 30 before AutoPay.</p>}
+      <div className="admin__save">
+        <Button variant="primary" onClick={save} disabled={busy || !valid || !changed}>
+          {busy ? 'Saving…' : 'Save'}
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -1072,6 +1125,7 @@ function detailText(d) {
   if (d.plan) parts.push(`${d.plan}: ${d.from !== undefined ? `${rupees(d.from)} → ` : ''}${rupees(d.to)}${d.on_sale === false ? ', not on sale' : ''}`);
   if (d.code) parts.push(d.code);
   if (d.button) parts.push(describeButton(d.button));
+  if (d.reminder_days !== undefined) parts.push(`${d.reminder_days} days before it ends, ${d.autopay_days} before AutoPay`);
   if (d.payment_modes) parts.push(d.payment_modes.map((m) => (m === 'once' ? 'Pay once' : 'Renews automatically')).join(' and '));
   if (d.amount) parts.push(rupees(d.amount));
   if (d.until) parts.push(`until ${day(d.until)}`);
