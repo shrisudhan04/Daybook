@@ -26,7 +26,7 @@ const BUSY_RETRY_MS = 30000;
 export const canLinkExcel = () => !!desktop;
 
 const PROBLEMS = {
-  missing: "The Excel file isn't where it was. Link it again from this table's menu.",
+  missing: "The Excel file isn't where it was. Use Find on this PC above to link it again.",
   busy: 'The Excel file is open in Excel on the PC, so changes from Onedesk wait until it is closed.',
   'not-allowed': 'Choose the Excel file again on the PC to keep it linked.',
 };
@@ -38,20 +38,49 @@ export const linkedPath = async (id) => (await db.meta.get(metaKey(id)))?.value?
 const whereKey = (entry) => `excel-where:${entry.excel?.group || entry.id}`;
 export const foundPath = async (entry) => (await db.meta.get(whereKey(entry)))?.value || null;
 
-/** Find on this PC: asks where the file is; remembers it for this table's file. Resolves with the path or null. */
+/**
+ * Find on this PC (also: link the file again after it was moved or deleted): asks where the file is and remembers it
+ * for this table's file. Tables linked to it on this PC are matched with the chosen file from now on, and the place
+ * and online link saved on the tables follow. Resolves with the path or null.
+ */
 export async function findOnThisPc(entry) {
   const where = await desktop?.locate?.(entry.excel?.name);
   if (!where) return null;
   await db.meta.put({ key: whereKey(entry), value: where });
+  const group = entry.excel?.group;
+  const mates = group ? (await db.notes.toArray()).filter((n) => !n.deletedAt && n.excel?.group === group) : [entry];
+  const web = desktop?.webLink ? await desktop.webLink(where).catch(() => null) : null;
+  for (const t of mates) {
+    const saved = (await db.meta.get(metaKey(t.id)))?.value;
+    if (saved) await db.meta.put({ key: metaKey(t.id), value: { ...saved, path: where } }); // linked here: match the new file
+    const excel = { ...t.excel, path: where };
+    if (/^https:/i.test(web || '')) excel.web = web;
+    else delete excel.web;
+    delete excel.problem;
+    await updateNote(t.id, { excel }).catch(() => {});
+  }
+  check();
   return where;
 }
 
-/** The best path to the file on this PC: linked here, found here, or the one saved on the link when it is here too. */
+/**
+ * The best path to the file on this PC: linked here, found here, or the one saved on the link when it is here too.
+ * A file that was deleted or moved since is forgotten (null), so the bar asks for it again with Find on this PC.
+ */
 export async function pathOnThisPc(entry) {
-  const own = (await linkedPath(entry.id)) || (await foundPath(entry));
-  if (own) return own;
+  const there = async (p) => !!p && (!desktop?.exists || (await desktop.exists(p)));
+  const linked = await linkedPath(entry.id);
+  if (await there(linked)) return linked;
+  const found = await foundPath(entry);
+  if (await there(found)) return found;
+  if (found) await db.meta.delete(whereKey(entry)); // gone: ask again
   const saved = entry.excel?.path;
   if (saved && desktop?.exists && (await desktop.exists(saved))) return saved;
+  // Gone from this PC (and so from OneDrive): its online link is gone too.
+  if ((linked || found) && entry.excel?.web) {
+    const { web, ...rest } = entry.excel;
+    await updateNote(entry.id, { excel: rest }).catch(() => {});
+  }
   return null;
 }
 

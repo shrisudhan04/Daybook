@@ -142,23 +142,36 @@ function PanelBar({ entry }) {
   const [, tick] = useState(0);
   const [path, setPath] = useState(null); // the workbook on this PC, once found (the Onedesk app on a PC only)
   useEffect(() => {
-    pathOnThisPc(entry).then(setPath);
+    const look = () => pathOnThisPc(entry).then(setPath);
+    look();
+    window.addEventListener('focus', look); // the file may have been deleted or moved meanwhile
     const t = setInterval(() => tick((n) => n + 1), 30000);
-    return () => clearInterval(t);
+    return () => {
+      window.removeEventListener('focus', look);
+      clearInterval(t);
+    };
   }, [entry]);
+  const gone = (problem) => {
+    if (!problem) return;
+    if (/isn't where it was/.test(problem)) {
+      pathOnThisPc(entry).then(setPath);
+      toast.push({ message: 'The Excel file was deleted or moved. Use Find on this PC to link it again.', duration: 7000 });
+    } else toast.error(problem);
+  };
   const find = () =>
     findOnThisPc(entry).then(
       (where) => {
         if (!where) return null;
         setPath(where);
-        toast.success('Found. Open in Excel and Show in folder now use the file on this PC.');
+        toast.success('Linked. Open in Excel and Show in folder use this file now.');
         return where;
       },
       (err) => toast.error(err.message),
     );
   const open = async () => {
-    const where = path || entry.excel.addin.url || (desktopExcel?.locate ? await find() : null);
-    if (where) return openInExcel(where).then((p) => p && toast.error(p));
+    const web = /^https:/i.test(entry.excel.addin.url || '') ? entry.excel.addin.url : null;
+    const where = path || (desktopExcel?.locate ? await find() : web);
+    if (where) return openInExcel(where).then(gone);
     if (!desktopExcel?.locate) toast.push({ message: 'Open the workbook once in Excel with the Onedesk panel, so Onedesk learns where it is. Then this button opens it.', duration: 7000 });
     return null;
   };
@@ -187,8 +200,8 @@ function PanelBar({ entry }) {
       <Button size="sm" variant="ghost" icon={ExternalLink} className="excel-bar__copy" onClick={open}>
         Open in Excel
       </Button>
-      {path && desktopExcel?.reveal && <IconButton tip size={16} icon={FolderOpen} label="Show in folder" onClick={() => desktopExcel.reveal(path).then((p) => p && toast.error(p))} />}
-      {!path && !entry.excel.addin.url && desktopExcel?.locate && (
+      {path && desktopExcel?.reveal && <IconButton tip size={16} icon={FolderOpen} label="Show in folder" onClick={() => desktopExcel.reveal(path).then(gone)} />}
+      {!path && desktopExcel?.locate && (
         <Button size="sm" variant="ghost" icon={FileSearch} className="excel-bar__copy" onClick={find}>
           Find on this PC
         </Button>
@@ -211,16 +224,28 @@ function PcBar({ entry }) {
   const [, tick] = useState(0);
   useEffect(() => {
     thisDevice().then((id) => setHere(id === entry.excel.device));
-    pathOnThisPc(entry).then(setPath);
+    const look = () => pathOnThisPc(entry).then(setPath);
+    look();
+    window.addEventListener('focus', look); // the file may have been deleted or moved meanwhile
     const t = setInterval(() => tick((n) => n + 1), 30000);
-    return () => clearInterval(t);
+    return () => {
+      window.removeEventListener('focus', look);
+      clearInterval(t);
+    };
   }, [entry, entry.excel.device, entry.excel.path]);
+  const gone = (problem) => {
+    if (!problem) return;
+    if (/isn't where it was/.test(problem)) {
+      pathOnThisPc(entry).then(setPath);
+      toast.push({ message: 'The Excel file was deleted or moved. Use Find on this PC to link it again.', duration: 7000 });
+    } else toast.error(problem);
+  };
   const find = () =>
     findOnThisPc(entry).then(
       (where) => where && (setPath(where), toast.success('Found. Open in Excel and Show in folder now use the file on this PC.')),
       (err) => toast.error(err.message),
     );
-  const reveal = () => desktopExcel.reveal(path).then((p) => p && toast.error(p));
+  const reveal = () => desktopExcel.reveal(path).then(gone);
   const { name, sheet, problem, syncedAt } = entry.excel;
   const unlink = () =>
     unlinkExcel(entry.id)
@@ -247,7 +272,7 @@ function PcBar({ entry }) {
       {here && <IconButton tip size={16} icon={RefreshCw} label="Check the file now" onClick={() => check()} />}
       <CopyLink entry={entry} path={path} />
       {path && (
-        <Button size="sm" variant="ghost" icon={ExternalLink} className="excel-bar__copy" onClick={() => openInExcel(path).then((p) => p && toast.error(p))}>
+        <Button size="sm" variant="ghost" icon={ExternalLink} className="excel-bar__copy" onClick={() => openInExcel(path).then(gone)}>
           Open in Excel
         </Button>
       )}
