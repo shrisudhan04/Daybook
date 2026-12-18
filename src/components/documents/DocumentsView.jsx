@@ -119,20 +119,30 @@ function MoveDialog({ folders, from, count, onMove, onClose }) {
   const [chosen, setChosen] = useState(null);
   const tree = useMemo(() => {
     const out = [];
-    const walk = (parentId, depth, trail) =>
+    const walk = (parentId, depth, trail, above) =>
       folders
         .filter((f) => (f.parentId || null) === parentId)
         .sort(byName)
         .forEach((f) => {
           const path = [...trail, f.title];
-          out.push({ folder: f, depth, path: path.join(' › ') });
-          walk(f.id, depth + 1, path);
+          const kids = folders.filter((x) => x.parentId === f.id).length;
+          out.push({ folder: f, depth, path: path.join(' › '), above, kids });
+          walk(f.id, depth + 1, path, [...above, f.id]);
         });
-    walk(null, 0, []);
+    walk(null, 0, [], []);
     return out;
   }, [folders]);
+  // Folders fold like a computer's folder tree; the way to the folder the files are in now starts open.
+  const [unfolded, setUnfolded] = useState(() => new Set(tree.find((t) => t.folder.id === from)?.above || []));
+  const toggle = (id) =>
+    setUnfolded((was) => {
+      const next = new Set(was);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const q = query.trim().toLowerCase();
-  const shown = q ? tree.filter((t) => t.folder.title.toLowerCase().includes(q)) : tree;
+  const shown = q ? tree.filter((t) => t.folder.title.toLowerCase().includes(q)) : tree.filter((t) => t.above.every((id) => unfolded.has(id)));
   return (
     <Modal
       title={`Move ${plural(count, 'file')}`}
@@ -153,17 +163,32 @@ function MoveDialog({ folders, from, count, onMove, onClose }) {
         </label>
         {shown.length ? (
           <ul className="docs-pick__list" role="radiogroup" aria-label="Folders">
-            {shown.map(({ folder, depth, path }) => {
+            {shown.map(({ folder, depth, path, kids }) => {
               const isHere = folder.id === from;
+              const open = unfolded.has(folder.id);
               return (
-                <li key={folder.id}>
-                  <label className={cx('docs-pick__row', 'docs-move__row', isHere && 'is-listed', chosen?.id === folder.id && 'is-chosen')} style={q ? undefined : { paddingLeft: `calc(var(--space-1) + ${depth * 1.25}rem)` }}>
+                <li key={folder.id} className="docs-move__item" style={q ? undefined : { paddingLeft: `${depth * 1.25}rem` }}>
+                  {!q && (
+                    <button
+                      type="button"
+                      className={cx('docs-move__fold', open && 'is-open')}
+                      disabled={!kids}
+                      aria-expanded={kids ? open : undefined}
+                      aria-label={kids ? `${open ? 'Fold' : 'Open'} ${folder.title}` : undefined}
+                      tabIndex={kids ? 0 : -1}
+                      onClick={() => toggle(folder.id)}
+                    >
+                      {kids > 0 && <ChevronRight size={15} aria-hidden />}
+                    </button>
+                  )}
+                  <label className={cx('docs-pick__row', 'docs-move__row', isHere && 'is-listed', chosen?.id === folder.id && 'is-chosen')}>
                     <input type="radio" name="move-to" checked={chosen?.id === folder.id} disabled={isHere} onChange={() => setChosen(folder)} />
                     <Folder size={18} aria-hidden />
                     <span className="docs-row__text">
                       <span className="docs-row__name">{folder.title}</span>
                       {(isHere || q) && <span className="docs-row__meta">{isHere ? 'They are in this folder now' : path}</span>}
                     </span>
+                    {!q && kids > 0 && !open && <span className="docs-move__kids">{plural(kids, 'folder')}</span>}
                   </label>
                 </li>
               );

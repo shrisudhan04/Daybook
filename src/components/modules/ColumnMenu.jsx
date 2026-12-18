@@ -8,6 +8,7 @@ import { Field } from '../ui/Field';
 import { Modal } from '../ui/Modal';
 import { Popup } from '../ui/Popup';
 import { Select } from '../ui/Select';
+import { MenuIcon } from '../ui/MenuIcon';
 
 const MOST_SHOWN = 300;
 const NO_CONDITION = 'none';
@@ -93,18 +94,18 @@ function SortFilterPanel({ table, column, view, onChange, onClose }) {
     <form className="column-menu" onSubmit={apply}>
       <div className="column-menu__group">
         <button type="button" className="option row-menu__item" aria-pressed={sorted === 'asc'} onClick={() => sortBy('asc')}>
-          <ArrowDownAZ size={16} aria-hidden /> <span className="option__label">{up}</span>
+          <MenuIcon icon={ArrowDownAZ} tone="teal" /> <span className="option__label">{up}</span>
           {sorted === 'asc' && <Check size={14} aria-hidden />}
         </button>
         <button type="button" className="option row-menu__item" aria-pressed={sorted === 'desc'} onClick={() => sortBy('desc')}>
-          <ArrowUpZA size={16} aria-hidden /> <span className="option__label">{down}</span>
+          <MenuIcon icon={ArrowUpZA} tone="teal" /> <span className="option__label">{down}</span>
           {sorted === 'desc' && <Check size={14} aria-hidden />}
         </button>
         <button type="button" className="option row-menu__item" disabled={!sort} onClick={() => sortBy(null)}>
-          <ListRestart size={16} aria-hidden /> <span className="option__label">Back to your own order</span>
+          <MenuIcon icon={ListRestart} tone="blue" /> <span className="option__label">Back to your own order</span>
         </button>
         <button type="button" className="option row-menu__item" disabled={!filter} onClick={() => filterBy(null)}>
-          <FilterX size={16} aria-hidden /> <span className="option__label">Clear this filter</span>
+          <MenuIcon icon={FilterX} tone="red" /> <span className="option__label">Clear this filter</span>
         </button>
       </div>
 

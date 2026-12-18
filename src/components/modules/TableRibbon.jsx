@@ -15,6 +15,8 @@ import {
 import { addColumns, addRows } from '../../utils/tableEdits';
 import { isSection } from '../../utils/tables';
 
+const PHONE = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches;
+
 const TABS = [
   { id: 'start', label: 'Start', icon: Sparkles, tone: 'blue' },
   { id: 'insert', label: 'Insert', icon: Plus, tone: 'green' },
@@ -189,10 +191,12 @@ function Labeled({ icon: Icon, label, on, disabled, onClick }) {
 export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, filtered, onClearFilters, onFilter, onFind, onColumns, onImport, onHeading, onSheet, full, onFull }) {
   const { table } = entry;
   const [tab, setTab] = useState(() => localStorage.getItem('ribbon-tab') || 'start');
-  const [folded, setFolded] = useState(() => localStorage.getItem('ribbon-folded') === '1');
+  // Folded or open is kept apart for phones, where the ribbon starts folded so the table has the room.
+  const foldKey = PHONE() ? 'ribbon-folded-phone' : 'ribbon-folded';
+  const [folded, setFolded] = useState(() => (localStorage.getItem(foldKey) ?? (PHONE() ? '1' : '0')) === '1');
   const fold = (v) => {
     setFolded(v);
-    localStorage.setItem('ribbon-folded', v ? '1' : '0');
+    localStorage.setItem(foldKey, v ? '1' : '0');
   };
   const choose = (id) => {
     setTab(id);
@@ -250,7 +254,7 @@ export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, f
         <span className="ribbon__spacer" />
         <button type="button" className="ribbon__fold" onMouseDown={keep} onClick={() => fold(!folded)} aria-expanded={!folded}>
           {folded ? <ChevronDown size={14} aria-hidden /> : <ChevronUp size={14} aria-hidden />}
-          {folded ? 'Show tools' : 'Fold'}
+          <span className="ribbon__fold-label">{folded ? 'Show tools' : 'Fold'}</span>
         </button>
       </div>
 
@@ -473,7 +477,7 @@ export function FormulaBar({ table, rows, pick, onSave }) {
       <div className="fx-bar is-idle" data-keeps-selection>
         <span className="fx-bar__name">—</span>
         <span className="fx-bar__fx">fx</span>
-        <span className="fx-bar__hint">Click a cell to select it. Drag or Shift-click for more; right-click for actions.</span>
+        <span className="fx-bar__hint">{PHONE() ? 'Tap a cell to select it.' : 'Click a cell to select it. Drag or Shift-click for more; right-click for actions.'}</span>
       </div>
     );
   }

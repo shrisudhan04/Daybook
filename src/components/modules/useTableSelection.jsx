@@ -24,6 +24,7 @@ import {
 import { editTable } from '../../services/moduleService';
 import { allHave, pasteStyle, styleCells } from '../../utils/cellStyle';
 import { storeImages, withImages } from '../../services/cellImageService';
+import { MenuIcon } from '../ui/MenuIcon';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const mod = (e) => e.ctrlKey || e.metaKey;
@@ -564,7 +565,7 @@ function CellMenu({ at, quick, title, items, onClose }) {
               className={cx('cell-menu__item', x.danger && 'is-danger')}
               onClick={pickThen(x.onClick)}
             >
-              <x.icon size={15} aria-hidden />
+              <MenuIcon icon={x.icon} label={x.label} danger={x.danger} tone={x.tone} />
               <span>{x.label}</span>
               {x.keys && <span className="cell-menu__keys">{x.keys}</span>}
             </button>

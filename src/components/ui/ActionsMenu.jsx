@@ -3,6 +3,7 @@ import { MoreHorizontal } from 'lucide-react';
 import { IconButton } from './Button';
 import { Popup } from './Popup';
 import { cx } from '../../utils/cx';
+import { MenuIcon } from './MenuIcon';
 
 /**
  * One "…" menu of actions in place of a row of icon buttons in a header.
@@ -45,7 +46,7 @@ export function ActionsMenu({ items, label = 'Actions', className }) {
                   x.onClick();
                 }}
               >
-                {x.icon && <x.icon size={14} aria-hidden />}
+                <MenuIcon icon={x.icon} label={x.label} danger={x.danger} tone={x.tone} />
                 <span className="option__label">{x.label}</span>
               </button>
             ),

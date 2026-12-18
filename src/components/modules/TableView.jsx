@@ -33,6 +33,7 @@ import { FindReplace } from './FindReplace';
 import { ImportDialog } from './ImportDialog';
 import { RenameDialog } from './ModuleDialogs';
 import { StatusBar } from './StatusBar';
+import { MenuIcon } from '../ui/MenuIcon';
 
 const PAGE = 150; // rows shown at a time
 const LONG_TEXT = 80;
@@ -175,7 +176,7 @@ export function RowMenu({ label, items }) {
                 onClick();
               }}
             >
-              <Icon size={14} aria-hidden />
+              <MenuIcon icon={Icon} label={text} danger={danger} />
               <span className="option__label">{text}</span>
             </button>
           ))}
