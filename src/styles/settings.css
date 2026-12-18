@@ -571,3 +571,18 @@
     animation: none;
   }
 }
+/* In the pop-up the button sits under the email box, full width. */
+.sign-in-pop .sign-in-form .field__row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+.sign-in-pop .sign-in-form .field__row .input {
+  flex: none;
+  width: 100%;
+}
+.sign-in-pop .sign-in-form .field__row .btn {
+  width: 100%;
+  justify-content: center;
+  height: 42px;
+}
