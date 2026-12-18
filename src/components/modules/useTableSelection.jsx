@@ -78,7 +78,16 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
     c0: sel.kind === 'rows' ? 0 : clamp(Math.min(sel.a[1], sel.f[1]), 0, lastCol),
     c1: sel.kind === 'rows' ? lastCol : clamp(Math.max(sel.a[1], sel.f[1]), 0, lastCol),
   };
-  const picked = rect && rows.length ? { rows: rows.slice(rect.r0, rect.r1 + 1).map((r) => r.id), cols: columns.slice(rect.c0, rect.c1 + 1).map((c) => c.id) } : null;
+  // Columns picked one by one with Ctrl+click on their names (sel.cols): they need not sit side by side.
+  const colPicks = sel?.kind === 'cols' && sel.cols?.length ? new Set(sel.cols.filter((c) => c <= lastCol)) : null;
+  const inCols = (c) => (colPicks ? colPicks.has(c) : !!rect && c >= rect.c0 && c <= rect.c1);
+  const picked =
+    rect && rows.length
+      ? {
+          rows: rows.slice(rect.r0, rect.r1 + 1).map((r) => r.id),
+          cols: colPicks ? columns.filter((_, i) => colPicks.has(i)).map((c) => c.id) : columns.slice(rect.c0, rect.c1 + 1).map((c) => c.id),
+        }
+      : null;
   pickedRef.current = picked;
   const active = sel && rows.length ? [clamp(sel.a[0], 0, lastRow), clamp(sel.a[1], 0, lastCol)] : null;
 
@@ -303,7 +312,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
     if (!sel) return;
     const base = extend ? sel.f : sel.a;
     const next = [clamp(base[0] + dr, 0, lastRow), shownCol(clamp(base[1] + dc, 0, lastCol), dc < 0 ? -1 : 1)];
-    setSel(extend ? { ...sel, f: next, kind: sel.kind === 'cells' ? 'cells' : sel.kind } : { a: next, f: next, kind: 'cells' });
+    setSel(extend ? { ...sel, f: next, cols: undefined, kind: sel.kind === 'cells' ? 'cells' : sel.kind } : { a: next, f: next, kind: 'cells' });
     requestAnimationFrame(() => grid.current?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
   };
 
@@ -343,7 +352,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
 
   /** Props for a cell's <td>. */
   const cellProps = (r, c) => {
-    const isSel = !!rect && r >= rect.r0 && r <= rect.r1 && c >= rect.c0 && c <= rect.c1;
+    const isSel = !!rect && r >= rect.r0 && r <= rect.r1 && inCols(c);
     const isActive = !!active && active[0] === r && active[1] === c;
     const timer = { t: null };
     return {
@@ -441,14 +450,23 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
     },
   });
 
-  /** Props for a column's name in the header: selects the whole column. */
+  /** Props for a column's name in the header: selects the whole column; Ctrl+click adds or takes away one more. */
   const colHeadProps = (c) => ({
-    className: cx('mtable__pick', sel?.kind === 'cols' && rect && c >= rect.c0 && c <= rect.c1 && 'is-sel'),
+    className: cx('mtable__pick', sel?.kind === 'cols' && rect && inCols(c) && 'is-sel'),
     onPointerDown: (e) => {
-      if (e.button === 2 && sel?.kind === 'cols' && c >= rect.c0 && c <= rect.c1) return;
+      if (e.button === 2 && sel?.kind === 'cols' && inCols(c)) return;
+      if (e.button !== 0 && e.button !== 2) return;
       e.preventDefault();
       focusGrid();
-      if (e.shiftKey && sel) setSel({ ...sel, f: [sel.f[0], c], kind: 'cols' });
+      if ((e.ctrlKey || e.metaKey) && e.button === 0 && sel?.kind === 'cols') {
+        const now = new Set(colPicks || Array.from({ length: rect.c1 - rect.c0 + 1 }, (_, i) => rect.c0 + i));
+        if (now.has(c)) {
+          if (now.size === 1) return;
+          now.delete(c);
+        } else now.add(c);
+        const at = now.has(c) ? c : Math.min(...now);
+        setSel({ a: [0, at], f: [lastRow, at], kind: 'cols', cols: [...now].sort((x, y) => x - y) });
+      } else if (e.shiftKey && sel) setSel({ ...sel, f: [sel.f[0], c], cols: undefined, kind: 'cols' });
       else setSel({ a: [0, c], f: [lastRow, c], kind: 'cols' });
     },
     onContextMenu: (e) => {
@@ -514,7 +532,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
             '-',
             merged
               ? { icon: TableCellsSplit, label: 'Unmerge cells', onClick: unmerge }
-              : { icon: TableCellsMerge, label: 'Merge cells', disabled: !many || allHeadings, onClick: merge },
+              : { icon: TableCellsMerge, label: 'Merge cells', disabled: !many || allHeadings || !!colPicks, onClick: merge },
             allHeadings
               ? { icon: Heading, label: pickedRows.length > 1 ? 'Turn back into rows' : 'Turn back into a row', onClick: toRow }
               : { icon: Heading, label: pickedRows.length > 1 ? 'Turn into headings' : 'Turn into heading', onClick: toHeading },
@@ -547,7 +565,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
   /** What sits in a cell's corner: the fill handle on the selection's last cell, then Excel's fill options button. */
   const corner = (r, c) => {
     if (lastFill && !fill && lastFill.at[0] === r && lastFill.at[1] === c) return <FillOptions mode={lastFill.mode} onPick={refill} />;
-    if (!rect || fill || r !== rect.r1 || c !== rect.c1) return null;
+    if (!rect || fill || colPicks || r !== rect.r1 || c !== rect.c1) return null;
     return (
       <span
         className="fill-handle"

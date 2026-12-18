@@ -861,7 +861,15 @@ export function FormulaBar({ table, rows, pick, onSave }) {
   const r0 = rows.findIndex((x) => x.id === sel.rows[0]);
   const c0 = table.columns.findIndex((x) => x.id === sel.cols[0]);
   const many = sel.rows.length > 1 || sel.cols.length > 1;
-  const label = many ? `${name(r0, c0)}:${name(r0 + sel.rows.length - 1, c0 + sel.cols.length - 1)}` : name(active[0], active[1]);
+  // Columns picked apart (Ctrl+click on their names) each get their own range: A1:A5, C1:C5.
+  const colAt = sel.cols.map((id) => table.columns.findIndex((x) => x.id === id));
+  const apart = colAt.some((c, i) => i > 0 && c !== colAt[i - 1] + 1);
+  const r1 = r0 + sel.rows.length - 1;
+  const label = apart
+    ? colAt.map((c) => `${name(r0, c)}:${name(r1, c)}`).join(', ')
+    : many
+      ? `${name(r0, c0)}:${name(r1, c0 + sel.cols.length - 1)}`
+      : name(active[0], active[1]);
   const shown = editable ? value : col.type === 'status' ? col.options.find((o) => o.id === raw)?.label || '' : raw;
   return (
     <div className={cx('fx-bar', typingFormula && 'is-formula')} data-keeps-selection>
