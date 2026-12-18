@@ -1339,7 +1339,10 @@ a.card:hover {
 /* Home */
 .hero {
   position: relative;
-  overflow: hidden;
+  /* Clipped sideways only, so the search suggestions can open over the sections below. */
+  overflow-x: clip;
+  overflow-y: visible;
+  z-index: 2;
   margin: -36px -40px 34px;
   padding: 64px 40px 52px;
   border-bottom: 1px solid var(--border);
