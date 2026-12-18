@@ -44,7 +44,14 @@ const email = ({ preheader, title, lead }) => `<!doctype html>
                 </td>
               </tr>
             </table>
-            <p style="margin:24px 0 0;font-size:14px;line-height:1.6;color:${C.text2};">Type it in the sign-in box in Onedesk. It works for a short time and only once.</p>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:22px auto 0;">
+              <tr>
+                <td align="center" style="border-radius:10px;background:${C.accent};">
+                  <a href="${SITE}/#signin={{ .Token }}&email={{ .Email }}" style="display:inline-block;padding:12px 26px;font-family:${UI};font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">Sign in to Onedesk</a>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:22px 0 0;font-size:14px;line-height:1.6;color:${C.text2};">The button signs you in on the web. In the Windows or Android app, type the code in the sign-in box instead; double-click or long-press the code to copy it. It works for a short time and only once.</p>
             <p style="margin:12px 0 0;font-size:14px;line-height:1.6;color:${C.text3};">Didn't ask for this? Someone may have typed your email by mistake. You can ignore this email; nobody can sign in without the code.</p>
           </td>
         </tr>

@@ -1,15 +1,31 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { sendSignInCode, verifySignInCode } from '../../sync/supabase';
 
-/** Sign-in by emailed code: an email, then the code from the email. `onSignedIn` runs once the code is right. */
-export function SignInForm({ onSignedIn, autoFocus = false }) {
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [sentTo, setSentTo] = useState(null);
-  const [busy, setBusy] = useState(false);
+/**
+ * Sign-in by emailed code: an email, then the code from the email. `onSignedIn` runs once the code is right.
+ * `link` ({ email, code }, from the email's Sign in button) fills both in and signs in straight away.
+ */
+export function SignInForm({ onSignedIn, autoFocus = false, link = null }) {
+  const [email, setEmail] = useState(link?.email || '');
+  const [code, setCode] = useState(link?.code || '');
+  const [sentTo, setSentTo] = useState(link?.email || null);
+  const [busy, setBusy] = useState(!!link);
   const [error, setError] = useState('');
+  const tried = useRef(false);
+
+  useEffect(() => {
+    if (!link || tried.current) return;
+    tried.current = true;
+    verifySignInCode(link.email, link.code)
+      .then(() => {
+        setSentTo(null);
+        onSignedIn?.();
+      })
+      .catch(() => setError('This sign-in link has expired or was already used. Ask for a new code.'))
+      .finally(() => setBusy(false));
+  }, [link, onSignedIn]);
 
   const run = (fn) => async (e) => {
     e?.preventDefault();

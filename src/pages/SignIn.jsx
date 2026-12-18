@@ -4,7 +4,7 @@ import { SignInForm } from '../components/sync/SignInForm';
 import { Modal } from '../components/ui/Modal';
 import { platform } from '../platform/alerts';
 import { RELEASES_PAGE } from '../platform/updates';
-import { MANUAL_URL, LEGAL_PAGES, SITE_URL } from '../utils/links';
+import { MANUAL_URL, LEGAL_PAGES, SITE_URL, takeSignInLink } from '../utils/links';
 
 const FEATURES = [
   { icon: ListTodo, title: 'Tasks', text: 'Type a task in one line: the day, time and priority are read from it.' },
@@ -20,7 +20,9 @@ const FEATURES = [
  * pop-up. After sign-in the person's own data comes down from their account; nobody else's is ever shown.
  */
 export default function SignIn() {
-  const [open, setOpen] = useState(false);
+  // Opened from the Sign in button in the code email: sign in at once.
+  const [link] = useState(takeSignInLink);
+  const [open, setOpen] = useState(!!link);
   const web = platform === 'web';
   const icon = `${import.meta.env.BASE_URL}icon-192.png`;
 
@@ -91,7 +93,7 @@ export default function SignIn() {
           <img className="sign-in__logo" src={icon} alt="" width="48" height="48" />
           <h2 className="sign-in__title">Sign in to Onedesk</h2>
           <p className="sign-in__lead">Enter your email to see your own tasks, notes and plans.</p>
-          <SignInForm autoFocus />
+          <SignInForm autoFocus link={link} />
           <p className="hint sign-in__note">Use the same email on your phone and computer. A new email makes a new account.</p>
           {/* Last, so the email box gets the focus first; it sits in the corner. */}
           <button type="button" className="icon-btn sign-in-pop__close" aria-label="Close" onClick={() => setOpen(false)}>
