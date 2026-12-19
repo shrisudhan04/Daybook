@@ -154,6 +154,8 @@ export async function buyPremium(planId, coupon = null) {
       description: `Onedesk Premium, ${planId === 'yearly' ? 'yearly' : 'monthly'}`,
       prefill: { email: user?.email || '' },
       theme: { color: '#2f55d4' },
+      // In the Android app: show the UPI apps (GPay, PhonePe, Paytm…); android/…/PaymentLinks.java opens them.
+      ...(platform === 'android' ? { webview_intent: true } : {}),
       handler: async (paid) => {
         try {
           await call({ action: 'verify', ...paid });
@@ -187,6 +189,8 @@ export async function buyOnce(planId, coupon = null) {
       description: `Onedesk Premium for a ${planId === 'yearly' ? 'year' : 'month'}, paid once`,
       prefill: { email: user?.email || '' },
       theme: { color: '#2f55d4' },
+      // In the Android app: show the UPI apps (GPay, PhonePe, Paytm…); android/…/PaymentLinks.java opens them.
+      ...(platform === 'android' ? { webview_intent: true } : {}),
       handler: async (paid) => {
         try {
           await call({ action: 'verify_order', ...paid });

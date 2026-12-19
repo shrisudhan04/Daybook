@@ -43,6 +43,12 @@ public class UpdatePlugin extends Plugin {
         if (old != null) for (File f : old) f.delete();
     }
 
+    /** Payment apps (UPI) asked for by the Razorpay checkout open on the phone; see PaymentLinks. */
+    @Override
+    public Boolean shouldOverrideLoad(Uri url) {
+        return PaymentLinks.open(getContext(), url);
+    }
+
     private File updatesDir() {
         return new File(getContext().getCacheDir(), "updates");
     }
