@@ -6,7 +6,7 @@
 //   { action: 'block', user_id, reason } / { action: 'unblock', user_id }
 //   { action: 'delete_account', user_id }               → cancels any subscription, deletes the files and the account
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { admin, cors, env, json, razorpay } from '../_shared/razorpay.ts';
+import { admin, cors, env, json, razorpay, ours } from '../_shared/razorpay.ts';
 
 const BUCKET = 'onedesk-files';
 
@@ -48,7 +48,7 @@ async function allSubscriptions() {
   const out: Record<string, any>[] = [];
   for (let skip = 0; ; skip += 100) {
     const page = await razorpay(`/subscriptions?count=100&skip=${skip}`);
-    out.push(...(page.items ?? []).filter((s: any) => s.notes?.user_id));
+    out.push(...(page.items ?? []).filter((s: any) => s.notes?.user_id && ours(s.notes)));
     if (!page.items || page.items.length < 100) return out;
   }
 }

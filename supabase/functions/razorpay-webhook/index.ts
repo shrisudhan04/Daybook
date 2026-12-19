@@ -1,6 +1,6 @@
 // Razorpay calls this when a subscription changes: paid, renewed, retrying, cancelled or finished. Deployed with
 // --no-verify-jwt (Razorpay has no Supabase token); instead every call must carry Razorpay's signature.
-import { admin, cors, env, hmacHex, json, razorpay, recordSubscription, sameText } from '../_shared/razorpay.ts';
+import { admin, cors, env, hmacHex, json, razorpay, recordSubscription, sameText, APP, ours } from '../_shared/razorpay.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -15,7 +15,7 @@ Deno.serve(async (req) => {
   if (event.event === 'order.paid') {
     const order = event?.payload?.order?.entity;
     const payment = event?.payload?.payment?.entity;
-    if (!order?.id || order.notes?.kind !== 'once') return json({ ignored: 'order not from Onedesk' });
+    if (!order?.id || order.notes?.kind !== 'once' || !ours(order.notes)) return json({ ignored: `order not from ${APP}` });
     try {
       const db = admin();
       if (payment?.id)
@@ -40,6 +40,7 @@ Deno.serve(async (req) => {
 
   const sub = event?.payload?.subscription?.entity;
   if (!sub?.id || !String(event.event).startsWith('subscription.')) return json({ ignored: event?.event ?? 'unknown' });
+  if (!ours(sub.notes)) return json({ ignored: `subscription not from ${APP}` });
   // Only these change premium; others (created, authenticated, updated) leave it as it is.
   const status = ({
     'subscription.activated': 'active',

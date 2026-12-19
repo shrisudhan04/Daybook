@@ -5,7 +5,7 @@
 //   { action: 'order', plan, coupon? } → { order_id, key_id, amount, currency }  (pay once: a month or a year, no renewal)
 //   { action: 'verify_order', razorpay_order_id, razorpay_payment_id, razorpay_signature } → { until }
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { admin, cors, env, hmacHex, json, razorpay, recordSubscription, sameText } from '../_shared/razorpay.ts';
+import { admin, cors, env, hmacHex, json, razorpay, recordSubscription, sameText, APP } from '../_shared/razorpay.ts';
 
 const PERIOD = { monthly: { period: 'monthly', count: 120 }, yearly: { period: 'yearly', count: 10 } } as const;
 
@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
         plan_id: planId,
         total_count: PERIOD[id].count,
         customer_notify: 1,
-        notes: { user_id: user.id, plan: id, email: user.email ?? '', coupon: coupon ?? '' },
+        notes: { app: APP, user_id: user.id, plan: id, email: user.email ?? '', coupon: coupon ?? '' },
       });
       const { error } = await db.from('onedesk_premium').upsert({
         user_id: user.id,
@@ -145,7 +145,7 @@ Deno.serve(async (req) => {
         amount: priced.amount,
         currency: plan.currency,
         receipt: `od-${user.id.slice(0, 8)}-${Date.now()}`,
-        notes: { user_id: user.id, plan: id, email: user.email ?? '', coupon: priced.coupon ?? '', kind: 'once' },
+        notes: { app: APP, user_id: user.id, plan: id, email: user.email ?? '', coupon: priced.coupon ?? '', kind: 'once' },
       });
       const { error } = await db.from('onedesk_orders').insert({ id: order.id, user_id: user.id, plan: id, amount: priced.amount, coupon: priced.coupon });
       if (error) throw new Error(error.message);

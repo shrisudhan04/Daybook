@@ -3,6 +3,14 @@
 // RAZORPAY_WEBHOOK_SECRET. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are given to every function by Supabase.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+/**
+ * The app these functions belong to. One Razorpay account takes payments for more than one app, and every webhook
+ * gets every app's events, so each payment carries its app in its notes. Payments from before this have none:
+ * they are Onedesk's.
+ */
+export const APP = 'onedesk';
+export const ours = (notes?: Record<string, string> | null) => (notes?.app ? notes.app === APP : APP === 'onedesk');
+
 export const env = (name: string) => {
   const value = Deno.env.get(name);
   if (!value) throw new Error(`The ${name} secret is not set on the Supabase project.`);
