@@ -83,6 +83,24 @@ describe('new passwords', () => {
 
   it('too many tries asks to wait', () => {
     expect(isRateLimit({ message: 'For security purposes, you can only request this after 40 seconds.' })).toBe(true);
-    expect(friendlyAuthError('email rate limit exceeded')).toMatch(/Wait a minute/);
+    expect(friendlyAuthError('too many requests')).toMatch(/Wait a minute/);
+  });
+});
+
+describe('waiting before a new code', () => {
+  it('a code sent moments ago: says so, waits as long as the server asks, and offers to type that code', async () => {
+    const { codeAlreadySent, waitSeconds } = await import('../src/sync/authErrors');
+    const perEmail = { message: 'For security purposes, you can only request this after 42 seconds.' };
+    expect(friendlyAuthError(perEmail)).toMatch(/less than a minute ago/);
+    expect(waitSeconds(perEmail)).toBe(42);
+    expect(codeAlreadySent(perEmail)).toBe(true);
+  });
+
+  it('the hourly limit for all sign-in emails points to the password', async () => {
+    const { codeAlreadySent, waitSeconds } = await import('../src/sync/authErrors');
+    const hourly = { message: 'email rate limit exceeded' };
+    expect(friendlyAuthError(hourly)).toMatch(/this hour.*password/);
+    expect(waitSeconds(hourly)).toBe(60);
+    expect(codeAlreadySent(hourly)).toBe(false);
   });
 });

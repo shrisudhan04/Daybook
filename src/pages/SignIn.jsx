@@ -3,7 +3,7 @@ import { platform } from '../platform/alerts';
 import { RELEASES_PAGE } from '../platform/updates';
 import { MANUAL_URL, LEGAL_PAGES, SITE_URL, takeSignInLink } from '../utils/links';
 import { sendCode, signInWithPassword, verifyCodeAndSetPassword, verifySignInCode } from '../sync/supabase';
-import { friendlyAuthError, isRateLimit, lastEmail, rememberEmail } from '../sync/authErrors';
+import { codeAlreadySent, friendlyAuthError, isRateLimit, lastEmail, rememberEmail, waitSeconds } from '../sync/authErrors';
 import { PasswordStrength, passwordProblem } from '../components/sync/PasswordStrength';
 
 const COPY = {
@@ -39,6 +39,7 @@ export default function SignIn() {
   const [waitUntil, setWaitUntil] = useState(0);
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(Date.now());
+  const [hasCode, setHasCode] = useState(false); // a code went out moments ago: it can be typed in
   const tried = useRef(false);
 
   const copy = COPY[view];
@@ -68,6 +69,7 @@ export default function SignIn() {
 
   const switchTo = (next) => {
     setView(next);
+    setHasCode(false);
     setError('');
     setNotice('');
     setPasswordText('');
@@ -78,9 +80,10 @@ export default function SignIn() {
   const fail = (problem) => {
     setError(friendlyAuthError(problem));
     if (isRateLimit(problem)) {
-      setWaitUntil(Date.now() + WAIT_SECONDS * 1000);
+      setWaitUntil(Date.now() + waitSeconds(problem) * 1000);
       setNow(Date.now());
     }
+    setHasCode(codeAlreadySent(problem));
   };
 
   const emailCode = async (address, from) => {
@@ -263,6 +266,18 @@ export default function SignIn() {
         )}
 
         <div className="auth-links">
+          {hasCode && (view === 'code' || choosing) && (
+            <button
+              type="button"
+              onClick={() => {
+                setPending({ from: view, password: choosing ? password : '' });
+                setResendAt(waitUntil);
+                switchTo('enter');
+              }}
+            >
+              Enter the code I got
+            </button>
+          )}
           {view === 'signin' && (
             <>
               <button type="button" onClick={() => switchTo('code')}>
