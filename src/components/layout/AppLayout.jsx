@@ -156,7 +156,7 @@ export function AppLayout() {
             <span>{isDark ? 'Light theme' : 'Dark theme'}</span>
           </button>
           {settings.theme === 'system' && <p className="sidebar__hint">Following your system theme</p>}
-          {sync.user && <SidebarAccount email={sync.user.email} premium={premium} closed={closed} onSignOut={() => setSigningOut(true)} />}
+          {sync.user && <SidebarAccount email={sync.user.email} displayName={settings.name} premium={premium} closed={closed} onSignOut={() => setSigningOut(true)} />}
           {signingOut && <SignOutDialogs onClose={() => setSigningOut(false)} />}
         </div>
       </aside>

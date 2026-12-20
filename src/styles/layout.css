@@ -173,6 +173,7 @@
 
 /* Who is signed in, with their plan; the phone icon beside it downloads the Android app. */
 .sidebar-account {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -225,7 +226,9 @@
   white-space: nowrap;
 }
 
+/* A long name shortens with "…"; the plan always shows. */
 .sidebar-account__text strong {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: 600;
@@ -233,6 +236,10 @@
 
 .sidebar-account__text > span {
   color: var(--text-3);
+}
+
+.sidebar-account__text > span {
+  flex: none;
 }
 
 .sidebar-account__plan.is-premium {

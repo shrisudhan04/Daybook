@@ -36,13 +36,14 @@ const planOf = (p) => (p.admin ? 'Admin' : p.premium ? (p.status === 'trial' ? '
  * The bottom of the menu: who is signed in and their plan, opening a small account menu (Premium, Settings, Sign out),
  * and beside it a phone icon that downloads the Android app (not shown on the phone itself).
  */
-export function SidebarAccount({ email, premium, closed, onSignOut }) {
+export function SidebarAccount({ email, displayName, premium, closed, onSignOut }) {
   const ref = useRef(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
   const toast = useToast();
-  const name = nameOf(email);
+  // The name set in Settings (as on the dashboard), else one made from the email.
+  const name = displayName?.trim() || nameOf(email);
   const plan = planOf(premium);
 
   const getApp = async () => {
