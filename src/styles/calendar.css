@@ -732,7 +732,7 @@
   .cal-month-layout .agenda {
     position: relative; /* keeps everything inside it, hidden labels too, within its own scroll */
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: minmax(220px, max-content) minmax(0, 1fr);
     grid-auto-flow: row dense;
     align-items: start;
     column-gap: var(--space-5);
@@ -748,15 +748,22 @@
   .cal-month-layout .agenda > .agenda__header {
     grid-column: 1;
     grid-row: 1;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: flex-start;
     position: sticky;
     top: 0;
   }
+  .cal-month-layout .agenda__header h3 {
+    white-space: nowrap;
+  }
+  /* Under Add, lined up with it on the left. */
   .cal-month-layout .agenda > .btn {
     grid-column: 1;
     grid-row: 2;
+    justify-self: start;
+    margin-left: calc(-1 * var(--space-2));
     position: sticky;
-    top: 84px;
+    top: 72px;
   }
   .cal-month-layout .agenda .empty {
     padding: 0;

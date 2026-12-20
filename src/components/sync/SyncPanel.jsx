@@ -1,7 +1,8 @@
 import { useState, useSyncExternalStore } from 'react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { SignInForm } from './SignInForm';
-import { Cloud, CloudOff, LogOut, RefreshCw } from 'lucide-react';
+import { PasswordDialog } from './PasswordDialog';
+import { Cloud, CloudOff, KeyRound, LogOut, RefreshCw } from 'lucide-react';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { Panel } from '../ui/misc';
 import { Button } from '../ui/Button';
@@ -62,6 +63,7 @@ export function SyncPanel() {
   const sync = useSyncState();
   const toast = useToast();
   const [asking, setAsking] = useState(false);
+  const [passwording, setPasswording] = useState(false);
 
   if (!sync.configured) {
     return (
@@ -100,6 +102,9 @@ export function SyncPanel() {
             <Button size="sm" icon={RefreshCw} onClick={() => syncNow()} disabled={sync.status === 'syncing'}>
               Sync now
             </Button>
+            <Button size="sm" variant="ghost" icon={KeyRound} onClick={() => setPasswording(true)}>
+              Password
+            </Button>
             <Button size="sm" variant="ghost" icon={LogOut} onClick={() => setAsking(true)}>
               Sign out
             </Button>
@@ -110,6 +115,7 @@ export function SyncPanel() {
           this device; sign in again to get it all back.
         </p>
         {asking && <SignOutDialogs onClose={() => setAsking(false)} />}
+        {passwording && <PasswordDialog email={sync.user.email} onClose={() => setPasswording(false)} />}
       </Panel>
     );
   }

@@ -36,6 +36,35 @@ export async function verifySignInCode(email, code) {
   return data.session;
 }
 
+/** Signs in with a password. Accounts made with a code have none until one is set (Settings, or Forgot password). */
+export async function signInWithPassword(email, password) {
+  const { data, error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw new Error(error.message);
+  return data.session;
+}
+
+/** Emails a code; `create` false only works for an email that already has an account. */
+export async function sendCode(email, create = true) {
+  const { error } = await supabase().auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: create } });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Signs in with the emailed code and, when one is given, saves the new password straight after: how a new account
+ * gets its password and how a forgotten one is replaced (Onedesk takes no links from the email, so the code proves it).
+ */
+export async function verifyCodeAndSetPassword(email, code, password) {
+  const session = await verifySignInCode(email, code);
+  if (password) await setPassword(password);
+  return session;
+}
+
+/** Sets or changes the signed-in account's password. */
+export async function setPassword(password) {
+  const { error } = await supabase().auth.updateUser({ password });
+  if (error) throw new Error(error.message);
+}
+
 export async function signOut() {
   await supabase()?.auth.signOut();
 }

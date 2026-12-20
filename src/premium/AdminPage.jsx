@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { Segmented } from '../components/ui/Segmented';
 import { useToast } from '../context/ToastContext';
+import { cx } from '../utils/cx';
 import {
   PREMIUM_FEATURES,
   adminAccount,
@@ -162,11 +163,59 @@ function Overview() {
 
 // ── Accounts ───────────────────────────────────────────────────────────────────
 
+/** Premium the admin gave (not paid for): the only kind the list's Remove takes away. */
+const given = (a) => premiumNow(a) && a.status === 'granted';
+
 function Accounts() {
+  const toast = useToast();
   const [accounts, reload] = useLoad(adminAccounts);
   const [find, setFind] = useState('');
   const [open, setOpen] = useState(null);
+  const [picked, setPicked] = useState(() => new Set());
+  const [giving, setGiving] = useState(null); // the accounts the Give pop-up is for
+  const [removing, setRemoving] = useState(null);
+  const [busy, setBusy] = useState(false);
   const shown = useMemo(() => (accounts || []).filter((a) => !find || a.email?.toLowerCase().includes(find.toLowerCase())), [accounts, find]);
+
+  const chosen = (accounts || []).filter((a) => picked.has(a.user_id));
+  const canGive = chosen.filter((a) => !premiumNow(a));
+  const canRemove = chosen.filter(given);
+  const allShown = shown.length > 0 && shown.every((a) => picked.has(a.user_id));
+  const pick = (id, on) =>
+    setPicked((now) => {
+      const next = new Set(now);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const pickShown = (on) =>
+    setPicked((now) => {
+      const next = new Set(now);
+      shown.forEach((a) => (on ? next.add(a.user_id) : next.delete(a.user_id)));
+      return next;
+    });
+  const done = () => {
+    setGiving(null);
+    setRemoving(null);
+    setPicked(new Set());
+    reload();
+  };
+
+  const remove = async (list) => {
+    setBusy(true);
+    let failed = 0;
+    for (const a of list) {
+      try {
+        await adminSetPremium(a.user_id, false);
+      } catch {
+        failed += 1;
+      }
+    }
+    setBusy(false);
+    if (failed) toast.error(`Couldn't remove Premium from ${failed} of ${list.length}.`);
+    else toast.success(list.length === 1 ? `Premium removed from ${list[0].email}.` : `Premium removed from ${list.length} accounts.`);
+    done();
+  };
 
   return (
     <Panel title={accounts ? `Accounts (${accounts.length})` : 'Accounts'} icon={ShieldCheck} tone={3}>
@@ -175,9 +224,38 @@ function Accounts() {
         <input type="search" placeholder="Find an email" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find an email" />
       </label>
       {!accounts && <p className="hint">Loading…</p>}
+      {accounts && shown.length > 0 && (
+        <div className={cx('admin__picked', chosen.length > 0 && 'is-on')}>
+          <label className="admin__pick">
+            <input type="checkbox" checked={allShown} onChange={(e) => pickShown(e.target.checked)} aria-label={find ? 'Tick every account shown' : 'Tick every account'} />
+          </label>
+          {chosen.length === 0 ? (
+            <span className="hint">Tick accounts to give or remove Premium for several at once.</span>
+          ) : (
+            <>
+              <strong>{chosen.length} ticked</strong>
+              <Button size="sm" variant="primary" icon={Crown} disabled={!canGive.length || busy} onClick={() => setGiving(canGive)}>
+                Give Premium{canGive.length && canGive.length !== chosen.length ? ` (${canGive.length})` : ''}
+              </Button>
+              <Button size="sm" disabled={!canRemove.length || busy} onClick={() => setRemoving(canRemove)}>
+                Remove Premium{canRemove.length && canRemove.length !== chosen.length ? ` (${canRemove.length})` : ''}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>
+                Clear
+              </Button>
+              {(canGive.length < chosen.length || canRemove.length < chosen.length) && (
+                <span className="hint">Give skips accounts that have Premium now; Remove only takes back Premium you gave, never paid Premium.</span>
+              )}
+            </>
+          )}
+        </div>
+      )}
       <ul className="admin__accounts">
         {shown.map((a) => (
-          <li key={a.user_id}>
+          <li key={a.user_id} className={cx('admin__row', picked.has(a.user_id) && 'is-picked')}>
+            <label className="admin__pick">
+              <input type="checkbox" checked={picked.has(a.user_id)} onChange={(e) => pick(a.user_id, e.target.checked)} aria-label={`Tick ${a.email}`} />
+            </label>
             <button type="button" className="admin__account" onClick={() => setOpen(a)}>
               <span className="admin__who">
                 <strong>{a.email}</strong>
@@ -189,9 +267,49 @@ function Accounts() {
               {a.blocked && <span className="admin__tag admin__tag--danger">Blocked</span>}
               <span className={premiumNow(a) ? 'admin__status is-premium' : 'admin__status'}>{statusText(a)}</span>
             </button>
+            <span className="admin__quick">
+              {!premiumNow(a) && (
+                <Button size="sm" icon={Crown} onClick={() => setGiving([a])} disabled={busy}>
+                  Give Premium
+                </Button>
+              )}
+              {given(a) && (
+                <Button size="sm" variant="ghost" onClick={() => setRemoving([a])} disabled={busy}>
+                  Remove
+                </Button>
+              )}
+            </span>
           </li>
         ))}
       </ul>
+      {accounts && !shown.length && <p className="hint">No account has that email.</p>}
+      {giving && <GiveDialog accounts={giving} onClose={() => setGiving(null)} onGiven={done} />}
+      {removing && (
+        <Modal
+          title={removing.length === 1 ? `Remove Premium from ${removing[0].email}?` : `Remove Premium from ${removing.length} accounts?`}
+          size="sm"
+          onRequestClose={() => setRemoving(null)}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setRemoving(null)}>
+                Cancel
+              </Button>
+              <Button variant="danger" onClick={() => remove(removing)} disabled={busy}>
+                {busy ? 'Removing…' : 'Remove Premium'}
+              </Button>
+            </>
+          }
+        >
+          <p className="hint">Only Premium you gave is taken back. Their notes, tables and everything else stay; the Premium parts lock again.</p>
+          {removing.length > 1 && (
+            <ul className="admin__list">
+              {removing.map((a) => (
+                <li key={a.user_id}>{a.email}</li>
+              ))}
+            </ul>
+          )}
+        </Modal>
+      )}
       {open && (
         <AccountDialog
           account={open}
@@ -550,7 +668,7 @@ const UNTIL = [
   { id: '1y', label: '1 year', months: 12 },
 ];
 
-function GiveDialog({ account, onClose, onGiven }) {
+function GiveDialog({ account, accounts = account ? [account] : [], onClose, onGiven }) {
   const toast = useToast();
   const [until, setUntil] = useState('forever');
   const [busy, setBusy] = useState(false);
@@ -558,18 +676,27 @@ function GiveDialog({ account, onClose, onGiven }) {
     setBusy(true);
     const months = UNTIL.find((u) => u.id === until)?.months;
     const end = months ? new Date(new Date().setMonth(new Date().getMonth() + months)).toISOString() : null;
-    try {
-      await adminSetPremium(account.user_id, true, end);
-      toast.success(`${account.email} has Premium${end ? ` until ${day(end)}` : ''}.`);
-      onGiven();
-    } catch (e) {
-      toast.error(e.message);
-      setBusy(false);
+    let failed = 0;
+    for (const a of accounts) {
+      try {
+        await adminSetPremium(a.user_id, true, end);
+      } catch (e) {
+        failed += 1;
+        if (accounts.length === 1) toast.error(e.message);
+      }
     }
+    if (failed === accounts.length) {
+      if (accounts.length > 1) toast.error("Couldn't give Premium. Try again.");
+      setBusy(false);
+      return;
+    }
+    const who = accounts.length === 1 ? accounts[0].email : `${accounts.length - failed} accounts`;
+    toast.success(`${who} ${accounts.length === 1 ? 'has' : 'have'} Premium${end ? ` until ${day(end)}` : ''}.${failed ? ` ${failed} couldn't be changed.` : ''}`);
+    onGiven();
   };
   return (
     <Modal
-      title={`Give Premium to ${account.email}`}
+      title={accounts.length === 1 ? `Give Premium to ${accounts[0].email}` : `Give Premium to ${accounts.length} accounts`}
       size="sm"
       onRequestClose={onClose}
       footer={
@@ -584,6 +711,13 @@ function GiveDialog({ account, onClose, onGiven }) {
       }
     >
       <p className="hint">Free of charge. It unlocks on their devices the next time Onedesk opens.</p>
+      {accounts.length > 1 && (
+        <ul className="admin__list">
+          {accounts.map((a) => (
+            <li key={a.user_id}>{a.email}</li>
+          ))}
+        </ul>
+      )}
       <div className="admin__until" role="radiogroup" aria-label="How long">
         {UNTIL.map((u) => (
           <label key={u.id}>

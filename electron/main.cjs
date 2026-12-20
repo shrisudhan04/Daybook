@@ -316,6 +316,24 @@ app.whenReady().then(() => {
     addOnFolder: app.isPackaged ? path.join(process.resourcesPath, 'browser-extension') : path.join(ROOT, 'browser-extension'),
     openFolder: (folder) => shell.openPath(folder),
   });
+  // The Android app, saved straight into Downloads: no browser and no GitHub page. Resolves with { file } or { error }.
+  ipcMain.handle('phone-app:download', () =>
+    new Promise((resolve) => {
+      if (!win) return resolve({ error: 'Onedesk is not open.' });
+      const session = win.webContents.session;
+      session.once('will-download', (_event, item) => {
+        const file = path.join(app.getPath('downloads'), 'Onedesk-android.apk');
+        item.setSavePath(file);
+        item.once('done', (_e, state) => {
+          if (state === 'completed') {
+            shell.showItemInFolder(file);
+            resolve({ file });
+          } else resolve({ error: state === 'cancelled' ? 'The download was stopped.' : "The download didn't finish. Check the internet connection and try again." });
+        });
+      });
+      win.webContents.downloadURL('https://github.com/shrisudhan04/Daybook/releases/latest/download/Daybook-android.apk');
+    })
+  );
   ipcMain.handle('alarm:sounds', () => ({
     sounds: ALARM_SOUNDS.map(({ id, title }) => ({ id, title })),
     current: alarmSound(state.alarmSound).id,

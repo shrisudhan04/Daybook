@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Crown, FileSpreadsheet, Sparkles, Ticket, Users } from 'lucide-react';
+import { AlarmClock, CalendarDays, Check, Crown, FileSpreadsheet, KeyRound, LayoutDashboard, ListChecks, MousePointerClick, NotebookPen, RefreshCw, Sparkles, Table2, Ticket, Users } from 'lucide-react';
 import { Modal } from '../components/ui/Modal';
 import { Button } from '../components/ui/Button';
 import { Segmented } from '../components/ui/Segmented';
@@ -7,10 +7,95 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { useToast } from '../context/ToastContext';
 import { cx } from '../utils/cx';
 import { SITE_URL } from '../utils/links';
-import { PREMIUM_FEATURES, buyOnce, buyPremium, checkCoupon, discounted, formatPrice, isUnlocked, loadPlans, redeemCoupon } from './premiumService';
+import { describeButton } from './ButtonLocks';
+import { FREE_FEATURES, PREMIUM_FEATURES, buyOnce, buyPremium, checkCoupon, discounted, formatPrice, isUnlocked, loadPlans, redeemCoupon } from './premiumService';
 import { closeUpgrade, openUpgrade, usePremium, useUpgradeRequest } from './usePremium';
 
 const ICONS = { meetings: Users, tickets: Ticket, excel: FileSpreadsheet };
+const FREE_ICONS = { tasks: ListChecks, calendar: CalendarDays, notes: NotebookPen, modules: Table2, passwords: KeyRound, reminders: AlarmClock, dashboard: LayoutDashboard, sync: RefreshCw };
+
+/**
+ * Everything in Onedesk, in two lists: what needs Premium now (the admin chooses it: features and single buttons)
+ * and what every account has. `asked` is the feature someone just tried to open; it comes first.
+ */
+export function PlanCompare({ asked }) {
+  const premium = usePremium();
+  const locked = Object.keys(PREMIUM_FEATURES).filter((k) => (premium.locked || []).includes(k));
+  const order = asked && locked.includes(asked) ? [asked, ...locked.filter((k) => k !== asked)] : locked;
+  const freeToo = Object.keys(PREMIUM_FEATURES).filter((k) => !locked.includes(k));
+  const buttons = [...(premium.lockedButtons || [])].sort();
+  const askedButton = asked?.startsWith('button:') ? asked.slice(7) : null;
+  return (
+    <div className="plans">
+      <section className="plans__group plans__group--premium" aria-label="In Premium">
+        <h3 className="plans__title">
+          <Crown size={14} aria-hidden /> In Premium
+        </h3>
+        {order.length === 0 && buttons.length === 0 ? (
+          <p className="hint">Nothing needs Premium right now: everything below is free.</p>
+        ) : (
+          <ul className="upgrade__features">
+            {order.map((k) => {
+              const Icon = ICONS[k];
+              return (
+                <li key={k} className={cx(k === asked && 'is-asked')}>
+                  <Icon size={18} aria-hidden />
+                  <span>
+                    <strong>{PREMIUM_FEATURES[k].title}</strong> {PREMIUM_FEATURES[k].text}
+                  </span>
+                </li>
+              );
+            })}
+            {buttons.length > 0 && (
+              <li className={cx(askedButton && 'is-asked')}>
+                <MousePointerClick size={18} aria-hidden />
+                <span>
+                  <strong>{buttons.length === 1 ? 'One more button' : `${buttons.length} more buttons`}</strong> marked with a crown:
+                  <span className="plans__buttons">
+                    {buttons.map((b) => (
+                      <span key={b} className="plans__button">
+                        {describeButton(b)}
+                      </span>
+                    ))}
+                  </span>
+                </span>
+              </li>
+            )}
+          </ul>
+        )}
+      </section>
+      <section className="plans__group" aria-label="Free for everyone">
+        <h3 className="plans__title">
+          <Check size={14} aria-hidden /> Free for everyone
+        </h3>
+        <ul className="plans__free">
+          {FREE_FEATURES.map((f) => {
+            const Icon = FREE_ICONS[f.key];
+            return (
+              <li key={f.key}>
+                <Icon size={15} aria-hidden />
+                <span>
+                  <strong>{f.title}</strong> {f.text}
+                </span>
+              </li>
+            );
+          })}
+          {freeToo.map((k) => {
+            const Icon = ICONS[k];
+            return (
+              <li key={k}>
+                <Icon size={15} aria-hidden />
+                <span>
+                  <strong>{PREMIUM_FEATURES[k].title}</strong> {PREMIUM_FEATURES[k].text}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  );
+}
 
 /** A small "Premium" mark, beside menu items and buttons a free account can't use yet. */
 export function PremiumBadge({ compact = false }) {
@@ -130,9 +215,6 @@ function UpgradeDialog({ feature, onClose }) {
     }
   };
 
-  // Only the features that need Premium now (the admin chooses them), the one asked for first.
-  const locked = Object.keys(PREMIUM_FEATURES).filter((k) => (premium.locked || []).includes(k));
-  const order = feature && locked.includes(feature) ? [feature, ...locked.filter((k) => k !== feature)] : locked;
   return (
     <Modal title="Onedesk Premium" size="md" hideHeader onRequestClose={onClose} className="upgrade">
       <div className="upgrade__head">
@@ -150,19 +232,7 @@ function UpgradeDialog({ feature, onClose }) {
                 : 'Unlock everything Onedesk can do.'}
         </p>
       </div>
-      <ul className="upgrade__features">
-        {order.map((k) => {
-          const Icon = ICONS[k];
-          return (
-            <li key={k} className={cx(k === feature && 'is-asked')}>
-              <Icon size={18} aria-hidden />
-              <span>
-                <strong>{PREMIUM_FEATURES[k].title}</strong> {PREMIUM_FEATURES[k].text}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+      <PlanCompare asked={feature} />
 
       {!plans && !error && <p className="hint">Loading the prices…</p>}
       {plans && plans.length === 0 && <p className="hint">Premium isn't on sale right now.</p>}

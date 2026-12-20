@@ -212,6 +212,38 @@ kbd {
   display: none;
 }
 
+/* A small tooltip under an icon-only button, in the manual's own font. */
+.has-tip {
+  position: relative;
+}
+
+@media (hover: hover) {
+  .has-tip::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 5px 9px;
+    border-radius: var(--radius);
+    background: var(--text);
+    color: var(--bg);
+    font: 550 var(--text-xs) / 1.4 var(--font-ui);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 150ms ease;
+    z-index: 30;
+  }
+
+  .has-tip:hover::after,
+  .has-tip:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
 /* ---------- Search ---------- */
 
 .search {

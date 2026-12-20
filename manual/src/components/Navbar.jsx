@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, Menu, Moon, Search, Sun } from 'lucide-react';
+import { ArrowLeft, Download, Menu, Moon, Search, SquareArrowOutUpRight, Sun } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SearchBar } from './SearchBar';
@@ -20,7 +20,10 @@ function useTheme() {
   return [theme, toggle];
 }
 
-/** Top bar: logo, search (a button that opens it on phones), downloads and the light/dark switch (light by default). */
+/** Onedesk itself, in the browser. */
+const APP_URL = 'https://dailiassist.vercel.app';
+
+/** Top bar: logo, search (a button that opens it on phones), Open Onedesk, downloads and the light/dark switch (light by default). */
 export function Navbar({ onMenu, menuOpen }) {
   const [theme, toggle] = useTheme();
   const [searching, setSearching] = useState(false);
@@ -46,6 +49,9 @@ export function Navbar({ onMenu, menuOpen }) {
         <button type="button" className="icon-btn search-toggle" onClick={() => setSearching(true)} aria-label="Search the manual">
           <Search size={19} />
         </button>
+        <a href={APP_URL} className="icon-btn has-tip" target="_blank" rel="noopener noreferrer" aria-label="Open Onedesk" data-tip="Open Onedesk">
+          <SquareArrowOutUpRight size={18} aria-hidden="true" />
+        </a>
         <Link to="/downloads" className="text-btn" aria-label="Download the manuals">
           <Download size={17} aria-hidden="true" /> <span className="label">Downloads</span>
         </Link>

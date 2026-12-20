@@ -2,14 +2,26 @@ import { useEffect, useState } from 'react';
 import { Download, Smartphone } from 'lucide-react';
 import { Panel } from '../ui/misc';
 import { Button } from '../ui/Button';
-import { RELEASES_PAGE } from '../../platform/updates';
+import { useToast } from '../../context/ToastContext';
+import { PHONE_APP_URL, downloadPhoneApp } from '../../platform/phoneApp';
 
-/** Always the newest phone app: GitHub sends this address to the latest release's file. */
-export const PHONE_APP_URL = `${RELEASES_PAGE}/latest/download/Daybook-android.apk`;
+export { PHONE_APP_URL };
 
 /** On the computer: a QR code to scan with the phone's camera, and a button to download the Android app here. */
 export function PhoneApp() {
   const [qr, setQr] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const download = async () => {
+    setBusy(true);
+    try {
+      toast.success(await downloadPhoneApp());
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
   useEffect(() => {
     let live = true;
     import('qrcode')
@@ -33,8 +45,8 @@ export function PhoneApp() {
             Scan the code with your phone's camera to download the app, then open the file to install it. Sign in with the same
             email and everything shows up there too.
           </p>
-          <Button icon={Download} onClick={() => window.open(PHONE_APP_URL, '_blank', 'noopener')}>
-            Download the Android app
+          <Button icon={Download} onClick={download} disabled={busy}>
+            {busy ? 'Downloading…' : 'Download the Android app'}
           </Button>
         </div>
       </div>

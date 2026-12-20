@@ -2,6 +2,13 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/android.apk",
+      "destination": "https://github.com/shrisudhan04/Daybook/releases/latest/download/Daybook-android.apk",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/pricing",

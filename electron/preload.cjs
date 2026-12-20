@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('daybookDesktop', {
   scheduleAlerts: (alerts, shown) => ipcRenderer.send('alerts:schedule', alerts, shown),
   /** Shows a notification now (the Settings test button). */
   notify: (notification) => ipcRenderer.send('alerts:notify', notification),
+  /** Saves the newest Android app into Downloads and shows it there. Resolves with { file } or { error }. */
+  downloadPhoneApp: () => ipcRenderer.invoke('phone-app:download'),
   /** The Windows alarm sounds to choose from, and the one in use. */
   alarmSounds: () => ipcRenderer.invoke('alarm:sounds'),
   setAlarmSound: (id) => ipcRenderer.invoke('alarm:set-sound', id),

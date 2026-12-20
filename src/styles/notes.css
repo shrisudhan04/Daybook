@@ -506,13 +506,17 @@
   gap: 10px;
 }
 
+/* One text line tall, with the box in its middle: the box lines up with the first line of the item. */
 .prose ul[data-type='taskList'] li > label {
   flex: none;
-  margin-top: 0.35em;
+  display: flex;
+  align-items: center;
+  height: 1lh;
   user-select: none;
 }
 
 .prose ul[data-type='taskList'] li > label input {
+  margin: 0;
   width: 16px;
   height: 16px;
   accent-color: var(--accent);

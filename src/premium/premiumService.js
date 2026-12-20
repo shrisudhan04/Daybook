@@ -17,6 +17,18 @@ export const PREMIUM_FEATURES = {
   excel: { title: 'Excel', text: 'Import and export Excel files, keep tables linked to real Excel files both ways, and use the Excel panel.' },
 };
 
+/** What every account has, Premium or not: for the "Free and Premium" list. */
+export const FREE_FEATURES = [
+  { key: 'tasks', title: 'Tasks', text: 'Type a task in one line; the day, time and priority are read from it.' },
+  { key: 'calendar', title: 'Calendar', text: 'Month, week and day views; drag a task to another day.' },
+  { key: 'notes', title: 'Notes', text: 'Headings, checklists and pictures, pinned and tagged.' },
+  { key: 'modules', title: 'Modules', text: 'Excel-like tables with formulas, and Documents for your files.' },
+  { key: 'passwords', title: 'Passwords', text: 'A locked vault for your logins.' },
+  { key: 'reminders', title: 'Reminders', text: 'Reminders and alarms that ring in time.' },
+  { key: 'dashboard', title: 'Dashboard', text: 'Your day at a glance.' },
+  { key: 'sync', title: 'Every device', text: 'Computer, phone and browser, kept in step.' },
+];
+
 const CACHE = 'onedesk-premium';
 /** The features that need Premium until the admin changes it (Admin › Offers). */
 export const DEFAULT_LOCKED = ['meetings', 'tickets', 'excel'];

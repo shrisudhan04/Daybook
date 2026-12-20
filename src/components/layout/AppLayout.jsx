@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AlarmClock, BookOpen, CalendarDays, KeyRound, LayoutDashboard, ListTodo, LogOut, Mic, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, StickyNote, Sun, Table2, Ticket, Users, ShieldCheck } from 'lucide-react';
+  AlarmClock, BookOpen, CalendarDays, KeyRound, LayoutDashboard, ListTodo, Mic, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, StickyNote, Sun, Table2, Ticket, Users, ShieldCheck } from 'lucide-react';
 import { WAKE_PHRASE } from '../../utils/voice';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useClock } from '../../context/ClockContext';
@@ -20,6 +20,7 @@ import { AnnouncementBar, BlockedScreen, PremiumReminderBar } from '../../premiu
 import { ButtonLocks } from '../../premium/ButtonLocks';
 import { isUnlocked } from '../../premium/premiumService';
 import { SignOutDialogs, useSyncState } from '../sync/SyncPanel';
+import { SidebarAccount } from './SidebarAccount';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -155,18 +156,7 @@ export function AppLayout() {
             <span>{isDark ? 'Light theme' : 'Dark theme'}</span>
           </button>
           {settings.theme === 'system' && <p className="sidebar__hint">Following your system theme</p>}
-          {sync.user && (
-            <button
-              type="button"
-              className={cx('theme-toggle sidebar__sign-out', closed && 'tip tip--right')}
-              onClick={() => setSigningOut(true)}
-              aria-label={`Sign out (${sync.user.email})`}
-              title={closed ? undefined : `Signed in as ${sync.user.email}`}
-            >
-              <LogOut size={16} aria-hidden />
-              <span>Sign out</span>
-            </button>
-          )}
+          {sync.user && <SidebarAccount email={sync.user.email} premium={premium} closed={closed} onSignOut={() => setSigningOut(true)} />}
           {signingOut && <SignOutDialogs onClose={() => setSigningOut(false)} />}
         </div>
       </aside>

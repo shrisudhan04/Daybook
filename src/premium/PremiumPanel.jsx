@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useToast } from '../context/ToastContext';
 import { PREMIUM_FEATURES, cancelPremium } from './premiumService';
 import { openUpgrade, usePremium } from './usePremium';
+import { PlanCompare } from './PremiumUI';
 
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 
@@ -75,6 +76,10 @@ export function PremiumPanel() {
           )}
         </div>
       </div>
+      <details className="plans__more">
+        <summary>What Free and Premium include</summary>
+        <PlanCompare />
+      </details>
       {asking && (
         <ConfirmDialog
           title="Stop renewing Premium?"

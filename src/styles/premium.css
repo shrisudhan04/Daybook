@@ -151,6 +151,96 @@
   background: var(--accent-soft);
 }
 
+/* Free and Premium, side by side where there's room. */
+.plans {
+  display: grid;
+  gap: var(--space-4, 16px);
+  margin: 0 0 var(--space-4, 16px);
+}
+
+.plans__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: var(--text-xs, 12px);
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.plans__group--premium .plans__title {
+  color: var(--warning);
+}
+
+.plans .upgrade__features {
+  margin: 0;
+}
+
+.plans__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.plans__button {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: var(--text-xs, 12px);
+  color: var(--text-2);
+}
+
+.plans__free {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+}
+
+.plans__free li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: var(--text-sm);
+  color: var(--text-3);
+  line-height: 1.4;
+}
+
+.plans__free li svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--success, var(--accent));
+}
+
+.plans__free li strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.plans__more {
+  margin-top: var(--space-3, 12px);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3, 12px);
+}
+
+.plans__more > summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--accent);
+  margin-bottom: var(--space-3, 12px);
+}
+
+.plans__more:not([open]) > summary {
+  margin-bottom: 0;
+}
+
 .upgrade__plans {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -330,15 +420,73 @@
   padding: 0;
 }
 
+/* A row: its tick box, the account (opens it), and a Give / Remove button. */
+.admin__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  transition: background-color 120ms var(--ease);
+}
+
+.admin__row:hover,
+.admin__row.is-picked {
+  background: var(--surface-2);
+}
+
+.admin__pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  align-self: stretch;
+  cursor: pointer;
+}
+
+.admin__pick input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.admin__quick {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 132px;
+  padding-right: 8px;
+}
+
+/* Above the list: tick all, and what to do with the ticked ones. */
+.admin__picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-height: 44px;
+  margin-top: var(--space-3);
+  padding: 4px 8px 4px 0;
+  border-radius: var(--radius);
+}
+
+.admin__picked.is-on {
+  background: var(--accent-soft);
+}
+
+.admin__picked > .hint {
+  margin: 0;
+}
+
 .admin__account {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 10px 8px;
+  padding: 10px 8px 10px 0;
   border: 0;
-  border-top: 1px solid var(--border);
   background: none;
   color: inherit;
   font: inherit;
@@ -347,9 +495,7 @@
   transition: background-color 120ms var(--ease);
 }
 
-.admin__account:hover {
-  background: var(--surface-2);
-}
+
 
 .admin__who {
   display: grid;
@@ -375,6 +521,10 @@
 @media (max-width: 640px) {
   .admin__account {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .admin__quick {
+    min-width: 0;
   }
 
   .admin__status {

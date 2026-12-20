@@ -171,6 +171,128 @@
   }
 }
 
+/* Who is signed in, with their plan; the phone icon beside it downloads the Android app. */
+.sidebar-account {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-account__me {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.sidebar-account__me:hover,
+.sidebar-account__me[aria-expanded='true'] {
+  background: var(--surface-2);
+}
+
+.sidebar-account__avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.sidebar-account__avatar.is-premium {
+  background: linear-gradient(135deg, #f2b84b, #d98a1c);
+}
+
+.sidebar-account__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.sidebar-account__text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.sidebar-account__text > span {
+  color: var(--text-3);
+}
+
+.sidebar-account__plan.is-premium {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.sidebar-account__chevron {
+  flex: none;
+  color: var(--text-3);
+}
+
+.sidebar-account__phone {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+}
+
+.sidebar-account__phone:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.sidebar-account__phone:disabled {
+  opacity: 0.5;
+}
+
+.sidebar-account__who {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 6px 10px 4px;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+.sidebar-account__who strong {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.has-small-sidebar .sidebar-account {
+  flex-direction: column;
+}
+
+.has-small-sidebar .sidebar-account__me {
+  flex: none;
+  justify-content: center;
+  padding: 6px;
+}
+
+.has-small-sidebar :is(.sidebar-account__text, .sidebar-account__chevron) {
+  display: none;
+}
+
 .sidebar__hint {
   padding: 0 var(--space-3);
   font-size: var(--text-xs);
