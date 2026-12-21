@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ExternalLink, FileDown, FileSpreadsheet, FileUp, Pencil, Plus, Share2, Table2, Trash2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, FileDown, FileSpreadsheet, FileUp, Pencil, Plus, Replace, Share2, Table2, Trash2 } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useFullScreen } from '../hooks/useFullScreen';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
 import { NewModuleDialog, NewTableDialog, RenameDialog, UploadDialog } from '../components/modules/ModuleDialogs';
+import { ReplaceDialog } from '../components/modules/ReplaceDialog';
 import { useExcelActions } from '../components/modules/ExportButton';
 import { ActionsMenu } from '../components/ui/ActionsMenu';
 import { ModuleSearch } from '../components/modules/ModuleSearch';
@@ -320,6 +321,7 @@ export default function Modules() {
             <ActionsMenu
               items={[
                 { icon: FileUp, label: 'Import Excel files', onClick: () => setDialog('upload') },
+                { icon: Replace, label: 'Replace all tables with an Excel file', hidden: !kept.length, onClick: () => setDialog('replace') },
                 { icon: FileDown, label: 'Export all tables to Excel', hidden: !kept.length, onClick: () => excel.exportTables(kept, selected.title) },
                 { icon: Share2, label: 'Share all tables as Excel', hidden: !kept.length || !excel.canShare, onClick: () => excel.shareTables(kept, selected.title) },
                 '-',
@@ -365,6 +367,7 @@ export default function Modules() {
             entry={current}
             goTo={{ id: params.get('row'), key: location.key }}
             onDeleted={() => setParams({ id: selected.id }, { replace: true })}
+            onReplaced={(t) => t && setParams({ id: selected.id, table: t.id }, { replace: true })}
             full={full}
             onFull={setFull}
           />
@@ -435,6 +438,7 @@ export default function Modules() {
       )}
 
       {dialog === 'table' && <NewTableDialog moduleId={selected.id} onClose={close} onAdded={(t) => !t.link && open(selected.id, t.id)} />}
+      {dialog === 'replace' && <ReplaceDialog moduleId={selected.id} moduleTitle={selected.title} tables={kept} onClose={close} onReplaced={() => open(selected.id)} />}
       {dialog === 'upload' && <UploadDialog moduleId={selected.id} onClose={close} onAdded={(t) => open(selected.id, t?.id)} />}
       {dialog === 'rename' && <RenameDialog entry={selected} onClose={close} />}
       {dialog === 'sheet' && current?.excel && (

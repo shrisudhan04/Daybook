@@ -34,6 +34,7 @@ import { ruleStyles } from '../../utils/highlightRules';
 import { cssFor, formatShown, styleOf } from '../../utils/cellStyle';
 import { FindReplace } from './FindReplace';
 import { ImportDialog } from './ImportDialog';
+import { ReplaceDialog } from './ReplaceDialog';
 import { RenameDialog } from './ModuleDialogs';
 import { StatusBar } from './StatusBar';
 import { MenuIcon } from '../ui/MenuIcon';
@@ -215,7 +216,7 @@ export function RowMenu({ label, items }) {
  * One table of a module: its progress, search, and rows you can edit in place.
  * `goTo` is { id, key }: the row to show, and a key that is new each time you go to one.
  */
-export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
+export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, onFull }) {
   const toast = useToast();
   const excel = useExcelActions();
   // Tables open in Onedesk's own look; the full spreadsheet (Univer) is one click away, remembered per device.
@@ -646,6 +647,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
         onShowCols={showCols}
         freezeTo={freezeTo}
         onImport={() => setDialog('import')}
+        onReplace={() => setDialog('replace')}
         onHeading={() => {
           const at = pick.active ? visible[pick.active[0]] : null;
           const i = at ? all.findIndex((x) => x.id === at.id) : -1;
@@ -887,6 +889,7 @@ export function TableView({ entry, goTo, onDeleted, full = false, onFull }) {
         />
       )}
       {dialog === 'import' && <ImportDialog entry={entry} onImport={() => motion.expect('import')} onClose={() => setDialog(null)} />}
+      {dialog === 'replace' && <ReplaceDialog moduleId={entry.moduleId} tables={[entry]} single onClose={() => setDialog(null)} onReplaced={(added) => onReplaced?.(added[0])} />}
       {dialog === 'view' && <SortFilterDialog table={table} view={view} onChange={setView} onClose={() => setDialog(null)} />}
       {dialog === 'columns' && <ColumnsDialog entry={entry} onClose={() => setDialog(null)} />}
       {dialog === 'rename' && <RenameDialog entry={entry} onClose={() => setDialog(null)} />}

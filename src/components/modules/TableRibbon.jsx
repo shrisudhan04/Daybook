@@ -406,7 +406,7 @@ const putCell = (t, rowId, colId, value, now) => ({
  * Excel's ribbon for a Onedesk table: Start (clipboard, font, alignment, numbers, row colour), Insert, Data and View.
  * `pick` is the table's selection (useTableSelection); everything here changes the table through it, so Ctrl+Z undoes it.
  */
-export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, filtered, onClearFilters, onFilter, onFind, onColumns, onImport, onHeading, onSheet, full, onFull, hidden = new Set(), onHideCols, onShowCols, freezeTo = -1 }) {
+export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, filtered, onClearFilters, onFilter, onFind, onColumns, onImport, onReplace, onHeading, onSheet, full, onFull, hidden = new Set(), onHideCols, onShowCols, freezeTo = -1 }) {
   const { table } = entry;
   const [tab, setTab] = useState(() => localStorage.getItem('ribbon-tab') || 'start');
   // Folded or open is kept apart for phones, where the ribbon starts folded so the table has the room.
@@ -667,6 +667,7 @@ export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, f
                 <Tile icon={ImagePlus} label="Picture" tone="violet" disabled={none} onClick={() => pick.chooseImages()} />
                 <Tile icon={Heading} label="Heading" tone="green" onClick={onHeading} />
                 <Tile icon={FileUp} label="Import Excel" tone="blue" onClick={onImport} />
+                {onReplace && <Tile icon={Replace} label="Replace with Excel" tone="orange" onClick={onReplace} />}
               </Group>
             </>
           )}
