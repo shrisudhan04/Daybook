@@ -3,9 +3,10 @@ import {
   ArrowDown, ArrowUp, Check, Image as ImageIcon, Columns3, Eye, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Rows3, Search, SearchX, Share2, Sheet, Table2, TableProperties, Trash2, X, ChevronsDown, ChevronsUp } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useColumnResize } from '../../hooks/useColumnResize';
+import { moveColumn, useColumnDrag } from '../../hooks/useColumnDrag';
 import { useRowMotion } from '../../hooks/useRowMotion';
 import {
-  addRow, bringBackRow, deleteEntry, moveRow, removeRow, restoreEntry, setCell, setColumnWidths, setSection,
+  addRow, bringBackRow, deleteEntry, moveRow, removeRow, restoreEntry, setCell, setColumns, setColumnWidths, setSection,
   editTable,
 } from '../../services/moduleService';
 import { cellText, columnWidths, isSection, isWorkingStatus, liveRows, mainColumn, progress } from '../../utils/tables';
@@ -379,6 +380,16 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
   }, [id, look.showFormulas, setLook]);
   const [viewing, setViewing] = useState(null); // the pictures of a cell in the pop-up: { rowId, colId }
   const resize = useColumnResize(columnWidths(table.columns), (widths) => run(setColumnWidths(id, widths)), table.columns.map((c) => c.id));
+  // Drag a heading to move its column, as in Excel; formulas, widths and freezing follow the column.
+  const colDrag = useColumnDrag(
+    resize.headRef,
+    (from, over, after) => {
+      const next = moveColumn(table.columns, from, over, after);
+      if (next === table.columns) return;
+      pick.clear();
+      run(setColumns(id, next, table.main));
+    },
+  );
   // Where each frozen column sticks: the widths of the shown frozen columns before it.
   const [lefts, setLefts] = useState({});
   const hasRows = shown.length > 0;
@@ -761,7 +772,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
             <thead>
               <tr ref={resize.headRef}>
                 {table.columns.map((c, i) => hidden.has(c.id) ? null : (
-                  <th key={c.id} data-col={i} data-id={c.id} scope="col" className={cx(`is-${c.type}`, frozenProps(i)?.className)} style={frozenProps(i) ? { left: frozenProps(i).left } : undefined} aria-sort={sorted === c ? (view.sort.dir === 'desc' ? 'descending' : 'ascending') : undefined}>
+                  <th key={c.id} data-col={i} data-id={c.id} scope="col" onPointerDown={(e) => colDrag.start(e, c.id)} className={cx(`is-${c.type}`, frozenProps(i)?.className, colDrag.drag?.id === c.id && 'is-dragged', colDrag.drag?.over === c.id && colDrag.drag.over !== colDrag.drag.id && (colDrag.drag.after ? 'is-drop-after' : 'is-drop-before'))} style={frozenProps(i) ? { left: frozenProps(i).left } : undefined} aria-sort={sorted === c ? (view.sort.dir === 'desc' ? 'descending' : 'ascending') : undefined}>
                     <span className="mtable__name">
                       <span {...pick.colHeadProps(i)}>{c.name}</span>
                       <ColumnMenu

@@ -3492,3 +3492,26 @@ body.has-full-view {
   gap: var(--space-2);
   cursor: pointer;
 }
+
+/* Dragging a heading moves its column: the column dims and a line shows where it goes. */
+.mtable thead th[data-id] {
+  cursor: grab;
+}
+
+body.is-dragging-column,
+body.is-dragging-column * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.mtable thead th.is-dragged {
+  opacity: 0.45;
+}
+
+.mtable thead th.is-drop-before {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.mtable thead th.is-drop-after {
+  box-shadow: inset -3px 0 0 var(--accent);
+}
