@@ -1,7 +1,7 @@
 {
   "name": "daily-planner",
   "private": true,
-  "version": "1.30.24",
+  "version": "1.30.25",
   "type": "module",
   "scripts": {
     "dev": "vite",
