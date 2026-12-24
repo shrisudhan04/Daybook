@@ -137,6 +137,16 @@ q {
   text-decoration: underline;
 }
 
+/* A link in your own text: a table's cell, a meeting's question or answer. */
+.text-link {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  -webkit-touch-callout: none; /* holding a cell opens Onedesk's own menu */
+}
+
 .mobile-only {
   display: none !important;
 }

@@ -429,6 +429,14 @@
     gap: 6px;
     padding: 9px 7px 8px;
   }
+  /* No lines under the icons on a phone: the open tab shows by its colour, and a colour tool has its bar only once a colour is set. */
+  .ribbon__tab,
+  .ribbon__tab.is-on {
+    border-bottom-color: transparent;
+  }
+  .rb-swatch.is-none {
+    display: none;
+  }
   .ribbon__fold {
     position: sticky;
     right: 0;

@@ -1,102 +1,29 @@
-import { useEffect, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { TaskList } from '@tiptap/extension-task-list';
 import { TaskItem } from '@tiptap/extension-task-item';
 import { Placeholder } from '@tiptap/extension-placeholder';
 import {
-  Bold, Code, Heading1, Heading2, Heading3, Italic, Link2, List, ListChecks, ListOrdered, Quote, Redo2,
+  Bold, Code, Heading1, Heading2, Heading3, Italic, List, ListChecks, ListOrdered, Quote, Redo2,
   RemoveFormatting, Strikethrough, Underline, Undo2,
 } from 'lucide-react';
-import { cx } from '../../utils/cx';
-
-function ToolButton({ icon: Icon, label, active, onClick, disabled }) {
-  return (
-    <button
-      type="button"
-      className={cx('tool', active && 'is-active')}
-      aria-label={label}
-      title={label}
-      aria-pressed={active ?? undefined}
-      disabled={disabled}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-    >
-      <Icon size={16} aria-hidden />
-    </button>
-  );
-}
-
-function LinkControl({ editor }) {
-  const [open, setOpen] = useState(false);
-  const [url, setUrl] = useState('');
-  const [error, setError] = useState('');
-  const inputRef = useRef(null);
-
-  useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
-
-  const start = () => {
-    setUrl(editor.getAttributes('link').href || '');
-    setError('');
-    setOpen(true);
-  };
-  const apply = (e) => {
-    e.preventDefault();
-    const value = url.trim();
-    if (!value) {
-      editor.chain().focus().extendMarkRange('link').unsetLink().run();
-      setOpen(false);
-      return;
-    }
-    const href = /^(https?:|mailto:)/i.test(value) ? value : `https://${value}`;
-    try {
-      new URL(href);
-    } catch {
-      setError('Enter a valid web address.');
-      return;
-    }
-    if (editor.state.selection.empty && !editor.isActive('link')) {
-      editor.chain().focus().insertContent({ type: 'text', text: value, marks: [{ type: 'link', attrs: { href } }] }).run();
-    } else {
-      editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
-    }
-    setOpen(false);
-  };
-
-  return (
-    <div className="menu-anchor">
-      <ToolButton icon={Link2} label="Link" active={editor.isActive('link')} onClick={open ? () => setOpen(false) : start} />
-      {open && (
-        <form className="menu link-form" onSubmit={apply}>
-          <input
-            ref={inputRef}
-            className="input input--sm"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setOpen(false))}
-            placeholder="https://example.com"
-            aria-label="Link address"
-          />
-          <button type="submit" className="btn btn--primary btn--sm">
-            <span>{url.trim() ? 'Apply' : 'Remove link'}</span>
-          </button>
-          {error && <p className="field__error">{error}</p>}
-        </form>
-      )}
-    </div>
-  );
-}
+import { useToast } from '../../context/ToastContext';
+import { EditorLink, openLinksOnClick } from './editorLinks';
+import { LinkControl, ToolButton } from './LinkControl';
 
 /** Rich-text note body: headings, bold/italic/underline, lists, checklists, quotes, code and links. */
 export function RichTextEditor({ content, onChange, placeholder = 'Start writing…' }) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const toast = useToast();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const linkEvents = useMemo(() => openLinksOnClick((err) => toast.error(err.message)), []);
 
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: true } }),
+      StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: false }),
+      EditorLink,
       TaskList,
       TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder }),
@@ -106,6 +33,7 @@ export function RichTextEditor({ content, onChange, placeholder = 'Start writing
     shouldRerenderOnTransaction: true,
     editorProps: {
       attributes: { class: 'prose', 'aria-label': 'Note content', spellcheck: 'true' },
+      handleDOMEvents: linkEvents,
     },
     onUpdate: ({ editor: ed }) => onChangeRef.current(ed.getHTML(), ed.getText({ blockSeparator: '\n' })),
   });

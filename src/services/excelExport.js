@@ -6,6 +6,8 @@
 import { strToU8, zipSync } from 'fflate';
 import { cellText, COLORS, columnWidths, isSection, liveRows } from '../utils/tables';
 import { columnLetter } from '../utils/xlsx';
+import { linksIn } from '../utils/textLinks';
+import { runsOf } from '../utils/textRuns';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
@@ -82,12 +84,14 @@ function widths(columns, rows) {
   });
 }
 
+/** One sheet: its XML and, for the links in its cells, the addresses they go to (Excel keeps one link per cell). */
 function sheet({ title, subtitle, table }) {
   const { columns } = table;
   const rows = liveRows(table);
   const last = columnLetter(columns.length - 1);
   const lines = [];
   const merges = [];
+  const links = [];
   const add = (cells, extra = '') => {
     const r = lines.length + 1;
     lines.push(`<row r="${r}"${extra}>${cells(r)}</row>`);
@@ -100,11 +104,19 @@ function sheet({ title, subtitle, table }) {
     if (isSection(row)) {
       const r = add((n) => columns.map((_, i) => text(`${columnLetter(i)}${n}`, i ? '' : row.section, STYLE.section)).join(''));
       if (columns.length > 1) merges.push(`<mergeCell ref="A${r}:${last}${r}"/>`);
-    } else add((r) => columns.map((c, i) => cell(`${columnLetter(i)}${r}`, c, row.cells[c.id])).join(''));
+    } else {
+      const r = add((n) => columns.map((c, i) => cell(`${columnLetter(i)}${n}`, c, row.cells[c.id])).join(''));
+      columns.forEach((c, i) => {
+        const value = c.type === 'text' ? cellText(c, row.cells[c.id]) : '';
+        const [link] = value ? linksIn(value, runsOf(row, c.id, value)) : [];
+        if (link) links.push({ at: `${columnLetter(i)}${r}`, href: link.href });
+      });
+    }
   }
-  return `${HEAD}<worksheet xmlns="${MAIN}"><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="${top}" topLeftCell="A${top + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${widths(columns, rows)
+  const xml = `${HEAD}<worksheet xmlns="${MAIN}" xmlns:r="${REL}"><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="${top}" topLeftCell="A${top + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${widths(columns, rows)
     .map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"${columns[i].hidden ? ' hidden="1"' : ''}/>`)
-    .join('')}</cols><sheetData>${lines.join('')}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.join('')}</mergeCells>` : ''}</worksheet>`;
+    .join('')}</cols><sheetData>${lines.join('')}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.join('')}</mergeCells>` : ''}${links.length ? `<hyperlinks>${links.map((l, i) => `<hyperlink ref="${l.at}" r:id="rId${i + 1}"/>`).join('')}</hyperlinks>` : ''}</worksheet>`;
+  return { xml, links };
 }
 
 /** Names Excel accepts: at most 31 characters, none of []:*?/\\, and no two the same. */
@@ -123,13 +135,26 @@ export function sheetNames(titles) {
 export function tablesWorkbook(tables) {
   const names = sheetNames(tables.map((t) => t.title));
   const each = (fn) => names.map((name, i) => fn(i + 1, name)).join('');
+  const sheets = tables.map(sheet);
   const files = {
     '[Content_Types].xml': `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${XLSX}.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${each((n) => `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)}</Types>`,
     '_rels/.rels': `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     'xl/workbook.xml': `${HEAD}<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets>${each((n, name) => `<sheet name="${escape(name)}" sheetId="${n}" r:id="rId${n}"/>`)}</sheets></workbook>`,
     'xl/_rels/workbook.xml.rels': `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${each((n) => `<Relationship Id="rId${n}" Type="${REL}/worksheet" Target="worksheets/sheet${n}.xml"/>`)}<Relationship Id="rId${names.length + 1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>`,
     'xl/styles.xml': styles(),
-    ...Object.fromEntries(tables.map((t, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheet(t)])),
+    ...Object.fromEntries(sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, s.xml])),
+    ...Object.fromEntries(
+      sheets.flatMap((s, i) =>
+        s.links.length
+          ? [
+              [
+                `xl/worksheets/_rels/sheet${i + 1}.xml.rels`,
+                `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${s.links.map((l, n) => `<Relationship Id="rId${n + 1}" Type="${REL}/hyperlink" Target="${escape(l.href)}" TargetMode="External"/>`).join('')}</Relationships>`,
+              ],
+            ]
+          : [],
+      ),
+    ),
   };
   return zipSync(Object.fromEntries(Object.entries(files).map(([name, xml]) => [name, strToU8(xml)])));
 }

@@ -39,8 +39,10 @@ import { ReplaceDialog } from './ReplaceDialog';
 import { RenameDialog } from './ModuleDialogs';
 import { StatusBar } from './StatusBar';
 import { MenuIcon } from '../ui/MenuIcon';
-import { RichCellEditor, RichText } from './RichCellEditor';
+import { RichCellEditor, richEditing, RichText } from './RichCellEditor';
+import { LinkDialog } from './LinkDialog';
 import { runsOf, withRuns } from '../../utils/textRuns';
+import { linksIn, withLink } from '../../utils/textLinks';
 
 const PAGE = 150; // rows shown at a time
 const LONG_TEXT = 80;
@@ -77,7 +79,7 @@ function useSavedView(id) {
  * In a table the selection decides when it opens (`editing`, with `seed`: a key typed over the cell) and hears when
  * it closes (`onClose(enter)`); a heading opens on a click by itself.
  */
-function EditableText({ value, shown, label, placeholder = '', startOpen = false, numeric = false, className, search, onSave, editing, seed = null, onClose, spans, onSaveRich }) {
+function EditableText({ value, shown, label, placeholder = '', startOpen = false, numeric = false, className, search, onSave, editing, seed = null, onClose, spans, onSaveRich, cell, onLink }) {
   const controlled = editing !== undefined;
   const [draft, setDraft] = useState(startOpen ? value : null);
   const cancelled = useRef(false);
@@ -107,10 +109,10 @@ function EditableText({ value, shown, label, placeholder = '', startOpen = false
           open();
         }}
       >
-        {value && search
-          ? splitMatches(value, search.find, search).map((p, i) => (p.match ? <mark key={i}>{p.text}</mark> : p.text))
-          : spans && (shown ?? value) === value
-            ? <RichText text={value} spans={spans} />
+        {onSaveRich && value && (shown ?? value) === value
+          ? <RichText text={value} spans={spans} search={search} />
+          : value && search
+            ? splitMatches(value, search.find, search).map((p, i) => (p.match ? <mark key={i}>{p.text}</mark> : p.text))
             : (shown ?? value) || placeholder}
       </div>
     );
@@ -123,6 +125,8 @@ function EditableText({ value, shown, label, placeholder = '', startOpen = false
         spans={draft === value ? spans : null}
         label={label}
         className={className}
+        cell={cell}
+        onLink={onLink}
         onSave={(text, next) => onSaveRich(text, next)}
         onClose={(enter) => {
           setDraft(null);
@@ -344,8 +348,47 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
     setLook({ hidden: [...next] });
   };
   const showCols = (ids) => setLook({ hidden: ids ? [...hidden].filter((h) => !ids.includes(h)) : [] });
+  // Adding or changing a link: on the words selected in the cell being typed in, else the cell's link, else all of it.
+  const [linking, setLinking] = useState(null); // { rowId, colId, text, spans, range, shown, href, saved }
+  const askLink = () => {
+    const typing = richEditing.current?.cell ? richEditing.current : null;
+    const at = typing?.cell || (pick.active && { rowId: visible[pick.active[0]]?.id, colId: table.columns[pick.active[1]]?.id });
+    const row = at && table.rows.find((x) => x.id === at.rowId);
+    const column = at && table.columns.find((x) => x.id === at.colId);
+    if (!row || !column) {
+      toast.push({ message: 'Choose the cell for the link first.' });
+      return;
+    }
+    if (isSection(row) || column.type !== 'text' || isFormula(row.cells[column.id])) {
+      toast.push({ message: 'Links go in text cells.' });
+      return;
+    }
+    const kept = String(row.cells[column.id] ?? '');
+    const { text, spans, range: words } = typing ? typing.take() : { text: kept, spans: runsOf(row, column.id, kept) || [], range: null };
+    const links = linksIn(text, spans);
+    const link = words ? links.find((l) => l.from < words.to && l.to > words.from) : links[0];
+    const range = words || link || { from: 0, to: text.length };
+    setLinking({
+      ...at,
+      text,
+      spans,
+      range,
+      shown: text.slice(range.from, range.to),
+      href: link?.href || '',
+      saved: spans.some((s) => s.link && s.from < range.to && s.to > range.from),
+    });
+  };
+  const saveLink = (shown, href) => {
+    const { rowId, colId, text, spans, range } = linking;
+    const next = withLink(text, spans, range, shown, href);
+    return pick.perform((t, now) => ({
+      ...t,
+      rows: t.rows.map((r) => (r.id === rowId ? withRuns({ ...r, cells: { ...r.cells, [colId]: next.text }, updatedAt: now }, colId, next.text, next.spans) : r)),
+    }));
+  };
   const pick = useTableSelection({
     entry,
+    onLink: () => askLink(),
     rows: visible,
     hidden: hiddenAt,
     onHide: hideCols,
@@ -529,6 +572,8 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
         startOpen={added === row.id && c.id === firstTyped}
         search={searchIn(c.id)}
         onSave={save}
+        cell={{ rowId: row.id, colId: c.id }}
+        onLink={askLink}
         spans={c.type === 'text' ? runsOf(row, c.id, value) : null}
         onSaveRich={
           c.type === 'text'
@@ -659,6 +704,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
         freezeTo={freezeTo}
         onImport={() => setDialog('import')}
         onReplace={() => setDialog('replace')}
+        onLink={askLink}
         onHeading={() => {
           const at = pick.active ? visible[pick.active[0]] : null;
           const i = at ? all.findIndex((x) => x.id === at.id) : -1;
@@ -883,6 +929,18 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
           />
         );
       })()}
+      {linking && (
+        <LinkDialog
+          text={linking.shown}
+          href={linking.href}
+          onSave={saveLink}
+          onRemove={linking.saved ? () => saveLink(linking.shown, null) : null}
+          onClose={() => {
+            setLinking(null);
+            setTimeout(pick.focusGrid, 0); // the menu it was opened from is gone; Ctrl+Z goes on in the table
+          }}
+        />
+      )}
       {cheers > 0 && <Confetti key={cheers} screen />}
       {finding && (
         <FindReplace

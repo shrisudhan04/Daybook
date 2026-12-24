@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef } from 'react';
 import { applyRun, pieces, rebaseRuns, RUN_KEYS, toggleRun } from '../../utils/textRuns';
 import { FILL_COLORS, TEXT_COLORS } from '../../utils/cellStyle';
+import { linkedSpans, safeHref, settleLinks } from '../../utils/textLinks';
+import { splitMatches } from '../../utils/tableView';
 import { cx } from '../../utils/cx';
 
 /**
@@ -15,7 +17,8 @@ export function runCss(style) {
   const css = {};
   if (style.b) css.fontWeight = 700;
   if (style.i) css.fontStyle = 'italic';
-  const lines = [style.u && 'underline', style.s && 'line-through'].filter(Boolean);
+  if (style.link) css.color = 'var(--accent-text)';
+  const lines = [(style.u || style.link) && 'underline', style.s && 'line-through'].filter(Boolean);
   if (lines.length) css.textDecoration = lines.join(' ');
   if (style.color && TEXT_COLORS[style.color]) css.color = TEXT_COLORS[style.color];
   if (style.fill && FILL_COLORS[style.fill]) {
@@ -27,20 +30,41 @@ export function runCss(style) {
   return css;
 }
 
-/** Shows a cell's text with the styles on its parts. */
-export function RichText({ text, spans }) {
-  return pieces(text, spans).map((p, i) =>
-    Object.keys(p.style).length ? (
+/** Shows a cell's text with the styles and links on its parts, and what is searched for marked. */
+export function RichText({ text, spans, search }) {
+  let at = 0;
+  // Each stretch of the search with where it starts and ends.
+  const marks = (search ? splitMatches(text, search.find, search) : []).map((m) => ({ match: m.match, from: at, to: (at += m.text.length) }));
+  at = 0;
+  return pieces(text, linkedSpans(text, spans)).map((p, i) => {
+    const from = at;
+    const to = (at += p.text.length);
+    const shown = marks.length
+      ? marks.map((m, n) => {
+          if (m.to <= from || m.from >= to) return null;
+          const part = text.slice(Math.max(from, m.from), Math.min(to, m.to));
+          return m.match ? <mark key={n}>{part}</mark> : <Fragment key={n}>{part}</Fragment>;
+        })
+      : p.text;
+    const href = safeHref(p.style.link);
+    // The table opens it (useTableSelection), as it decides what a click on a cell does.
+    if (href)
+      return (
+        <a key={i} className="text-link" href={href} title={href} tabIndex={-1} draggable={false} style={runCss(p.style)}>
+          {shown}
+        </a>
+      );
+    return Object.keys(p.style).length ? (
       <span key={i} style={runCss(p.style)}>
-        {p.text}
+        {shown}
       </span>
     ) : (
-      p.text
-    ),
-  );
+      <Fragment key={i}>{shown}</Fragment>
+    );
+  });
 }
 
-const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const cssText = (style) =>
   Object.entries(runCss(style))
     .map(([k, v]) => `${k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`).replace(/^webkit/, '-webkit')}:${v}`)
@@ -134,9 +158,10 @@ function pointAt(root, index) {
 
 /**
  * Typing in a text cell with styles on parts of it. Enter saves, Shift+Enter starts a new line, Escape cancels;
- * clicking outside the cell (but not on the ribbon) saves too. `onSave(text, spans)`.
+ * clicking outside the cell (but not on the ribbon) saves too. `onSave(text, spans)`. `cell` says which cell it is, and
+ * `onLink` asks for a link (Ctrl+K).
  */
-export function RichCellEditor({ value, spans, label, className, onSave, onClose }) {
+export function RichCellEditor({ value, spans, label, className, cell, onSave, onClose, onLink }) {
   const ref = useRef(null);
   const model = useRef({ text: value, spans: spans || [] });
   const range = useRef(null); // the last selection in the editor: { from, to }
@@ -163,7 +188,8 @@ export function RichCellEditor({ value, spans, label, className, onSave, onClose
     done.current = true;
     richEditing.current = null;
     if (save) {
-      const { text, spans: next } = read(ref.current);
+      const { text, spans: typed } = read(ref.current);
+      const next = settleLinks(text, typed, value, spans);
       if (text !== value || JSON.stringify(next) !== JSON.stringify(spans || [])) onSave(text, next);
     }
     onClose?.(enter);
@@ -198,6 +224,14 @@ export function RichCellEditor({ value, spans, label, className, onSave, onClose
       return true;
     };
     richEditing.current = {
+      cell,
+      /** What is typed so far and the words selected in it, then saves and closes: for the link dialog. */
+      take: () => {
+        const now = read(el);
+        const sel = range.current;
+        finish(true);
+        return { text: now.text, spans: settleLinks(now.text, now.spans, value, spans), range: sel && sel.to > sel.from ? sel : null };
+      },
       hasRange: () => !!range.current && range.current.to > range.current.from,
       apply: (patch) => style((now, n, from, to) => applyRun(now, n, from, to, patch)),
       toggle: (key) => style((now, n, from, to) => toggleRun(now, n, from, to, key)),
@@ -240,6 +274,10 @@ export function RichCellEditor({ value, spans, label, className, onSave, onClose
             return undefined;
           }
           return finish(true, true);
+        }
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k' && onLink) {
+          e.preventDefault();
+          return onLink();
         }
         const key = { b: 'b', i: 'i', u: 'u' }[(e.ctrlKey || e.metaKey) && !e.altKey ? e.key.toLowerCase() : ''];
         if (key) {

@@ -1,29 +1,57 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Mark } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extension-placeholder';
 import { TextSelection } from '@tiptap/pm/state';
 import { Bold, Italic, RemoveFormatting, Underline } from 'lucide-react';
-import { fromDoc, questionRuns, QUESTION_COLORS, toDoc } from '../../utils/questionFormat';
+import { useToast } from '../../context/ToastContext';
+import { openLink } from '../../platform/files';
+import { fromDoc, linkedRuns, questionRuns, QUESTION_COLORS, toDoc } from '../../utils/questionFormat';
 import { cx } from '../../utils/cx';
+import { EditorLink, openLinksOnClick } from '../notes/editorLinks';
+import { LinkControl } from '../notes/LinkControl';
 
 const colorOf = (slot) => ({ '--q-color': `var(--cat-${slot})` });
 
 /** A question's text (or an answer, with answerOf) with its formatting, for reading. */
 export function QuestionText({ question }) {
-  const runs = questionRuns(question);
+  const toast = useToast();
+  const runs = linkedRuns(question);
   if (!runs.length) return 'Untitled question';
-  return runs.map((r, i) => (
-    <span
-      key={i}
-      className={cx(r.light && 'q-light', r.bold && 'q-bold', r.italic && 'q-italic', r.underline && 'q-underline', r.color && 'q-color') || undefined}
-      style={r.color ? colorOf(r.color) : undefined}
-    >
-      {r.t}
-    </span>
-  ));
+  return runs.map((r, i) => {
+    const look = {
+      className: cx(r.link && 'text-link', r.light && 'q-light', r.bold && 'q-bold', r.italic && 'q-italic', r.underline && 'q-underline', r.color && 'q-color') || undefined,
+      style: r.color ? colorOf(r.color) : undefined,
+    };
+    if (!r.link)
+      return (
+        <span key={i} {...look}>
+          {r.t}
+        </span>
+      );
+    // A question in a list opens its meeting; a link in it opens the link.
+    return (
+      <a
+        key={i}
+        {...look}
+        href={r.link}
+        title={r.link}
+        draggable={false}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openLink(r.link).catch((err) => toast.error(err.message));
+        }}
+      >
+        {r.t}
+      </a>
+    );
+  });
 }
+
+// Only what is clearly an address becomes a link by itself: "notes.md" stays a word.
+const QuestionLink = EditorLink.configure({ shouldAutoLink: (url) => /^(https?:\/\/|www\.)/i.test(url) });
 
 // Questions are bold to begin with, so "not bold" is the thing to mark.
 const Light = Mark.create({
@@ -56,6 +84,7 @@ const extensions = (bold) => [
   }),
   ...(bold ? [Light] : []),
   QuestionColor,
+  QuestionLink,
 ];
 const QUESTION = extensions(true);
 const ANSWER = extensions(false);
@@ -130,7 +159,7 @@ function useEditing() {
 }
 
 /**
- * Question text you can format: bold or not, italic, underline and a colour. `onChange` gets
+ * Question text you can format: bold or not, italic, underline, a colour and links. `onChange` gets
  * { text, format }. With `onEnter`, Enter submits and Shift+Enter starts a new line. `answer` is for
  * answers, which are not bold to begin with. `onKey` sees other keys first; true means handled.
  */
@@ -141,6 +170,9 @@ export const QuestionTextEditor = forwardRef(function QuestionTextEditor(
   const handlers = useRef({});
   handlers.current = { onChange, onFocus, onBlur, onEnter, onKey };
   const [wrapRef, editing, startEditing] = useEditing();
+  const toast = useToast();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const linkEvents = useMemo(() => openLinksOnClick((err) => toast.error(err.message)), []);
 
   const editor = useEditor({
     extensions: [...(answer ? ANSWER : QUESTION), Placeholder.configure({ placeholder })],
@@ -151,6 +183,7 @@ export const QuestionTextEditor = forwardRef(function QuestionTextEditor(
     editorProps: {
       attributes: { class: cx('question-edit', className), role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, spellcheck: 'true' },
       handleDOMEvents: {
+        ...linkEvents,
         focus: (view) => {
           keepTouchSelection(view);
           return false;
@@ -210,6 +243,7 @@ export const QuestionTextEditor = forwardRef(function QuestionTextEditor(
           <Tool label="Underline (Ctrl+U)" active={editor.isActive('underline')} onClick={() => chain().toggleUnderline().run()}>
             <Underline size={16} aria-hidden />
           </Tool>
+          <LinkControl editor={editor} />
           <span className="rte__sep" aria-hidden />
           {QUESTION_COLORS.map((c) => (
             <Tool

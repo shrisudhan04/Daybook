@@ -431,8 +431,24 @@
   width: 300px;
 }
 
+/* On a phone the link box is as wide as the toolbar, under it, so it never hangs off the screen. */
+@media (max-width: 720px) {
+  .question-tools {
+    position: relative;
+  }
+  :is(.rte__toolbar, .question-tools) > .menu-anchor {
+    position: static;
+  }
+  :is(.rte__toolbar, .question-tools) .link-form {
+    left: 0;
+    right: 0;
+    top: 100%;
+    width: auto;
+  }
+}
+
 .link-form .input {
-  flex: 1;
+  flex: 1 1 100%;
 }
 
 .rte__content {
@@ -559,7 +575,15 @@
   background: none;
 }
 
+.question-edit a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
 .prose a {
+  cursor: pointer;
   color: var(--accent-text);
   text-decoration: underline;
   text-underline-offset: 2px;

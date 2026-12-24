@@ -1,5 +1,6 @@
 import { registerPlugin } from '@capacitor/core';
 import { platform } from './alerts';
+import { safeHref } from '../utils/textLinks';
 
 /** Onedesk's own Android plugin (android/.../files): browser downloads do nothing inside an Android app. */
 const files = platform === 'android' ? registerPlugin('DaybookFiles') : null;
@@ -70,10 +71,19 @@ export async function openFile(blob, name) {
   return true;
 }
 
-/** Opens a web address in the browser: on Android the phone's own, elsewhere a new tab or the default browser. */
+let lastOpened = { to: '', at: 0 };
+
+/** Opens a web address in the default browser (a new tab when Onedesk is in a browser itself), or an email address in the mail app. */
 export async function openLink(url) {
-  if (files) return files.openLink({ url });
-  window.open(url, '_blank', 'noopener');
+  const to = safeHref(url);
+  if (!to) throw new Error("This link isn't a web address.");
+  // A double click opens it once.
+  const now = Date.now();
+  if (lastOpened.to === to && now - lastOpened.at < 500) return undefined;
+  lastOpened = { to, at: now };
+  if (files) return files.openLink({ url: to });
+  if (/^mailto:/i.test(to)) window.location.href = to; // a new tab would stay behind, empty
+  else window.open(to, '_blank', 'noopener');
   return undefined;
 }
 

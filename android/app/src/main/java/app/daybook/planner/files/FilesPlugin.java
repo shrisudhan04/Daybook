@@ -74,19 +74,41 @@ public class FilesPlugin extends Plugin {
      * {name, type, data: base64}: opens the file in the phone's app for it (Photos, a PDF viewer, Excel...).
      * Rejects with code "NO_APP" when no app on the phone opens that kind of file.
      */
-    /** Opens a web address in the phone's browser (the Microsoft sign-in page). */
+    /**
+     * Opens a web address in the phone's default browser, not in the app of that site (YouTube, Maps...), and an email
+     * address in the mail app.
+     */
     @PluginMethod
     public void openLink(PluginCall call) {
         String url = call.getString("url");
-        if (url == null || !url.startsWith("https://")) {
+        if (url == null || !url.matches("(?i)^(https?://|mailto:).+")) {
             call.reject("Not a web address.");
             return;
         }
+        Uri address = Uri.parse(url).normalizeScheme();
+        if ("mailto".equals(address.getScheme())) {
+            try {
+                getActivity().startActivity(new Intent(Intent.ACTION_SENDTO, address).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                call.resolve();
+            } catch (ActivityNotFoundException e) {
+                call.reject("This phone has no mail app.", "NO_APP");
+            }
+            return;
+        }
+        // The selector picks the app by "opens any web address", which only browsers do.
+        Intent open = new Intent(Intent.ACTION_VIEW, address).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent browser = new Intent(open);
+        browser.setSelector(new Intent(Intent.ACTION_VIEW, Uri.fromParts("http", "", null)).addCategory(Intent.CATEGORY_BROWSABLE));
         try {
-            getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            getActivity().startActivity(browser);
             call.resolve();
         } catch (ActivityNotFoundException e) {
-            call.reject("No browser on this phone opens it.", "NO_APP");
+            try {
+                getActivity().startActivity(open);
+                call.resolve();
+            } catch (ActivityNotFoundException none) {
+                call.reject("No browser on this phone opens it.", "NO_APP");
+            }
         }
     }
 

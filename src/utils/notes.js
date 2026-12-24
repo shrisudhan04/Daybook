@@ -1,4 +1,5 @@
 import { newId } from './cx';
+import { findLinks } from './textLinks';
 
 /** Opens a new note. It is saved once something is written in it. */
 export const newNotePath = () => `/notes?id=${newId()}&new=1`;
@@ -8,6 +9,17 @@ export const isEmptyNote = (note) => !note.title?.trim() && !note.contentText?.t
 
 const escapeHtml = (s) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** A line of plain text as HTML, with the addresses in it as links. */
+function inline(text) {
+  let at = 0;
+  let html = '';
+  for (const l of findLinks(text)) {
+    html += `${escapeHtml(text.slice(at, l.from))}<a href="${escapeHtml(l.href)}">${escapeHtml(text.slice(l.from, l.to))}</a>`;
+    at = l.to;
+  }
+  return html + escapeHtml(text.slice(at));
+}
 
 /**
  * Turns a quick plain-text note into rich-text HTML. The first line is the title;
@@ -34,17 +46,17 @@ export function noteFromPlainText(text) {
         list = 'task';
       }
       const checked = (task[1] || '').toLowerCase() === 'x';
-      html.push(`<li data-type="taskItem" data-checked="${checked}"><p>${escapeHtml(task[2])}</p></li>`);
+      html.push(`<li data-type="taskItem" data-checked="${checked}"><p>${inline(task[2])}</p></li>`);
     } else if (bullet) {
       if (list !== 'bullet') {
         close();
         html.push('<ul>');
         list = 'bullet';
       }
-      html.push(`<li><p>${escapeHtml(bullet[1])}</p></li>`);
+      html.push(`<li><p>${inline(bullet[1])}</p></li>`);
     } else {
       close();
-      if (line.trim()) html.push(`<p>${escapeHtml(line)}</p>`);
+      if (line.trim()) html.push(`<p>${inline(line)}</p>`);
     }
   }
   close();

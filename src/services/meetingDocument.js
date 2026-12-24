@@ -1,5 +1,5 @@
 import { activeQuestions, answerOf, meetingTitle } from '../utils/meetings';
-import { questionRuns, trimFormatted } from '../utils/questionFormat';
+import { linkedRuns, trimFormatted } from '../utils/questionFormat';
 
 /** The app's text colours on white paper (the same mix as .q-color in meetings.css). */
 const COLORS = { 1: '236BBE', 2: 'C86231', 3: '059A81', 4: 'C78C0B', 5: 'C36D95', 6: '05751D', 7: '5A44C0', 8: 'C23F44' };
@@ -12,22 +12,23 @@ export const questionsToExport = (m, includeAnswered) => activeQuestions(m).filt
 /** A Word document (Blob) with the meeting's questions, and their answers when `includeAnswered` is on. */
 export async function questionsDocument(m, { includeAnswered = false } = {}) {
   // Only loaded when a document is made: it is a large library.
-  const { AlignmentType, Document, HeadingLevel, LevelFormat, Packer, Paragraph, TextRun } = await import('docx');
+  const { AlignmentType, Document, ExternalHyperlink, HeadingLevel, LevelFormat, Packer, Paragraph, TextRun } = await import('docx');
 
   const runs = (value, { bold }) =>
-    questionRuns(trimFormatted(value)).flatMap((r) =>
-      r.t.split('\n').map(
+    linkedRuns(trimFormatted(value)).flatMap((r) => {
+      const parts = r.t.split('\n').map(
         (text, i) =>
           new TextRun({
             text,
             break: i ? 1 : undefined,
             bold: bold ? !r.light : Boolean(r.bold),
             italics: r.italic,
-            underline: r.underline ? {} : undefined,
-            color: COLORS[r.color],
+            underline: r.underline || r.link ? {} : undefined,
+            color: COLORS[r.color] || (r.link ? COLORS[1] : undefined),
           }),
-      ),
-    );
+      );
+      return r.link ? [new ExternalHyperlink({ link: r.link, children: parts })] : parts;
+    });
   const line = (children, after = 60) => new Paragraph({ children, indent: { left: INDENT }, spacing: { after } });
   const note = (text) => new TextRun({ text, color: GREY, italics: true });
   const label = (text) => new TextRun({ text: `${text} `, bold: true, color: GREY });

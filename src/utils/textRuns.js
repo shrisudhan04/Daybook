@@ -1,11 +1,11 @@
 /**
  * Styles on part of a cell's text (a line, a word), like Excel's rich text in a cell.
- *   row.runs = { [columnId]: { text, spans: [{ from, to, b, i, u, s, color, fill }] } }
+ *   row.runs = { [columnId]: { text, spans: [{ from, to, b, i, u, s, color, fill, link }] } }
  * The spans count characters of `text`. They apply only while the cell still holds that exact text: when the text
  * changes elsewhere (Excel, a paste, another device) they are left out rather than landing on the wrong words.
  * Editing in Onedesk moves them along with the text (rebase).
  */
-export const RUN_KEYS = ['b', 'i', 'u', 's', 'color', 'fill'];
+export const RUN_KEYS = ['b', 'i', 'u', 's', 'color', 'fill', 'link'];
 
 const clean = (style) => {
   const out = {};

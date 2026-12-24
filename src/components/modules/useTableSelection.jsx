@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, ClipboardPaste, Columns3, Copy, Eraser, EyeOff, Grid2x2Plus, Heading, ImagePlus, TableCellsMerge, TableCellsSplit, Rows3, Scissors, TableColumnsSplit, TableRowsSplit } from 'lucide-react';
+import { Check, ChevronDown, ClipboardPaste, Columns3, Copy, Eraser, ExternalLink, EyeOff, Grid2x2Plus, Heading, ImagePlus, Link2, Pencil, TableCellsMerge, TableCellsSplit, Rows3, Scissors, TableColumnsSplit, TableRowsSplit } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { Popup } from '../ui/Popup';
@@ -30,6 +30,10 @@ import { allHave, pasteStyle, styleCells } from '../../utils/cellStyle';
 import { storeImages, withImages } from '../../services/cellImageService';
 import { MenuIcon } from '../ui/MenuIcon';
 import { formulaPick } from './formulaInput';
+import { isFormula } from '../../utils/formulas';
+import { linksIn } from '../../utils/textLinks';
+import { runsOf } from '../../utils/textRuns';
+import { openLink } from '../../platform/files';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const mod = (e) => e.ctrlKey || e.metaKey;
@@ -39,14 +43,14 @@ const mod = (e) => e.ctrlKey || e.metaKey;
  * A click selects a cell (a second click, a double-click, Enter, F2 or typing edits it); drag or Shift for a range;
  * a column's name selects the column, the space at a row's end selects the row; Ctrl+A everything.
  * Delete clears, Ctrl+C / X / V copy, cut and paste (with Excel too), Ctrl+− and Ctrl++ ask what to delete or insert,
- * Ctrl+Z / Ctrl+Y undo and redo. Right-click (or hold on a phone) opens the same as a menu.
+ * A click on a link in a cell opens it; Ctrl+K puts one there (`onLink`). Ctrl+Z / Ctrl+Y undo and redo. Right-click (or hold on a phone) opens the same as a menu.
  *
  * `rows`: the rows as shown; `onEdit(rowId, colId, seed)` opens a cell for typing (seed: the key typed, or null).
  * `hidden`: the indexes of hidden columns, which the arrow keys step over; `onHide(colIds)` hides columns.
  */
 const NONE = new Set();
 
-export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, onError, onDone }) {
+export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, onLink, onError, onDone }) {
   const { id, table } = entry;
   const columns = table.columns;
   const [sel, setSel] = useState(null); // { a: [r, c], f: [r, c], kind: 'cells' | 'rows' | 'cols' }
@@ -55,6 +59,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
   const grid = useRef(null);
   const drag = useRef(false);
   const tap = useRef(null); // a finger put on a cell: [r, c], until it is held (menu) or lifted (edit)
+  const held = useRef(false); // the finger was held on a cell: letting go opens no link
   const history = useRef({ undo: [], redo: [] });
   const painter = useRef(null); // { style, armed }: armed once the click that picked it up is over
   const [painting, setPainting] = useState(false);
@@ -348,6 +353,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
       const on = allHave(latest.current, picked, key);
       return handled(), perform((t, now) => styleCells(t, picked, { [key]: on ? null : true }, now));
     }
+    if (mod(e) && !e.shiftKey && k.toLowerCase() === 'k' && onLink) return handled(), onLink();
     if (mod(e) && k.toLowerCase() === 'a') return handled(), setSel({ a: [0, shownCol(0, 1)], f: [lastRow, lastCol], kind: 'cells' });
     if (mod(e) && (k === '-' || k === '_')) return handled(), askDelete();
     if (mod(e) && (k === '+' || k === '=')) return handled(), askInsert();
@@ -387,6 +393,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
         // Pop-ups opened from a cell pass their clicks up to it (React does that through portals): not a cell click.
         if (!e.currentTarget.contains(e.target) || e.target.closest('textarea, input, .mtable__resize, .fill-handle, .fill-options, .cell-img, [data-popup]')) return;
         setLastFill(null);
+        held.current = false;
         if (e.pointerType === 'touch') {
           // A tap edits as before; holding selects the cell and opens the menu.
           const { clientX: x, clientY: y } = e;
@@ -394,6 +401,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
           clearTimeout(timer.t);
           timer.t = setTimeout(() => {
             tap.current = null;
+            held.current = true;
             setSel({ a: [r, c], f: [r, c], kind: 'cells' });
             setMenu({ x, y });
             navigator.vibrate?.(15);
@@ -420,12 +428,18 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
         if (!interactive) {
           e.preventDefault(); // no text selection while dragging over cells
           focusGrid();
-          if (wasActive && !e.shiftKey) editActive();
+          if (wasActive && !e.shiftKey && !e.target.closest('a.text-link')) editActive();
         }
       },
       onClick: (e) => {
         const t = tap.current;
         tap.current = null;
+        const link = e.target.closest('a.text-link');
+        if (link) {
+          e.preventDefault(); // opened here, in the default browser, never inside Onedesk
+          if (!formulaPick.current && !held.current && !e.shiftKey) openLink(link.getAttribute('href')).catch(onError);
+          return;
+        }
         if (!t || t[0] !== r || t[1] !== c || e.target.closest('button, textarea, input')) return;
         const row = rows[r];
         if (!isSection(row)) onEdit(row.id, columns[c].id, null);
@@ -434,7 +448,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
         if (drag.current && sel) setSel((s) => s && { ...s, f: [r, c], kind: 'cells' });
       },
       onDoubleClick: (e) => {
-        if (e.target.closest('button, textarea, input')) return;
+        if (e.target.closest('button, textarea, input, a.text-link')) return;
         setSel({ a: [r, c], f: [r, c], kind: 'cells' });
         const row = rows[r];
         if (!isSection(row)) onEdit(row.id, columns[c].id, null);
@@ -522,6 +536,11 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
   const many = picked && (picked.rows.length > 1 || picked.cols.length > 1);
   const merged = !!picked && rows.some((r) => r.merge && Object.values(r.merge).some((m) => m.rows.some((x) => picked.rows.includes(x)) && m.cols.some((x) => picked.cols.includes(x))));
   const pickedRows = picked ? rows.filter((r) => picked.rows.includes(r.id)) : [];
+  // The one cell picked, when it can hold a link, and the first link in it.
+  const linkRow = !many && active && !isSection(rows[active[0]]) && columns[active[1]].type === 'text' ? rows[active[0]] : null;
+  const linkText = linkRow ? String(linkRow.cells[columns[active[1]].id] ?? '') : '';
+  const canLink = !!linkRow && !!onLink && !isFormula(linkText);
+  const firstLink = canLink ? linksIn(linkText, runsOf(linkRow, columns[active[1]].id, linkText))[0] : null;
   const allHeadings = pickedRows.length > 0 && pickedRows.every(isSection);
   const merge = () => picked && perform((t, now) => mergeCells(t, picked, now), 'Cells merged.');
   const unmerge = () => picked && perform((t, now) => unmergeCells(t, picked, now), 'Cells unmerged.');
@@ -540,6 +559,14 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
           ]}
           title={picked.rows.length * picked.cols.length > 1 ? `${picked.rows.length} × ${picked.cols.length} cells` : null}
           items={[
+            // A tap on the phone opens a link, so changing its text is here.
+            ...(firstLink
+              ? [
+                  { icon: ExternalLink, label: 'Open link', onClick: () => openLink(firstLink.href).catch(onError) },
+                  { icon: Pencil, label: 'Edit text', keys: 'F2', onClick: () => editActive() },
+                ]
+              : []),
+            ...(canLink ? [{ icon: Link2, label: firstLink ? 'Change link…' : 'Add link…', keys: 'Ctrl+K', onClick: onLink }, '-'] : []),
             { icon: TableRowsSplit, label: 'Insert…', keys: 'Ctrl++', onClick: askInsert },
             { icon: ImagePlus, label: 'Insert picture…', onClick: chooseImages },
             { icon: TableColumnsSplit, label: 'Delete…', keys: 'Ctrl+−', danger: true, onClick: askDelete },

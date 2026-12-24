@@ -157,13 +157,13 @@ function createWindow({ hidden = false } = {}) {
 
   // Links to other sites open in the default browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/.test(url)) shell.openExternal(url);
+    if (/^(https?|mailto):/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (event, url) => {
     if (!url.startsWith('app://') && !(devUrl && url.startsWith(devUrl))) {
       event.preventDefault();
-      if (/^https?:/.test(url)) shell.openExternal(url);
+      if (/^(https?|mailto):/i.test(url)) shell.openExternal(url);
     }
   });
 
