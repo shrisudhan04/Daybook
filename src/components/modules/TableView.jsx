@@ -42,7 +42,7 @@ import { MenuIcon } from '../ui/MenuIcon';
 import { RichCellEditor, richEditing, RichText } from './RichCellEditor';
 import { LinkDialog } from './LinkDialog';
 import { runsOf, withRuns } from '../../utils/textRuns';
-import { linksIn, withLink } from '../../utils/textLinks';
+import { linkPlace, linksIn, withLink } from '../../utils/textLinks';
 
 const PAGE = 150; // rows shown at a time
 const LONG_TEXT = 80;
@@ -348,7 +348,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
     setLook({ hidden: [...next] });
   };
   const showCols = (ids) => setLook({ hidden: ids ? [...hidden].filter((h) => !ids.includes(h)) : [] });
-  // Adding or changing a link: on the words selected in the cell being typed in, else the cell's link, else all of it.
+  // Adding or changing a link: on the words selected in the cell being typed in, else as linkPlace says. Never on the comments next to it.
   const [linking, setLinking] = useState(null); // { rowId, colId, text, spans, range, shown, href, saved }
   const askLink = () => {
     const typing = richEditing.current?.cell ? richEditing.current : null;
@@ -364,10 +364,9 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
       return;
     }
     const kept = String(row.cells[column.id] ?? '');
-    const { text, spans, range: words } = typing ? typing.take() : { text: kept, spans: runsOf(row, column.id, kept) || [], range: null };
-    const links = linksIn(text, spans);
-    const link = words ? links.find((l) => l.from < words.to && l.to > words.from) : links[0];
-    const range = words || link || { from: 0, to: text.length };
+    const { text, spans, range: words, caret } = typing ? typing.take() : { text: kept, spans: runsOf(row, column.id, kept) || [], range: null, caret: null };
+    const range = words || linkPlace(text, spans, caret);
+    const link = linksIn(text, spans).find((l) => l.from < range.to && l.to > range.from);
     setLinking({
       ...at,
       text,

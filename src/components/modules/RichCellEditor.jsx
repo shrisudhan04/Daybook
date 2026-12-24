@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef } from 'react';
-import { applyRun, pieces, rebaseRuns, RUN_KEYS, toggleRun } from '../../utils/textRuns';
+import { applyRun, pieces, RUN_KEYS, toggleRun } from '../../utils/textRuns';
 import { FILL_COLORS, TEXT_COLORS } from '../../utils/cellStyle';
 import { linkedSpans, safeHref, settleLinks } from '../../utils/textLinks';
 import { splitMatches } from '../../utils/tableView';
@@ -71,9 +71,15 @@ const cssText = (style) =>
     .join(';');
 
 function html(text, spans) {
-  return pieces(text, spans)
-    .map((p) => (Object.keys(p.style).length ? `<span data-run='${esc(JSON.stringify(p.style))}' style="${cssText(p.style)}">${esc(p.text)}</span>` : esc(p.text)))
-    .join('');
+  const parts = pieces(text, spans).map((p) => {
+    if (!Object.keys(p.style).length) return esc(p.text);
+    // A link is a real one, so the browser itself keeps what is typed next to it out of it.
+    const href = safeHref(p.style.link);
+    const tag = href ? 'a' : 'span';
+    return `<${tag}${href ? ` href="${esc(href)}"` : ''} data-run='${esc(JSON.stringify(p.style))}' style="${cssText(p.style)}">${esc(p.text)}</${tag}>`;
+  });
+  // The caret can only stand on an empty last line when a line break follows it (read() leaves that one out).
+  return parts.join('') + (text.endsWith('\n') ? '<br>' : '');
 }
 
 /** The text and the style of each character, read back from what is in the editor. */
@@ -183,13 +189,30 @@ export function RichCellEditor({ value, spans, label, className, cell, onSave, o
     }
   };
 
+  /** What is typed so far. Text typed next to a link is taken out of it (not halfway through a word a keyboard is still suggesting). */
+  const sync = ({ show = false, undo = false } = {}) => {
+    const el = ref.current;
+    const { text, spans: typed } = read(el);
+    const old = model.current;
+    if (undo) {
+      model.current = { text, spans: typed };
+      return model.current;
+    }
+    const sel = window.getSelection();
+    const caret = sel.rangeCount && el.contains(sel.focusNode) ? offsetOf(el, sel.focusNode, sel.focusOffset) : undefined;
+    const next = settleLinks(text, typed, old.text, old.spans, caret);
+    model.current = { text, spans: next };
+    const links = (list) => JSON.stringify(list.filter((s) => s.link).map((s) => [s.from, s.to, s.link]));
+    if (show && caret !== undefined && links(next) !== links(typed)) render(text, next, { from: caret, to: caret });
+    return model.current;
+  };
+
   const finish = (save, enter = false) => {
     if (done.current) return;
     done.current = true;
     richEditing.current = null;
     if (save) {
-      const { text, spans: typed } = read(ref.current);
-      const next = settleLinks(text, typed, value, spans);
+      const { text, spans: next } = sync();
       if (text !== value || JSON.stringify(next) !== JSON.stringify(spans || [])) onSave(text, next);
     }
     onClose?.(enter);
@@ -225,12 +248,15 @@ export function RichCellEditor({ value, spans, label, className, cell, onSave, o
     };
     richEditing.current = {
       cell,
-      /** What is typed so far and the words selected in it, then saves and closes: for the link dialog. */
+      /** What is typed so far and the words selected in it (or where the caret is), then saves and closes: for the link dialog. */
       take: () => {
-        const now = read(el);
+        const now = sync();
         const sel = range.current;
         finish(true);
-        return { text: now.text, spans: settleLinks(now.text, now.spans, value, spans), range: sel && sel.to > sel.from ? sel : null };
+        const caret = sel ? Math.min(sel.to, now.text.length) : now.text.length;
+        // Just opened, nothing typed: the same as only choosing the cell.
+        const fresh = now.text === value && caret === value.length && !/\s$/.test(value);
+        return { ...now, range: sel && sel.to > sel.from ? sel : null, caret: fresh ? null : caret };
       },
       hasRange: () => !!range.current && range.current.to > range.current.from,
       apply: (patch) => style((now, n, from, to) => applyRun(now, n, from, to, patch)),
@@ -291,10 +317,8 @@ export function RichCellEditor({ value, spans, label, className, cell, onSave, o
         e.preventDefault();
         document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
       }}
-      onInput={() => {
-        const { text } = read(ref.current);
-        model.current = { text, spans: rebaseRuns(model.current.spans, model.current.text, text) };
-      }}
+      onInput={(e) => sync({ show: !e.nativeEvent.isComposing, undo: /^history/.test(e.nativeEvent.inputType) })}
+      onCompositionEnd={() => sync({ show: true })}
       onBlur={() => {
         // The ribbon keeps the focus where it is; anything else that takes it ends the editing.
         setTimeout(() => {

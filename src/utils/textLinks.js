@@ -93,16 +93,51 @@ export function withLink(text, spans, range, shown, href) {
 }
 
 /**
- * After typing in a cell: what was typed straight after a link isn't part of it. `before` and `old` are the text and
- * spans the typing started from.
+ * The spans after typing: a link stays on its own words, and what is typed before, after or on a line under it is plain
+ * text. `before` and `old` are the text and spans just before; `caret` is where the typing ended, when known.
  */
-export function settleLinks(text, spans, before, old) {
-  let next = spans;
-  const known = linksIn(before, (old || []).filter((s) => s.link)).map((l) => ({ ...l, text: before.slice(l.from, l.to) }));
-  for (const l of linksIn(text, spans.filter((s) => s.link))) {
-    const shown = text.slice(l.from, l.to);
-    const was = known.find((k) => k.href === l.href && shown.length > k.text.length && shown.startsWith(k.text));
-    if (was) next = applyRun(next, text.length, l.from + was.text.length, l.to, { link: null });
+export function settleLinks(text, spans, before, old, caret) {
+  const was = Array(before.length).fill(null);
+  for (const s of old || []) if (s.link) was.fill(s.link, s.from, s.to);
+  let from = 0;
+  let end = 0; // how much of the end is as it was
+  const typed = text.length - before.length;
+  if (typed > 0 && caret >= typed && text.slice(0, caret - typed) + text.slice(caret) === before) {
+    from = caret - typed;
+    end = text.length - caret;
+  } else {
+    while (from < before.length && from < text.length && before[from] === text[from]) from += 1;
+    while (end < before.length - from && end < text.length - from && before[before.length - 1 - end] === text[text.length - 1 - end]) end += 1;
+  }
+  const gone = was.slice(from, before.length - end);
+  const left = was[from - 1] || null;
+  const right = was[before.length - end] || null;
+  // Typing inside a link, or over part of its words, changes the words it shows.
+  const link = gone.length ? gone.every((l) => l && l === gone[0]) && [left, right].includes(gone[0]) && gone[0] : left === right && left;
+  const now = [...was.slice(0, from), ...Array(text.length - from - end).fill(link || null), ...was.slice(before.length - end)];
+  let next = applyRun(spans, text.length, 0, text.length, { link: null });
+  for (let i = 0; i < now.length; ) {
+    let to = i + 1;
+    while (to < now.length && now[to] === now[i]) to += 1;
+    if (now[i]) next = applyRun(next, text.length, i, to, { link: now[i] });
+    i = to;
   }
   return next;
+}
+
+/**
+ * What a new link goes on when no words are selected: the link or the word at the caret (nothing there: a new link is put
+ * in at the caret); without a caret, the cell's first link or its first line. The rest of the cell stays as it is.
+ */
+export function linkPlace(text, spans, caret = null) {
+  const links = linksIn(text, spans);
+  if (caret === null) {
+    if (links[0]) return { from: links[0].from, to: links[0].to };
+    const from = text.length - text.trimStart().length;
+    const line = text.slice(from).split('\n')[0].trimEnd();
+    return { from, to: from + line.length };
+  }
+  const at = links.find((l) => l.from <= caret && l.to >= caret);
+  if (at) return { from: at.from, to: at.to };
+  return { from: caret - text.slice(0, caret).match(/\S*$/)[0].length, to: caret + text.slice(caret).match(/^\S*/)[0].length };
 }

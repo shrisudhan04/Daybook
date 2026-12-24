@@ -4,7 +4,7 @@ import { tablesWorkbook } from '../src/services/excelExport';
 import { questionsDocument } from '../src/services/meetingDocument';
 import { noteFromPlainText } from '../src/utils/notes';
 import { fromDoc, linkedRuns, toDoc } from '../src/utils/questionFormat';
-import { findLinks, linkAddress, linkedSpans, linksIn, ownLink, safeHref, settleLinks, withLink } from '../src/utils/textLinks';
+import { findLinks, linkAddress, linkedSpans, linkPlace, linksIn, ownLink, safeHref, settleLinks, withLink } from '../src/utils/textLinks';
 
 const LOCAL = 'https://localhost:8080';
 
@@ -58,6 +58,28 @@ describe('links in a cell', () => {
     const old = [{ from: 0, to: 13, link: LOCAL }];
     expect(settleLinks('student-local is up', [{ from: 0, to: 19, link: LOCAL }], 'student-local', old)).toEqual(old);
     expect(settleLinks('student-lokal', [{ from: 0, to: 13, link: LOCAL }], 'student-local', old)).toEqual(old);
+  });
+  it('keeps comments typed next to a link out of it', () => {
+    const old = [{ from: 0, to: 5, link: LOCAL }];
+    const all = (n) => [{ from: 0, to: n, link: LOCAL }]; // what the browser made of it
+    expect(settleLinks('68425\njgk;h', all(11), '68425', old)).toEqual(old);
+    expect(settleLinks('68425\n', all(6), '68425', old, 6)).toEqual(old);
+    expect(settleLinks('684255', all(6), '68425', old, 6)).toEqual(old);
+    expect(settleLinks('see 68425', all(9), '68425', old, 4)).toEqual([{ from: 4, to: 9, link: LOCAL }]);
+    expect(settleLinks('68x425', all(6), '68425', old, 3)).toEqual(all(6)); // inside it: part of its words
+    expect(settleLinks('other', all(5), '68425', old, 5)).toEqual([]); // typed over: no link left
+    expect(settleLinks('68425b', [{ from: 0, to: 6, link: LOCAL, b: true }], '68425', old)).toEqual([{ from: 0, to: 5, b: true, link: LOCAL }, { from: 5, to: 6, b: true }]);
+    expect(settleLinks('6842', all(4), '68425', old, 4)).toEqual(all(4));
+  });
+  it('links a word or a line, never the whole cell', () => {
+    const at = (text, spans, caret) => { const p = linkPlace(text, spans, caret); return text.slice(p.from, p.to); };
+    expect(at('68425\njgk;h', [])).toBe('68425');
+    expect(at('Student app', [])).toBe('Student app');
+    expect(at('see 68425', [], 9)).toBe('68425');
+    expect(linkPlace('see ', [], 4)).toEqual({ from: 4, to: 4 });
+    expect(withLink('see ', [], { from: 4, to: 4 }, 'app', LOCAL)).toEqual({ text: 'see app', spans: [{ from: 4, to: 7, link: LOCAL }] });
+    expect(at('my app is up', [{ from: 3, to: 6, link: LOCAL }], 6)).toBe('app');
+    expect(at('my app is up', [{ from: 3, to: 6, link: LOCAL }])).toBe('app');
   });
   it('goes to Excel as a real link', () => {
     const table = {

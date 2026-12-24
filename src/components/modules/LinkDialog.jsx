@@ -21,7 +21,7 @@ export function LinkDialog({ text, href, onSave, onRemove, onClose }) {
       <Field label="Link" error={address.trim() && !to ? 'Enter a web address or an email.' : undefined}>
         <input className="input" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={address} placeholder="https://example.com" onChange={(e) => setAddress(e.target.value)} data-autofocus />
       </Field>
-      <Field label="Text to show" hint="Leave it empty to show the link itself.">
+      <Field label="Text to show" hint="Only these words are the link. Leave it empty to show the address.">
         <textarea className="input" rows={2} value={shown} onChange={(e) => setShown(e.target.value)} />
       </Field>
       {onRemove && (
