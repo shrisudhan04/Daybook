@@ -151,6 +151,51 @@
   color: var(--text-2);
 }
 
+/* Upcoming and Completed, each with its months */
+.journeys + .journeys {
+  margin-top: var(--space-4);
+}
+.journeys .tickets__month {
+  margin-top: var(--space-2);
+}
+.journeys .tickets__none {
+  margin-top: var(--space-2);
+}
+
+/* A journey today is green, one tomorrow is amber: the row, and a label beside its route */
+.ticket-row.is-today { --soon: var(--success); --soon-soft: var(--success-soft); }
+.ticket-row.is-tomorrow { --soon: var(--warning); --soon-soft: var(--warning-soft); }
+.ticket-row:is(.is-today, .is-tomorrow) {
+  margin: 2px 0;
+  border-bottom: 0;
+  border-radius: var(--radius);
+  background: var(--soon-soft);
+  box-shadow: inset 3px 0 0 var(--soon);
+  padding-left: 6px;
+}
+.ticket-row:is(.is-today, .is-tomorrow) .ticket-row__open:hover {
+  background: none;
+}
+.ticket-row__second {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ticket-row__soon {
+  display: none;
+}
+.trip-soon {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 99px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.6;
+}
+.trip-soon.is-today { background: var(--success); color: var(--surface); }
+.trip-soon.is-tomorrow { background: var(--warning); color: var(--surface); }
+
 /* The form */
 .ticket-form__file {
   display: flex;
@@ -199,8 +244,15 @@
 }
 
 @media (max-width: 560px) {
-  .ticket-row__facts {
+  .ticket-row__second {
     display: none;
+  }
+  .ticket-row__soon {
+    display: inline-flex;
+  }
+  .ticket-row .trip-soon {
+    padding: 0 6px;
+    font-size: 0.6875rem;
   }
 
   /* On a phone each ticket is two short lines beside a small tile: the route, then the days and times. */
@@ -265,6 +317,9 @@
 
   .ticket-row__when .ticket-row__day { font-weight: 600; color: var(--text); }
   .ticket-row__when .ticket-row__time::before { content: '·'; margin-right: 6px; color: var(--text-3); }
+
+  /* With a label the times may go on to a line of their own: no dot to start it. */
+  .ticket-row__when .ticket-row__soon ~ .ticket-row__time::before { content: none; }
 
   .ticket-row__day svg {
     width: 10px;

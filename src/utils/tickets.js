@@ -258,6 +258,19 @@ export const tripOver = (t, now = new Date()) => {
   return !!end && end < now;
 };
 
+/**
+ * Where a journey is: 'done' once it has arrived (without an arrival time, once its day is over), 'today' when it is
+ * today or on the way, 'tomorrow', or 'later' (also without a date).
+ */
+export function journeyDay(t, now = new Date()) {
+  if (!t?.date) return 'later';
+  const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const arrives = t.endDate || t.date;
+  if (new Date(`${arrives}T${t.endTime || '23:59'}:${t.endTime ? '00' : '59'}`) < now) return 'done';
+  if (t.date <= key(now)) return 'today';
+  return t.date === nextDay(key(now)) ? 'tomorrow' : 'later';
+}
+
 /** Every traveller named on these tickets, by name, each once. */
 export function travellersOf(tickets) {
   const names = new Map();

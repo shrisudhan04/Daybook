@@ -70,6 +70,22 @@ describe('ticket order', () => {
   });
 });
 
+describe('where a journey is', () => {
+  it('is completed, today, tomorrow or later', async () => {
+    const { journeyDay } = await import('../src/utils/tickets');
+    const now = new Date('2026-12-31T14:00:00');
+    const day = (date, time = '', endDate = '', endTime = '') => journeyDay({ date, time, endDate, endTime }, now);
+    expect(day('2026-12-30', '21:00')).toBe('done');
+    expect(day('2026-12-31', '06:00', '2026-12-31', '11:00')).toBe('done'); // arrived this morning
+    expect(day('2026-12-31', '06:00')).toBe('today'); // left this morning, no arrival known
+    expect(day('2026-12-31')).toBe('today');
+    expect(day('2026-12-30', '21:00', '2026-12-31', '16:00')).toBe('today'); // still on the way
+    expect(day('2027-01-01', '00:10')).toBe('tomorrow');
+    expect(day('2027-01-02')).toBe('later');
+    expect(day('')).toBe('later');
+  });
+});
+
 describe('travellers', () => {
   it('reads passengers from a train ticket and a bus ticket', async () => {
     const { findTravellers, readTicket: read } = await import('../src/utils/tickets');

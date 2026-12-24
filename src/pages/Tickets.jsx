@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowDownWideNarrow, ArrowRight, ArrowUpNarrowWide, Pencil, Plus, Ticket, Users } from 'lucide-react';
+import { ArrowDownWideNarrow, ArrowRight, ArrowUpNarrowWide, CalendarClock, ChevronDown, CircleCheck, Pencil, Plus, Ticket, Users } from 'lucide-react';
 import { db } from '../db/database';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -8,13 +8,13 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { FileViewer, viewKind } from '../components/documents/FileViewer';
 import { MODE_ICONS, TICKET_ACCEPT, TicketDialog } from '../components/tickets/TicketDialog';
 import { Button, IconButton } from '../components/ui/Button';
-import { EmptyState } from '../components/ui/misc';
+import { EmptyState, SectionBadge } from '../components/ui/misc';
 import { Segmented } from '../components/ui/Segmented';
 import { fileOf } from '../services/documentService';
 import { deleteTicket, readTicketFile, restoreTicketWithReminder } from '../services/ticketService';
 import { cloudFiles, getSyncState } from '../sync/syncService';
 import { openFile as openInApp, saveFile, safeFileName } from '../platform/files';
-import { TICKET_MODES, shortDay, ticketTitle, ticketsByMonth, travellersOf } from '../utils/tickets';
+import { TICKET_MODES, journeyDay, shortDay, ticketTitle, ticketsByMonth, travellersOf } from '../utils/tickets';
 import { Select } from '../components/ui/Select';
 import { formatTime } from '../utils/date';
 import { differenceInCalendarDays, format } from 'date-fns';
@@ -23,15 +23,18 @@ import { cx } from '../utils/cx';
 // The viewer names a file by its title; a ticket's title is its route, so it is shown under the file's own name.
 const asFile = (n) => ({ ...n, title: n.fileName || 'Ticket' });
 
-function TicketRow({ note, past, onOpen, onEdit }) {
+const SOON = { today: 'Today', tomorrow: 'Tomorrow' };
+
+function TicketRow({ note, day, onOpen, onEdit }) {
   const t = note.ticket || {};
   const Icon = MODE_ICONS[t.mode] || Ticket;
   const mode = TICKET_MODES.find((m) => m.value === t.mode)?.label || 'Ticket';
   const twoDays = t.endDate && t.endDate !== t.date;
   const times = [t.time, t.endTime].filter(Boolean).map(formatTime).join(' – ');
+  const soon = SOON[day] && <span className={cx('trip-soon', `is-${day}`)}>{SOON[day]}</span>;
   const facts = [t.travellers?.length && t.travellers.join(', '), t.seat, t.pnr && `PNR ${t.pnr}`].filter(Boolean).join(' · ');
   return (
-    <li className={cx('ticket-row', past && 'is-past')}>
+    <li className={cx('ticket-row', day === 'done' && 'is-past', SOON[day] && `is-${day}`)}>
       <button type="button" className="ticket-row__open" onClick={() => onOpen(note)}>
         <span className={cx('ticket-row__icon', `is-${t.mode || 'other'}`)} role="img" aria-label={mode}>
           <Icon size={20} aria-hidden />
@@ -42,9 +45,16 @@ function TicketRow({ note, past, onOpen, onEdit }) {
             <ArrowRight size={14} aria-label="to" />
             {t.to || '…'}
           </span>
-          {facts && <span className="ticket-row__facts">{facts}</span>}
+          {(soon || facts) && (
+            <span className="ticket-row__second">
+              {soon}
+              {facts && <span className="ticket-row__facts">{facts}</span>}
+            </span>
+          )}
         </span>
         <span className="ticket-row__when">
+          {/* On a phone the label stands here: the second line is this one. */}
+          {soon && <span className="ticket-row__soon">{soon}</span>}
           <span className="ticket-row__day">
             {shortDay(t.date)}
             {twoDays && (
@@ -72,9 +82,9 @@ function howFar(key, todayKey) {
 }
 
 /** The trips in date order down a line, with today marked among them: dots, dates and routes only. */
-function TripFlow({ tickets, todayKey, onOpen }) {
+function TripFlow({ tickets, now, todayKey, onOpen }) {
   const sorted = [...tickets].sort((a, b) => `${a.ticket.date}T${a.ticket.time}`.localeCompare(`${b.ticket.date}T${b.ticket.time}`));
-  const at = sorted.findIndex((n) => (n.ticket.endDate || n.ticket.date) >= todayKey);
+  const at = sorted.findIndex((n) => journeyDay(n.ticket, now) !== 'done');
   const steps = sorted.map((n) => ({ note: n }));
   steps.splice(at === -1 ? steps.length : at, 0, { today: true });
   return (
@@ -91,14 +101,14 @@ function TripFlow({ tickets, todayKey, onOpen }) {
             );
           const n = step.note;
           const t = n.ticket;
-          const past = (t.endDate || t.date) < todayKey;
+          const day = journeyDay(t, now);
           return (
-            <li key={n.id} className={cx('trip-flow__step', past && 'is-past')}>
+            <li key={n.id} className={cx('trip-flow__step', day === 'done' && 'is-past')}>
               <span className={cx('trip-flow__dot', `is-${t.mode || 'other'}`)} aria-hidden />
               <button type="button" className="trip-flow__open" onClick={() => onOpen(n)}>
                 <span className="trip-flow__head">
                   <span className="trip-flow__date">{format(new Date(`${t.date}T12:00:00`), 'MMM d')}</span>
-                  <span className="trip-flow__far">{howFar(t.date, todayKey)}</span>
+                  <span className={cx('trip-flow__far', SOON[day] && `trip-soon is-${day}`)}>{howFar(t.date, todayKey)}</span>
                 </span>
                 <span className="trip-flow__route">{ticketTitle(t)}</span>
               </button>
@@ -110,12 +120,43 @@ function TripFlow({ tickets, todayKey, onOpen }) {
   );
 }
 
-/** Bus and train tickets: added from the ticket's file, listed by the month they travel in, the latest first. */
+/** Journeys to come, or completed ones: a header with how many, which folds them away, then the tickets by month. */
+function Journeys({ kind, tickets, order, now, folded, onFold, onOpen, onEdit }) {
+  const done = kind === 'done';
+  const label = done ? 'Completed' : 'Upcoming';
+  return (
+    <section className={cx('journeys', done && 'is-done')} aria-label={`${label} journeys`}>
+      <div className="group-head">
+        <button type="button" className="task-group__label group-head__label" aria-expanded={!folded} onClick={onFold}>
+          <SectionBadge small icon={done ? CircleCheck : CalendarClock} tone={done ? 1 : 0} />
+          {label}
+          <span className="group-head__count">{tickets.length}</span>
+          <ChevronDown size={14} aria-hidden className={cx('group-head__chev', folded && 'is-folded')} />
+        </button>
+      </div>
+      {!folded && !tickets.length && <p className="tickets__none">No journeys coming up.</p>}
+      {!folded &&
+        ticketsByMonth(tickets, order).map((g) => (
+          <div key={g.month} className="tickets__month" role="group" aria-label={g.label}>
+            <h3 className="tickets__label">{g.label}</h3>
+            <ul className="ticket-list">
+              {g.tickets.map((n) => (
+                <TicketRow key={n.id} note={n} day={journeyDay(n.ticket, now)} onOpen={onOpen} onEdit={onEdit} />
+              ))}
+            </ul>
+          </div>
+        ))}
+    </section>
+  );
+}
+
+/** Bus and train tickets: added from the ticket's file, journeys to come before completed ones, by the month they travel in. */
 const ORDER_KEY = 'onedesk-tickets-order';
+const FOLD_KEY = 'onedesk-tickets-folded';
 
 export default function Tickets() {
   const toast = useToast();
-  const { todayKey } = useClock();
+  const { now, todayKey } = useClock();
   const tickets = useLiveQuery(() => db.notes.filter((n) => n.kind === 'ticket' && !n.deletedAt).toArray(), []);
   const [mode, setMode] = useState('all');
   // Latest or earliest trip first, kept for next time.
@@ -124,6 +165,13 @@ export default function Tickets() {
     const next = order === 'asc' ? 'desc' : 'asc';
     setOrder(next);
     globalThis.localStorage?.setItem(ORDER_KEY, next);
+  };
+  // Upcoming or Completed folded away, kept for next time: 'next', 'done' or both.
+  const [folded, setFolded] = useState(() => (globalThis.localStorage?.getItem(FOLD_KEY) || '').split(' ').filter(Boolean));
+  const fold = (kind) => {
+    const next = folded.includes(kind) ? folded.filter((k) => k !== kind) : [...folded, kind];
+    setFolded(next);
+    globalThis.localStorage?.setItem(FOLD_KEY, next.join(' '));
   };
   const [dialog, setDialog] = useState(null); // { item } or { file, read }
   const [viewing, setViewing] = useState(null);
@@ -139,12 +187,16 @@ export default function Tickets() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tickets, mode, who],
   );
-  const groups = useMemo(() => ticketsByMonth(shown, order), [shown, order]);
   if (!tickets) return <div className="page page--loading" aria-busy="true" />;
 
   const used = TICKET_MODES.filter((m) => tickets.some((n) => (n.ticket?.mode || 'other') === m.value));
   const filters = [{ value: 'all', label: 'All', count: tickets.length }, ...TICKET_MODES.filter((m) => m.value === 'bus' || m.value === 'train' || used.includes(m)).map((m) => ({ ...m, icon: MODE_ICONS[m.value] }))];
-  const next = [...tickets].filter((n) => (n.ticket?.endDate || n.ticket?.date || '') >= todayKey).sort((a, b) => `${a.ticket.date}${a.ticket.time}`.localeCompare(`${b.ticket.date}${b.ticket.time}`))[0];
+  const isDone = (n) => journeyDay(n.ticket, now) === 'done';
+  const journeys = [
+    { kind: 'next', tickets: shown.filter((n) => !isDone(n)) },
+    { kind: 'done', tickets: shown.filter(isDone) },
+  ].filter((g) => g.kind === 'next' || g.tickets.length);
+  const next = [...tickets].filter((n) => n.ticket?.date && !isDone(n)).sort((a, b) => `${a.ticket.date}${a.ticket.time}`.localeCompare(`${b.ticket.date}${b.ticket.time}`))[0];
 
   // Choosing or dropping the ticket's file reads it, then the form shows what was found.
   const upload = async (file) => {
@@ -245,7 +297,7 @@ export default function Tickets() {
         </EmptyState>
       ) : (
         <div className="tickets-layout">
-        <TripFlow tickets={tickets.filter((n) => n.ticket?.date && travelling(n))} todayKey={todayKey} onOpen={open} />
+        <TripFlow tickets={tickets.filter((n) => n.ticket?.date && travelling(n))} now={now} todayKey={todayKey} onOpen={open} />
         <div className="tickets">
           <div className="tickets__bar">
             <Segmented label="Show" value={mode} onChange={setMode} options={filters} size="sm" />
@@ -267,17 +319,11 @@ export default function Tickets() {
             </button>
             </span>
           </div>
-          {!groups.length && <p className="tickets__none">No {mode === 'all' ? '' : `${TICKET_MODES.find((m) => m.value === mode)?.label.toLowerCase()} `}tickets{who ? ` for ${who}` : ''} yet.</p>}
-          {groups.map((g) => (
-            <section key={g.month} className="tickets__month" aria-label={g.label}>
-              <h2 className="tickets__label">{g.label}</h2>
-              <ul className="ticket-list">
-                {g.tickets.map((n) => (
-                  <TicketRow key={n.id} note={n} past={(n.ticket?.endDate || n.ticket?.date || '') < todayKey} onOpen={open} onEdit={(item) => setDialog({ item })} />
-                ))}
-              </ul>
-            </section>
-          ))}
+          {!shown.length && <p className="tickets__none">No {mode === 'all' ? '' : `${TICKET_MODES.find((m) => m.value === mode)?.label.toLowerCase()} `}tickets{who ? ` for ${who}` : ''} yet.</p>}
+          {shown.length > 0 &&
+            journeys.map((g) => (
+              <Journeys key={g.kind} {...g} order={order} now={now} folded={folded.includes(g.kind)} onFold={() => fold(g.kind)} onOpen={open} onEdit={(item) => setDialog({ item })} />
+            ))}
         </div>
         </div>
       )}
