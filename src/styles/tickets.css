@@ -486,19 +486,23 @@
 
 /* Date order beside the Show filter. */
 .tickets__bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+/* The traveller picker and the order button are a pair: the same height, text and border, each with its icon inside. */
 .tickets__sort {
-  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px;
-  background: var(--surface); color: var(--text-2); font: inherit; font-size: var(--text-sm); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-sm); white-space: nowrap; cursor: pointer;
 }
-.tickets__sort:hover { color: var(--text); border-color: var(--accent); }
+.tickets__sort svg { flex: none; color: var(--text-3); }
+.tickets__sort:hover, .tickets__who .select:hover { border-color: var(--accent); }
 .tickets__tools { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.tickets__who { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
-.tickets__who .select { min-width: 140px; }
+.tickets__who { position: relative; display: inline-flex; min-width: 0; }
+.tickets__who > svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-3); pointer-events: none; }
+.tickets__who .select { min-width: 140px; max-width: 220px; padding-left: 31px; }
 /* Travellers in the ticket pop-up: the attendee field, full width like the other fields. */
 .ticket-form .attendees { align-self: stretch; flex: none; }
 
-/* Phones: a smaller traveller picker. */
+/* Phones: the pair fills the row, in line with the tickets under it. */
 @media (max-width: 560px) {
-  .tickets__who .select { min-width: 0; }
-  .tickets__who .select > button, .tickets__who button.select { min-height: 32px; padding-block: 4px; font-size: var(--text-sm); }
+  .tickets__tools { display: flex; flex: 1 1 100%; flex-wrap: nowrap; }
+  .tickets__who { flex: 1; }
+  .tickets__who .select { min-width: 0; max-width: none; }
 }

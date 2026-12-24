@@ -306,6 +306,7 @@ export default function Tickets() {
               <span className="tickets__who">
                 <Users size={15} aria-hidden />
                 <Select
+                  className="input--sm"
                   value={who}
                   onChange={setWho}
                   aria-label="Traveller"
