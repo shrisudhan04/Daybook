@@ -250,6 +250,7 @@ export function RichCellEditor({ value, spans, label, className, cell, onSave, o
       cell,
       /** What is typed so far and the words selected in it (or where the caret is), then saves and closes: for the link dialog. */
       take: () => {
+        remember(); // the browser tells of a moved caret a moment late
         const now = sync();
         const sel = range.current;
         finish(true);

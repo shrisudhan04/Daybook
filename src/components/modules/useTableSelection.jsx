@@ -34,6 +34,7 @@ import { isFormula } from '../../utils/formulas';
 import { linksIn } from '../../utils/textLinks';
 import { runsOf } from '../../utils/textRuns';
 import { openLink } from '../../platform/files';
+import { followDrag } from '../../utils/dragScroll';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const mod = (e) => e.ctrlKey || e.metaKey;
@@ -124,25 +125,22 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
 
   const focusGrid = () => grid.current?.focus({ preventScroll: true });
 
-  // Dragging the fill handle: the cell under the pointer (mouse or finger) says how far, and which way, to fill.
+  // Dragging the fill handle: the cell it has reached (mouse or finger) says how far, and which way, to fill.
+  const fillTo = (r, c) => {
+    const from = filling.current?.from;
+    if (!from) return;
+    const below = r - from.r1;
+    const above = from.r0 - r;
+    const right = c - from.c1;
+    const left = from.c0 - c;
+    const v = Math.max(below, above);
+    const h = Math.max(right, left);
+    if (v <= 0 && h <= 0) setFill({ dir: null });
+    else if (v >= h) setFill(below > 0 ? { dir: 'down', r0: from.r1 + 1, r1: r, c0: from.c0, c1: from.c1 } : { dir: 'up', r0: r, r1: from.r0 - 1, c0: from.c0, c1: from.c1 });
+    else setFill(right > 0 ? { dir: 'right', r0: from.r0, r1: from.r1, c0: from.c1 + 1, c1: c } : { dir: 'left', r0: from.r0, r1: from.r1, c0: c, c1: from.c0 - 1 });
+  };
   useEffect(() => {
     if (!fill && !filling.current) return undefined;
-    const move = (e) => {
-      const from = filling.current?.from;
-      if (!from) return;
-      const td = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('td[data-cell]');
-      if (!td || !grid.current?.contains(td)) return;
-      const [r, c] = td.dataset.cell.split(':').map(Number);
-      const below = r - from.r1;
-      const above = from.r0 - r;
-      const right = c - from.c1;
-      const left = from.c0 - c;
-      const v = Math.max(below, above);
-      const h = Math.max(right, left);
-      if (v <= 0 && h <= 0) setFill({ dir: null });
-      else if (v >= h) setFill(below > 0 ? { dir: 'down', r0: from.r1 + 1, r1: r, c0: from.c0, c1: from.c1 } : { dir: 'up', r0: r, r1: from.r0 - 1, c0: from.c0, c1: from.c1 });
-      else setFill(right > 0 ? { dir: 'right', r0: from.r0, r1: from.r1, c0: from.c1 + 1, c1: c } : { dir: 'left', r0: from.r0, r1: from.r1, c0: c, c1: from.c0 - 1 });
-    };
     const up = () => {
       const from = filling.current?.from;
       filling.current = null;
@@ -163,11 +161,9 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
         }
       }
     };
-    document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', up);
     document.addEventListener('pointercancel', up);
     return () => {
-      document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerup', up);
       document.removeEventListener('pointercancel', up);
     };
@@ -424,6 +420,8 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
         if (e.shiftKey && sel) setSel({ ...sel, f: [r, c], kind: 'cells' });
         else setSel({ a: [r, c], f: [r, c], kind: 'cells' });
         drag.current = !e.shiftKey;
+        // Past the table's edge it scrolls that way, and the selection goes on.
+        if (drag.current) followDrag(grid.current, e, (fr, fc) => drag.current && setSel((s) => (!s || (s.kind === 'cells' && s.f[0] === fr && s.f[1] === fc) ? s : { ...s, f: [fr, fc], kind: 'cells' })));
         const interactive = e.target.closest('button, [role="combobox"], .status-pick, .cell-date');
         if (!interactive) {
           e.preventDefault(); // no text selection while dragging over cells
@@ -619,6 +617,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
           setLastFill(null);
           filling.current = { from: rect };
           setFill({ dir: null });
+          followDrag(grid.current, e, fillTo);
         }}
       />
     );
