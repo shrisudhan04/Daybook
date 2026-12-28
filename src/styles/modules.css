@@ -3254,6 +3254,31 @@ body.has-full-view {
   }
 }
 
+/* A sheet tab being dragged, and the line where it would go. */
+.sheet-tab {
+  position: relative;
+}
+.sheet-tab.is-dragged {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+.sheet-tab.is-drop-before::after,
+.sheet-tab.is-drop-after::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.sheet-tab.is-drop-before::after {
+  left: 0;
+}
+.sheet-tab.is-drop-after::after {
+  right: 0;
+}
+
 /* + for a new sheet, after the sheet tabs, and the dot on a sheet not yet in the linked file. */
 .sheet-tab--add {
   align-self: center;

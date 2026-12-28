@@ -26,7 +26,8 @@ export const MODULE_FEATURES = [
         heading: 'Several sheets in one table',
         list: [
           'Under every table is a tab, [[Sheet1]]. Choose [[+]] ("New sheet") beside it, name the sheet, keep the same columns or start with new ones, and choose [[Add sheet]].',
-          'The sheets show as tabs under the table, and as one card in the module. Right-click a tab (hold it on a phone) to rename or delete it.',
+          'The sheets show as tabs under the table, and as one card in the module. Double-click a tab to rename it, or right-click it (hold it on a phone) for [[Rename sheet]] and [[Delete sheet]].',
+          'Drag a tab along the row to reorder the sheets. On a phone, hold it until the phone buzzes, then drag.',
         ],
       },
       {
@@ -404,7 +405,7 @@ export const MODULE_FEATURES = [
     summary: 'Keep a table and an Excel file in step both ways: a file on your PC, an online file, or through the Excel panel.',
     platforms: ['desktop', 'phone'],
     desktopLabel: 'Computer (link made on Windows)',
-    updated: '2026-12-18',
+    updated: '2026-12-28',
     keywords: ['two-way', 'sync excel', 'linked file', 'onedrive', 'sharepoint', 'open in excel', 'copy link', 'find on this pc', 'sheets'],
     purpose: [
       'A linked table changes when the Excel file changes, and the file changes when you edit the table. Each sheet of the file becomes a tab under the table.',
@@ -415,12 +416,12 @@ export const MODULE_FEATURES = [
         'In a module, choose [[New table]] › **Excel file on this PC**, then [[Choose Excel file]]. Pick the file (best in your OneDrive folder).',
         'Choose which sheets to link and choose [[Link file]].',
         'The bar above the table says the changes go both ways. It has [[Copy link]], [[Open in Excel]], [[Show in folder]] and [[Unlink from the Excel file]].',
-        'To add a sheet, choose [[+]] beside the sheet tabs ("New sheet"), name it and choose [[Add sheet]]. Right-click a sheet tab to rename or delete it.',
+        'To add a sheet, choose [[+]] beside the sheet tabs ("New sheet"), name it and choose [[Add sheet]]. Double-click a sheet tab to rename it, right-click it to delete it, or drag it to reorder the tabs. Names and order change only in Onedesk, not in the file.',
       ],
       phone: [
         'Link the file on the Windows app first: the table then shows on your phone too.',
         'Edits made on the phone reach the file the next time Onedesk runs on that PC.',
-        'Hold a sheet tab to rename or delete it.',
+        'Hold a sheet tab and let go to rename or delete it; hold it until the phone buzzes, then drag, to reorder the tabs.',
       ],
     },
     extra: [

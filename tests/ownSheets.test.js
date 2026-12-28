@@ -2,9 +2,9 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../src/db/database';
 import { createModule, deleteEntry, restoreEntry } from '../src/services/moduleService';
-import { addSheetTab, newSheetProblem, renameSheet } from '../src/services/newSheet';
+import { addSheetTab, moveSheet, newSheetProblem, renameSheet } from '../src/services/newSheet';
 import { replaceWithExcel } from '../src/services/replaceWithExcel';
-import { nextSheetName, sheetGroup, sheetName, sheetsWith } from '../src/utils/sheetGroups';
+import { nextSheetName, sheetGroup, sheetName, sheetsTitle, sheetsWith } from '../src/utils/sheetGroups';
 import { buildTable, liveRows, newColumn } from '../src/utils/tables';
 
 const table = (names, rows) => {
@@ -71,6 +71,32 @@ describe('Add sheet on a table made in Onedesk', () => {
     await renameSheet(two.id, 'Paint');
     expect(await tabs()).toEqual(['Costs', 'Paint']);
     expect(await titles(first.id)).toEqual(['January', 'Paint']);
+  });
+
+  it('sheets are reordered; the table keeps its name, and its card its place, category and pin', async () => {
+    await db.notes.update(first.id, { groupId: 'g1', groupRank: 2, pinned: true });
+    const two = await addSheetTab(first.id, 'Two');
+    const three = await addSheetTab(first.id, 'Three');
+    const tabs = async () => sheetsWith(await db.notes.get(first.id), await live());
+
+    await moveSheet(three.id, 0);
+    expect((await tabs()).map(sheetName)).toEqual(['Three', 'Sheet1', 'Two']);
+    expect(sheetsTitle(await tabs())).toBe('January');
+    expect((await tabs())[0]).toMatchObject({ groupId: 'g1', groupRank: 2, pinned: true, order: first.order });
+
+    await moveSheet(first.id, 2);
+    expect((await tabs()).map(sheetName)).toEqual(['Three', 'Two', 'Sheet1']);
+    await moveSheet(two.id, 0);
+    expect((await tabs()).map(sheetName)).toEqual(['Two', 'Three', 'Sheet1']);
+    expect((await tabs())[0]).toMatchObject({ groupId: 'g1', pinned: true, order: first.order });
+
+    // Renaming still reaches the right one, and a new sheet goes last.
+    await renameSheet(first.id, 'Costs');
+    await renameSheet(two.id, 'Zwei');
+    await addSheetTab(two.id, 'Four');
+    expect((await tabs()).map(sheetName)).toEqual(['Zwei', 'Three', 'Costs', 'Four']);
+    expect((await db.notes.get(first.id)).title).toBe('January');
+    expect(sheetsTitle(await tabs())).toBe('January');
   });
 
   it('a deleted sheet leaves the tabs and comes back in its place', async () => {

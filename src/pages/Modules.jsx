@@ -19,7 +19,9 @@ import { Button, IconButton } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/misc';
 import { deleteEntry, restoreEntry } from '../services/moduleService';
 import { moduleProgress, progress } from '../utils/tables';
-import { nextSheetName, sheetName, sheetsWith } from '../utils/sheetGroups';
+import { nextSheetName, sheetName, sheetsTitle, sheetsWith } from '../utils/sheetGroups';
+import { moveSheet } from '../services/newSheet';
+import { useTabDrag } from '../hooks/useTabDrag';
 import { FILE_KIND_NAMES, fileKind } from '../services/documentService';
 import { cx, plural } from '../utils/cx';
 import { GroupedLists, useGroups } from '../hooks/useGroups';
@@ -49,6 +51,11 @@ export default function Modules() {
   const [dialog, setDialog] = useState(null); // 'module' | 'table' | 'upload' | 'rename'
   const [tabMenu, setTabMenu] = useState(null); // { table, sheet, x, y }: right-click or hold on a sheet or table tab
   const tabHold = useRef({ timer: null, fired: false });
+  // The sheet tabs: drag to reorder, right-click or hold for the menu.
+  const sheetDrag = useTabDrag({
+    onMove: (t, to) => moveSheet(t.id, to).catch((err) => toast.error(err.message)),
+    onMenu: (t, x, y) => setTabMenu({ table: t, sheet: true, x, y }),
+  });
   // A table can fill the whole window; it stays so while moving between its sheets and tables.
   const [full, setFull] = useFullScreen(!!params.get('table'));
 
@@ -176,8 +183,8 @@ export default function Modules() {
   const sheetsOf = (t) => sheetsWith(t, kept);
   const isFile = (t) => sheetsOf(t).length > 1;
   const firstOfFile = (t) => sheetsOf(t)[0] === t;
-  // Sheets added in Onedesk go by the name of the first one.
-  const fileTitle = (t) => (t.excel ? t.excel.label || t.excel.name.replace(/\.[^.]+$/, '') : sheetsOf(t)[0].title);
+  // Sheets added in Onedesk go by the name of the table they were added to.
+  const fileTitle = (t) => (t.excel ? t.excel.label || t.excel.name.replace(/\.[^.]+$/, '') : sheetsTitle(sheetsOf(t)));
   const tabs = kept.filter((t) => !isFile(t) || firstOfFile(t));
   // The open table's sheets show as tabs under it, with + for a new sheet at the end; also when it has only one.
   const currentSheets = current ? sheetsOf(current) : null;
@@ -261,11 +268,11 @@ export default function Modules() {
     );
   };
 
-  /** Right-click (computer) or hold (phone) on a sheet tab (`sheet`) or table tab: Rename, Delete. */
-  const tabProps = (t, sheet = !!t.excel) => ({
+  /** Right-click (computer) or hold (phone) on a table tab: Rename, Delete. */
+  const tabProps = (t) => ({
     onContextMenu: (e) => {
       e.preventDefault();
-      setTabMenu({ table: t, sheet, x: e.clientX, y: e.clientY });
+      setTabMenu({ table: t, sheet: !!t.excel, x: e.clientX, y: e.clientY });
     },
     onPointerDown: (e) => {
       if (e.pointerType === 'mouse') return;
@@ -275,7 +282,7 @@ export default function Modules() {
       tabHold.current.timer = setTimeout(() => {
         tabHold.current.fired = true;
         navigator.vibrate?.(15);
-        setTabMenu({ table: t, sheet, x: clientX, y: clientY });
+        setTabMenu({ table: t, sheet: !!t.excel, x: clientX, y: clientY });
       }, 500);
     },
     onPointerUp: () => clearTimeout(tabHold.current.timer),
@@ -288,6 +295,9 @@ export default function Modules() {
       e.stopPropagation();
     },
   });
+
+  /** The dialog that renames a tab: a sheet made here has a name of its own, others go by their title. */
+  const renameTab = (t, sheet) => setDialog(sheet && !t.excel ? { sheet: t } : { edit: t });
 
   const deleteTab = async (t) => {
     const sheets = sheetsOf(t);
@@ -374,7 +384,7 @@ export default function Modules() {
           {currentSheets && (
             <nav className="sheet-tabs" aria-label={`Sheets of ${current.excel?.name || fileTitle(current)}`}>
               {currentSheets.map((t) => (
-                <button key={t.id} {...tabProps(t, true)} type="button" className={cx('sheet-tab', t === current && 'is-active')} aria-current={t === current ? 'true' : undefined} onClick={() => open(selected.id, t.id)}>
+                <button key={t.id} {...sheetDrag.tab(t, t.id)} onDoubleClick={() => renameTab(t, true)} type="button" className={cx('sheet-tab', t === current && 'is-active', sheetDrag.mark(t.id))} aria-current={t === current ? 'true' : undefined} onClick={() => open(selected.id, t.id)}>
                   {sheetName(t)}
                   {t.excel?.newSheet && <span className="sheet-tab__new" title="Not in the file yet" aria-label="(not in the file yet)" />}
                 </button>
@@ -459,7 +469,7 @@ export default function Modules() {
           menu={tabMenu}
           alone={!isFile(tabMenu.table)}
           onClose={() => setTabMenu(null)}
-          onRename={(t) => setDialog(tabMenu.sheet && !t.excel ? { sheet: t } : { edit: t })}
+          onRename={(t) => renameTab(t, tabMenu.sheet)}
           onDelete={deleteTab}
         />
       )}

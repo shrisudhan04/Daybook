@@ -11,7 +11,7 @@ import { updateNote } from './noteService';
 import { addTables } from './moduleService';
 import { buildTable, starterColumns } from '../utils/tables';
 import { sheetNameProblem } from '../utils/xlsxPatch';
-import { sheetGroup, sheetName, sheetsWith, withSheetName } from '../utils/sheetGroups';
+import { sheetGroup, sheetName, sheetsWith, withPlace, withSheetName } from '../utils/sheetGroups';
 import { newId } from '../utils/cx';
 
 /** The first row a new sheet gets, and which sheet column each table column is in. */
@@ -54,6 +54,32 @@ export async function renameSheet(id, name) {
   const problem = await newSheetProblem(entry, name, id);
   if (problem) throw new Error(problem);
   return updateNote(id, withSheetName(entry, name.trim()));
+}
+
+/** Where the card of a table sits in its module; the first sheet stands for all of them there. */
+const cardPlace = (t) => ({ order: t.order, groupId: t.groupId ?? null, groupRank: t.groupRank ?? null, pinned: !!t.pinned });
+
+/**
+ * Moves a sheet to place `to` among its sheets (0 is first). Only the tabs in Onedesk: a linked Excel file keeps its
+ * own order. The card keeps its place, category and pin when another sheet becomes the first.
+ */
+export function moveSheet(id, to) {
+  return db.transaction('rw', db.notes, db.activity, async () => {
+    const entry = await db.notes.get(id);
+    if (entry?.kind !== 'table' || entry.deletedAt) throw new Error('This sheet no longer exists.');
+    const was = await sheetsOfFile(entry);
+    const now = was.filter((t) => t.id !== id);
+    now.splice(Math.max(0, Math.min(to, now.length)), 0, was.find((t) => t.id === id));
+    if (now.every((t, i) => t === was[i])) return;
+    for (const [i, t] of now.entries()) {
+      const change = withPlace(t, i);
+      if (now[0] !== was[0]) {
+        if (t === now[0]) Object.assign(change, cardPlace(was[0]));
+        else if (t === was[0]) Object.assign(change, cardPlace(now[0]));
+      }
+      await updateNote(t.id, change);
+    }
+  });
 }
 
 /** Adds a sheet beside a table made in Onedesk, which becomes the first sheet when it stood alone. */
