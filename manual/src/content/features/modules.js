@@ -5,7 +5,7 @@ export const MODULE_FEATURES = [
     title: 'Modules and tables',
     summary: 'Make a module, add tables to it by hand or from Excel files, and track progress.',
     platforms: ['desktop', 'phone'],
-    updated: '2026-12-18',
+    updated: '2026-12-28',
     video: 'v-tables-basics',
     keywords: ['new module', 'new table', 'create table', 'tracker', 'progress'],
     purpose: [
