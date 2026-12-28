@@ -3,7 +3,7 @@
     "id": "desktop-manual",
     "file": "/manuals/onedesk-desktop-manual.pdf",
     "fileName": "onedesk-desktop-manual.pdf",
-    "size": 7712762,
+    "size": 7715141,
     "pages": 168,
     "updated": "2026-12-28"
   },
@@ -11,7 +11,7 @@
     "id": "phone-manual",
     "file": "/manuals/onedesk-mobile-manual.pdf",
     "fileName": "onedesk-mobile-manual.pdf",
-    "size": 5781413,
+    "size": 5783031,
     "pages": 144,
     "updated": "2026-12-28"
   },
@@ -35,7 +35,7 @@
     "id": "feature-quick-add",
     "file": "/manuals/guides/onedesk-quick-add.pdf",
     "fileName": "onedesk-quick-add.pdf",
-    "size": 494036,
+    "size": 494038,
     "pages": 8,
     "updated": "2026-12-28"
   },
@@ -43,7 +43,7 @@
     "id": "feature-task-editor",
     "file": "/manuals/guides/onedesk-task-editor.pdf",
     "fileName": "onedesk-task-editor.pdf",
-    "size": 347847,
+    "size": 347845,
     "pages": 4,
     "updated": "2026-12-28"
   },
@@ -51,7 +51,7 @@
     "id": "feature-task-views",
     "file": "/manuals/guides/onedesk-task-views.pdf",
     "fileName": "onedesk-task-views.pdf",
-    "size": 469303,
+    "size": 469305,
     "pages": 6,
     "updated": "2026-12-28"
   },
@@ -59,7 +59,7 @@
     "id": "feature-complete-tasks",
     "file": "/manuals/guides/onedesk-complete-tasks.pdf",
     "fileName": "onedesk-complete-tasks.pdf",
-    "size": 201629,
+    "size": 201630,
     "pages": 2,
     "updated": "2026-12-28"
   },
@@ -67,7 +67,7 @@
     "id": "feature-pending-rollover",
     "file": "/manuals/guides/onedesk-pending-rollover.pdf",
     "fileName": "onedesk-pending-rollover.pdf",
-    "size": 241259,
+    "size": 241258,
     "pages": 2,
     "updated": "2026-12-28"
   },
@@ -75,7 +75,7 @@
     "id": "feature-repeating-tasks",
     "file": "/manuals/guides/onedesk-repeating-tasks.pdf",
     "fileName": "onedesk-repeating-tasks.pdf",
-    "size": 99225,
+    "size": 99223,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -91,7 +91,7 @@
     "id": "feature-history",
     "file": "/manuals/guides/onedesk-history.pdf",
     "fileName": "onedesk-history.pdf",
-    "size": 224205,
+    "size": 224204,
     "pages": 2,
     "updated": "2026-12-28"
   },
@@ -99,7 +99,7 @@
     "id": "feature-notes-write",
     "file": "/manuals/guides/onedesk-notes-write.pdf",
     "fileName": "onedesk-notes-write.pdf",
-    "size": 555545,
+    "size": 555544,
     "pages": 7,
     "updated": "2026-12-28"
   },
@@ -107,7 +107,7 @@
     "id": "feature-notes-organise",
     "file": "/manuals/guides/onedesk-notes-organise.pdf",
     "fileName": "onedesk-notes-organise.pdf",
-    "size": 235271,
+    "size": 235272,
     "pages": 3,
     "updated": "2026-12-28"
   },
@@ -115,7 +115,7 @@
     "id": "feature-quick-note",
     "file": "/manuals/guides/onedesk-quick-note.pdf",
     "fileName": "onedesk-quick-note.pdf",
-    "size": 193864,
+    "size": 193865,
     "pages": 2,
     "updated": "2026-12-28"
   },
@@ -123,7 +123,7 @@
     "id": "feature-meeting-new",
     "file": "/manuals/guides/onedesk-meeting-new.pdf",
     "fileName": "onedesk-meeting-new.pdf",
-    "size": 237675,
+    "size": 237674,
     "pages": 3,
     "updated": "2026-12-28"
   },
@@ -131,7 +131,7 @@
     "id": "feature-meeting-questions",
     "file": "/manuals/guides/onedesk-meeting-questions.pdf",
     "fileName": "onedesk-meeting-questions.pdf",
-    "size": 350962,
+    "size": 350961,
     "pages": 2,
     "updated": "2026-12-28"
   },
@@ -139,7 +139,7 @@
     "id": "feature-meeting-mode",
     "file": "/manuals/guides/onedesk-meeting-mode.pdf",
     "fileName": "onedesk-meeting-mode.pdf",
-    "size": 239897,
+    "size": 239898,
     "pages": 2,
     "updated": "2026-12-28"
   },
@@ -155,7 +155,7 @@
     "id": "feature-meeting-word",
     "file": "/manuals/guides/onedesk-meeting-word.pdf",
     "fileName": "onedesk-meeting-word.pdf",
-    "size": 369792,
+    "size": 369791,
     "pages": 3,
     "updated": "2026-12-28"
   },
@@ -163,7 +163,7 @@
     "id": "feature-modules-create",
     "file": "/manuals/guides/onedesk-modules-create.pdf",
     "fileName": "onedesk-modules-create.pdf",
-    "size": 283687,
+    "size": 285365,
     "pages": 3,
     "updated": "2026-12-28"
   },
@@ -171,7 +171,7 @@
     "id": "feature-categories-pins",
     "file": "/manuals/guides/onedesk-categories-pins.pdf",
     "fileName": "onedesk-categories-pins.pdf",
-    "size": 270914,
+    "size": 270913,
     "pages": 3,
     "updated": "2026-12-28"
   },
@@ -187,7 +187,7 @@
     "id": "feature-tables-structure",
     "file": "/manuals/guides/onedesk-tables-structure.pdf",
     "fileName": "onedesk-tables-structure.pdf",
-    "size": 349262,
+    "size": 349266,
     "pages": 2,
     "updated": "2026-12-28"
   },
@@ -195,7 +195,7 @@
     "id": "feature-tables-formatting",
     "file": "/manuals/guides/onedesk-tables-formatting.pdf",
     "fileName": "onedesk-tables-formatting.pdf",
-    "size": 211583,
+    "size": 211584,
     "pages": 2,
     "updated": "2026-12-28"
   },
@@ -211,7 +211,7 @@
     "id": "feature-highlight-rules",
     "file": "/manuals/guides/onedesk-highlight-rules.pdf",
     "fileName": "onedesk-highlight-rules.pdf",
-    "size": 276622,
+    "size": 276620,
     "pages": 2,
     "updated": "2026-12-28"
   },
@@ -219,7 +219,7 @@
     "id": "feature-sort-filter",
     "file": "/manuals/guides/onedesk-sort-filter.pdf",
     "fileName": "onedesk-sort-filter.pdf",
-    "size": 327806,
+    "size": 327809,
     "pages": 3,
     "updated": "2026-12-28"
   },
@@ -235,7 +235,7 @@
     "id": "feature-columns-statuses",
     "file": "/manuals/guides/onedesk-columns-statuses.pdf",
     "fileName": "onedesk-columns-statuses.pdf",
-    "size": 256845,
+    "size": 256843,
     "pages": 3,
     "updated": "2026-12-28"
   },
@@ -243,7 +243,7 @@
     "id": "feature-find-replace",
     "file": "/manuals/guides/onedesk-find-replace.pdf",
     "fileName": "onedesk-find-replace.pdf",
-    "size": 288284,
+    "size": 288286,
     "pages": 2,
     "updated": "2026-12-28"
   },
@@ -251,7 +251,7 @@
     "id": "feature-excel-import-export",
     "file": "/manuals/guides/onedesk-excel-import-export.pdf",
     "fileName": "onedesk-excel-import-export.pdf",
-    "size": 315574,
+    "size": 315573,
     "pages": 3,
     "updated": "2026-12-28"
   },
@@ -259,7 +259,7 @@
     "id": "feature-excel-link",
     "file": "/manuals/guides/onedesk-excel-link.pdf",
     "fileName": "onedesk-excel-link.pdf",
-    "size": 267865,
+    "size": 268188,
     "pages": 6,
     "updated": "2026-12-28"
   },
@@ -283,7 +283,7 @@
     "id": "feature-documents-folders",
     "file": "/manuals/guides/onedesk-documents-folders.pdf",
     "fileName": "onedesk-documents-folders.pdf",
-    "size": 273378,
+    "size": 273380,
     "pages": 3,
     "updated": "2026-12-28"
   },
@@ -291,7 +291,7 @@
     "id": "feature-documents-files",
     "file": "/manuals/guides/onedesk-documents-files.pdf",
     "fileName": "onedesk-documents-files.pdf",
-    "size": 378304,
+    "size": 378307,
     "pages": 6,
     "updated": "2026-12-28"
   },
@@ -323,7 +323,7 @@
     "id": "feature-vault-setup",
     "file": "/manuals/guides/onedesk-vault-setup.pdf",
     "fileName": "onedesk-vault-setup.pdf",
-    "size": 382574,
+    "size": 382571,
     "pages": 3,
     "updated": "2026-12-28"
   },
@@ -331,7 +331,7 @@
     "id": "feature-vault-unlock",
     "file": "/manuals/guides/onedesk-vault-unlock.pdf",
     "fileName": "onedesk-vault-unlock.pdf",
-    "size": 328931,
+    "size": 328930,
     "pages": 5,
     "updated": "2026-12-28"
   },
@@ -339,7 +339,7 @@
     "id": "feature-vault-logins",
     "file": "/manuals/guides/onedesk-vault-logins.pdf",
     "fileName": "onedesk-vault-logins.pdf",
-    "size": 228420,
+    "size": 228419,
     "pages": 4,
     "updated": "2026-12-28"
   },
@@ -347,7 +347,7 @@
     "id": "feature-vault-folders",
     "file": "/manuals/guides/onedesk-vault-folders.pdf",
     "fileName": "onedesk-vault-folders.pdf",
-    "size": 127698,
+    "size": 127696,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -363,7 +363,7 @@
     "id": "feature-two-vaults",
     "file": "/manuals/guides/onedesk-two-vaults.pdf",
     "fileName": "onedesk-two-vaults.pdf",
-    "size": 110552,
+    "size": 110551,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -371,7 +371,7 @@
     "id": "feature-phone-autofill",
     "file": "/manuals/guides/onedesk-phone-autofill.pdf",
     "fileName": "onedesk-phone-autofill.pdf",
-    "size": 165885,
+    "size": 165886,
     "pages": 2,
     "updated": "2026-12-28"
   },
@@ -387,7 +387,7 @@
     "id": "feature-calendar-views",
     "file": "/manuals/guides/onedesk-calendar-views.pdf",
     "fileName": "onedesk-calendar-views.pdf",
-    "size": 389472,
+    "size": 389471,
     "pages": 5,
     "updated": "2026-12-28"
   },
@@ -395,7 +395,7 @@
     "id": "feature-calendar-plan",
     "file": "/manuals/guides/onedesk-calendar-plan.pdf",
     "fileName": "onedesk-calendar-plan.pdf",
-    "size": 240473,
+    "size": 240471,
     "pages": 3,
     "updated": "2026-12-28"
   },
@@ -403,7 +403,7 @@
     "id": "feature-reminders-page",
     "file": "/manuals/guides/onedesk-reminders-page.pdf",
     "fileName": "onedesk-reminders-page.pdf",
-    "size": 365550,
+    "size": 365549,
     "pages": 4,
     "updated": "2026-12-28"
   },
@@ -411,7 +411,7 @@
     "id": "feature-task-reminders",
     "file": "/manuals/guides/onedesk-task-reminders.pdf",
     "fileName": "onedesk-task-reminders.pdf",
-    "size": 120364,
+    "size": 120365,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -419,7 +419,7 @@
     "id": "feature-reminder-buttons",
     "file": "/manuals/guides/onedesk-reminder-buttons.pdf",
     "fileName": "onedesk-reminder-buttons.pdf",
-    "size": 145197,
+    "size": 145198,
     "pages": 2,
     "updated": "2026-12-28"
   },
@@ -427,7 +427,7 @@
     "id": "feature-trip-reminders",
     "file": "/manuals/guides/onedesk-trip-reminders.pdf",
     "fileName": "onedesk-trip-reminders.pdf",
-    "size": 133061,
+    "size": 133062,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -435,7 +435,7 @@
     "id": "feature-add-ticket",
     "file": "/manuals/guides/onedesk-add-ticket.pdf",
     "fileName": "onedesk-add-ticket.pdf",
-    "size": 356660,
+    "size": 356662,
     "pages": 4,
     "updated": "2026-12-28"
   },
@@ -443,7 +443,7 @@
     "id": "feature-tickets-list",
     "file": "/manuals/guides/onedesk-tickets-list.pdf",
     "fileName": "onedesk-tickets-list.pdf",
-    "size": 119764,
+    "size": 119763,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -451,7 +451,7 @@
     "id": "feature-settings-sections",
     "file": "/manuals/guides/onedesk-settings-sections.pdf",
     "fileName": "onedesk-settings-sections.pdf",
-    "size": 155853,
+    "size": 155852,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -459,7 +459,7 @@
     "id": "feature-sign-in-sync",
     "file": "/manuals/guides/onedesk-sign-in-sync.pdf",
     "fileName": "onedesk-sign-in-sync.pdf",
-    "size": 216763,
+    "size": 216762,
     "pages": 3,
     "updated": "2026-12-28"
   },
@@ -467,7 +467,7 @@
     "id": "feature-claim-data",
     "file": "/manuals/guides/onedesk-claim-data.pdf",
     "fileName": "onedesk-claim-data.pdf",
-    "size": 104395,
+    "size": 104396,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -483,7 +483,7 @@
     "id": "feature-announcements",
     "file": "/manuals/guides/onedesk-announcements.pdf",
     "fileName": "onedesk-announcements.pdf",
-    "size": 135024,
+    "size": 135025,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -491,7 +491,7 @@
     "id": "feature-admin",
     "file": "/manuals/guides/onedesk-admin.pdf",
     "fileName": "onedesk-admin.pdf",
-    "size": 181836,
+    "size": 181837,
     "pages": 2,
     "updated": "2026-12-28"
   },
@@ -499,7 +499,7 @@
     "id": "feature-sign-out",
     "file": "/manuals/guides/onedesk-sign-out.pdf",
     "fileName": "onedesk-sign-out.pdf",
-    "size": 143949,
+    "size": 143950,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -507,7 +507,7 @@
     "id": "feature-set-name",
     "file": "/manuals/guides/onedesk-set-name.pdf",
     "fileName": "onedesk-set-name.pdf",
-    "size": 232701,
+    "size": 232702,
     "pages": 2,
     "updated": "2026-12-28"
   },
@@ -523,7 +523,7 @@
     "id": "feature-categories",
     "file": "/manuals/guides/onedesk-categories.pdf",
     "fileName": "onedesk-categories.pdf",
-    "size": 135659,
+    "size": 135658,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -531,7 +531,7 @@
     "id": "feature-backup",
     "file": "/manuals/guides/onedesk-backup.pdf",
     "fileName": "onedesk-backup.pdf",
-    "size": 155903,
+    "size": 155905,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -547,7 +547,7 @@
     "id": "feature-voice-assistant",
     "file": "/manuals/guides/onedesk-voice-assistant.pdf",
     "fileName": "onedesk-voice-assistant.pdf",
-    "size": 133143,
+    "size": 133139,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -563,7 +563,7 @@
     "id": "feature-windows-tray",
     "file": "/manuals/guides/onedesk-windows-tray.pdf",
     "fileName": "onedesk-windows-tray.pdf",
-    "size": 128248,
+    "size": 128247,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -571,7 +571,7 @@
     "id": "feature-windows-cards",
     "file": "/manuals/guides/onedesk-windows-cards.pdf",
     "fileName": "onedesk-windows-cards.pdf",
-    "size": 100794,
+    "size": 100793,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -579,7 +579,7 @@
     "id": "feature-android-alarms",
     "file": "/manuals/guides/onedesk-android-alarms.pdf",
     "fileName": "onedesk-android-alarms.pdf",
-    "size": 161665,
+    "size": 161666,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -587,7 +587,7 @@
     "id": "feature-android-widget",
     "file": "/manuals/guides/onedesk-android-widget.pdf",
     "fileName": "onedesk-android-widget.pdf",
-    "size": 117879,
+    "size": 117880,
     "pages": 1,
     "updated": "2026-12-28"
   },
@@ -595,7 +595,7 @@
     "id": "feature-share-to-onedesk",
     "file": "/manuals/guides/onedesk-share-to-onedesk.pdf",
     "fileName": "onedesk-share-to-onedesk.pdf",
-    "size": 103852,
+    "size": 103853,
     "pages": 1,
     "updated": "2026-12-28"
   },
