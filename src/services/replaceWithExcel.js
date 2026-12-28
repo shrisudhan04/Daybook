@@ -5,6 +5,8 @@ import { updateNote } from './noteService';
 
 /** Where a table sits in its module (its place, category and pin), so a table that replaces it sits there too. */
 const PLACE = ['order', 'groupId', 'groupRank', 'pinned'];
+/** A table read from a file also stays a sheet beside the others; one linked to a file has that file's sheets. */
+const placeKeys = (from) => (from.file ? PLACE : [...PLACE, 'sheets']);
 
 /**
  * Replaces tables with what an Excel file holds, completely: columns, rows and formulas. The old tables go to the
@@ -25,7 +27,7 @@ export async function replaceWithExcel(moduleId, oldIds, from) {
   if (!added.length) throw new Error('There is nothing in this file to make a table from.');
 
   if (one) {
-    const place = Object.fromEntries(PLACE.filter((k) => one[k] !== undefined).map((k) => [k, one[k]]));
+    const place = Object.fromEntries(placeKeys(from).filter((k) => one[k] !== undefined).map((k) => [k, one[k]]));
     if (Object.keys(place).length) await updateNote(added[0].id, place);
   }
   for (const old of olds) await deleteEntry(old.id);

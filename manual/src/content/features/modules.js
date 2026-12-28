@@ -23,6 +23,13 @@ export const MODULE_FEATURES = [
     },
     extra: [
       {
+        heading: 'Several sheets in one table',
+        list: [
+          'Under every table is a tab, [[Sheet1]]. Choose [[+]] ("New sheet") beside it, name the sheet, keep the same columns or start with new ones, and choose [[Add sheet]].',
+          'The sheets show as tabs under the table, and as one card in the module. Right-click a tab (hold it on a phone) to rename or delete it.',
+        ],
+      },
+      {
         heading: 'Other kinds of table',
         list: [
           '**Online link**: a share link to an Excel file in OneDrive or SharePoint, or a Google Sheet. It opens where it lives, always with the latest changes.',

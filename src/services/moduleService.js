@@ -40,7 +40,7 @@ export function addTables(moduleId, tables) {
     const added = [];
     // Links are checked before anything is written, so a bad one adds nothing.
     const links = tables.map((t) => (t.link ? cleanLink(t.link) : null));
-    for (const [i, { title, subtitle = '', table, excel }] of tables.entries()) {
+    for (const [i, { title, subtitle = '', table, excel, sheets }] of tables.entries()) {
       order += 1;
       // An online table (OneDrive, SharePoint, Google Sheets...) keeps only its link and opens where it lives, so it
       // always shows the latest changes. Its own empty table keeps everything that reads tables working.
@@ -49,7 +49,7 @@ export function addTables(moduleId, tables) {
         await createNote({
           title: cleanTitle(title),
           kind: 'table',
-          extra: { moduleId, order, subtitle: cleanSubtitle(subtitle), table: table || buildTable(starterColumns(), []), ...online, ...(excel ? { excel } : {}) },
+          extra: { moduleId, order, subtitle: cleanSubtitle(subtitle), table: table || buildTable(starterColumns(), []), ...online, ...(excel ? { excel } : {}), ...(sheets ? { sheets } : {}) },
         }),
       );
     }

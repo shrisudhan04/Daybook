@@ -1818,7 +1818,7 @@
   color: var(--text-2);
 }
 
-/* The sheets of a linked file, under its table, as in Excel. */
+/* The sheets of a table, under it, as in Excel. */
 .sheet-tabs {
   display: flex;
   gap: 2px;
@@ -3254,7 +3254,7 @@ body.has-full-view {
   }
 }
 
-/* + for a new sheet at the end of a linked file's sheet tabs, and the dot on one not yet in the file. */
+/* + for a new sheet, after the sheet tabs, and the dot on a sheet not yet in the linked file. */
 .sheet-tab--add {
   align-self: center;
   margin-left: var(--space-1);

@@ -1,5 +1,7 @@
 /**
- * A new sheet for a table linked to an Excel file: made in Onedesk as a new tab beside the file's other sheets, and
+ * A new sheet for a table. For a table made in Onedesk it is one more tab under it (utils/sheetGroups).
+ *
+ * For a table linked to an Excel file: made in Onedesk as a new tab beside the file's other sheets, and
  * in the file itself by whoever keeps the file up to date (the Excel panel, Onedesk on the PC, or the device that
  * reaches it online). Until then the tab is marked `excel.newSheet`; the sheet is added with the table's column
  * names in its first row, then rows go both ways as on any other sheet.
@@ -9,6 +11,7 @@ import { updateNote } from './noteService';
 import { addTables } from './moduleService';
 import { buildTable, starterColumns } from '../utils/tables';
 import { sheetNameProblem } from '../utils/xlsxPatch';
+import { sheetGroup, sheetName, sheetsWith, withSheetName } from '../utils/sheetGroups';
 import { newId } from '../utils/cx';
 
 /** The first row a new sheet gets, and which sheet column each table column is in. */
@@ -19,30 +22,65 @@ export function newSheetShape(table) {
   };
 }
 
-/** The tables of the same file as `entry`, in tab order (just `entry` when it is the file's only one). */
+/** The sheets `entry` is one of, in tab order (just `entry` when it is the only one). */
 export async function sheetsOfFile(entry) {
-  const group = entry.excel?.group;
-  if (!group) return [entry];
-  const all = await db.notes.filter((n) => n.kind === 'table' && !n.deletedAt && n.excel?.group === group).toArray();
-  return all.sort((a, b) => (a.excel.order ?? 0) - (b.excel.order ?? 0));
+  if (!sheetGroup(entry)) return [entry];
+  return sheetsWith(entry, await db.notes.filter((n) => n.kind === 'table' && !n.deletedAt).toArray());
 }
 
-/** Why `name` can't be a new sheet of `entry`'s file, or ''. */
-export async function newSheetProblem(entry, name) {
+/** Why `name` can't be a new sheet beside `entry`, or ''. `except` is the sheet being renamed, if any. */
+export async function newSheetProblem(entry, name, except) {
   const tabs = await sheetsOfFile(entry);
+  if (!entry.excel) {
+    const same = tabs.some((t) => t.id !== except && sheetName(t).trim().toLowerCase() === (name || '').trim().toLowerCase());
+    return sheetNameProblem(name) || (same ? `There is already a sheet called "${name.trim()}" here.` : '');
+  }
   const taken = [...new Set([...tabs.map((t) => t.excel.sheet), ...(entry.excel.known || [])])];
   return sheetNameProblem(name, taken);
 }
 
+/** An empty table for a new sheet: entry's columns (names, kinds and statuses), or Item, Status and Remarks. */
+function emptyTable(entry, sameColumns) {
+  if (!sameColumns) return buildTable(starterColumns(), []);
+  const ids = new Map(entry.table.columns.map((c) => [c.id, `col-${newId()}`]));
+  const columns = entry.table.columns.map((c) => ({ ...c, id: ids.get(c.id) }));
+  return buildTable(columns, [], ids.get(entry.table.main) ?? undefined);
+}
+
+/** Renames the tab of a table made in Onedesk; the first sheet's table keeps its own title. */
+export async function renameSheet(id, name) {
+  const entry = await db.notes.get(id);
+  if (entry?.kind !== 'table' || entry.excel || entry.deletedAt) throw new Error('This sheet no longer exists.');
+  const problem = await newSheetProblem(entry, name, id);
+  if (problem) throw new Error(problem);
+  return updateNote(id, withSheetName(entry, name.trim()));
+}
+
+/** Adds a sheet beside a table made in Onedesk, which becomes the first sheet when it stood alone. */
+function addOwnSheet(entryId, sheet, sameColumns) {
+  return db.transaction('rw', db.notes, db.activity, async () => {
+    let entry = await db.notes.get(entryId);
+    const problem = await newSheetProblem(entry, sheet);
+    if (problem) throw new Error(problem);
+    if (!sheetGroup(entry)) entry = await updateNote(entry.id, { sheets: { ...entry.sheets, group: newId(), order: entry.sheets?.order ?? 0 } });
+    const top = Math.max(...(await sheetsOfFile(entry)).map((t) => t.sheets.order ?? 0));
+    const [made] = await addTables(entry.moduleId, [
+      { title: sheet, table: emptyTable(entry, sameColumns), sheets: { group: entry.sheets.group, order: top + 1 } },
+    ]);
+    return made;
+  });
+}
+
 /**
- * Adds a sheet called `name` to the file `entry` is linked to, as a new tab after its others. `sameColumns` copies
- * entry's columns (names, kinds and statuses, without rows); otherwise it starts with Item, Status and Remarks.
- * Returns the new table.
+ * Adds a sheet called `name` beside `entry`, as a new tab after its others; for a linked table, in its file too.
+ * `sameColumns` copies entry's columns (names, kinds and statuses, without rows); otherwise it starts with Item,
+ * Status and Remarks. Returns the new table.
  */
 export async function addSheetTab(entryId, name, { sameColumns = true } = {}) {
   let entry = await db.notes.get(entryId);
-  if (!entry?.excel || entry.deletedAt) throw new Error('This table is no longer linked to an Excel file.');
+  if (entry?.kind !== 'table' || entry.link || entry.deletedAt) throw new Error('This table no longer exists.');
   const sheet = (name || '').trim();
+  if (!entry.excel) return addOwnSheet(entryId, sheet, sameColumns);
   const problem = await newSheetProblem(entry, sheet);
   if (problem) throw new Error(problem);
 
@@ -53,14 +91,7 @@ export async function addSheetTab(entryId, name, { sameColumns = true } = {}) {
   const tabs = await sheetsOfFile(entry);
   const top = Math.max(-1, ...tabs.map((t) => t.excel.order ?? 0));
 
-  let table;
-  if (sameColumns) {
-    const ids = new Map(entry.table.columns.map((c) => [c.id, `col-${newId()}`]));
-    const columns = entry.table.columns.map((c) => ({ ...c, id: ids.get(c.id) }));
-    table = buildTable(columns, [], ids.get(entry.table.main) ?? undefined);
-  } else {
-    table = buildTable(starterColumns(), []);
-  }
+  const table = emptyTable(entry, sameColumns);
   const { cols } = newSheetShape(table);
   const known = [...new Set([...(entry.excel.known || tabs.map((t) => t.excel.sheet)), sheet])];
   const isPc = !entry.excel.online && !entry.excel.addin;
