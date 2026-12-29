@@ -405,7 +405,7 @@ export const MODULE_FEATURES = [
     summary: 'Keep a table and an Excel file in step both ways: a file on your PC, an online file, or through the Excel panel.',
     platforms: ['desktop', 'phone'],
     desktopLabel: 'Computer (link made on Windows)',
-    updated: '2026-12-28',
+    updated: '2026-12-29',
     keywords: ['two-way', 'sync excel', 'linked file', 'onedrive', 'sharepoint', 'open in excel', 'copy link', 'find on this pc', 'sheets'],
     purpose: [
       'A linked table changes when the Excel file changes, and the file changes when you edit the table. Each sheet of the file becomes a tab under the table.',
@@ -441,8 +441,13 @@ export const MODULE_FEATURES = [
         ],
       },
     ],
-    notes: ['Before each change to a file on your PC, Onedesk keeps a backup copy (the last 30).', 'Unlinking keeps the table as it is.'],
+    notes: ['Before each change to a file on your PC, Onedesk keeps a backup copy (the last 30).', 'Unlinking keeps the table as it is.', 'A row you [[Turn into heading]] stays a heading here (Onedesk 1.30.32 and later). In the Excel file the row keeps its other cells.'],
     issues: [
+      {
+        problem: 'A heading in a linked table turns back into a row',
+        cause: 'Versions before 1.30.32 changed it back at the next sync with the file.',
+        fix: ['Update Onedesk to 1.30.32 or later, first on the PC where the file is linked, then choose [[Turn into heading]] again.'],
+      },
       {
         problem: 'The Excel file was deleted or moved',
         message: 'The Excel file was deleted or moved. Use Find on this PC to link it again.',
