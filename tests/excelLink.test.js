@@ -4,6 +4,7 @@ import { sheetTable, tableFromSheet } from '../src/utils/sheetTable';
 import { linkFromImport, syncBytes } from '../src/utils/excelLink';
 import { patchWorkbook } from '../src/utils/xlsxPatch';
 import { cellText, liveRows } from '../src/utils/tables';
+import { headingsToRows, rowsToHeadings } from '../src/utils/tableEdits';
 import { evaluateTable, isFormula, reanchorFormulas } from '../src/utils/formulas';
 import { strFromU8, unzipSync } from 'fflate';
 import { BASIC_ROWS, makeWorkbook } from './excelFixture';
@@ -209,5 +210,73 @@ describe('a table linked to an Excel file', () => {
     s.bytes = patchWorkbook(s.bytes, 'Points', [{ r: 2, c: 2, text: 'On hold' }]).bytes;
     s = await round(s, later(5), later(6));
     expect(view(s.table)[1]).toBe('2 | Second point | On hold | 2026-12-15');
+  });
+});
+
+describe('headings made in the app, in a table linked to an Excel file', () => {
+  const id = (table, i) => liveRows(table)[i].id;
+
+  it('a row turned into a heading stays one, and the file keeps its cells', async () => {
+    let s = await start();
+    const before = sheetView(s.bytes);
+    s.table = rowsToHeadings(s.table, [id(s.table, 0)], later(1));
+    s = await round(s, T0, later(2));
+    s = await round(s, T0, later(3));
+    expect(view(s.table)).toEqual(['# 1', '1 | Second point | Completed | 2026-12-15']); // its first cell is =A1+1, and a heading counts as empty
+    expect(sheetView(s.bytes)).toEqual(before);
+  });
+
+  it('turned back into a row, it has its cells again, with what the file changed meanwhile', async () => {
+    let s = await start();
+    s.table = rowsToHeadings(s.table, [id(s.table, 0)], later(1));
+    s = await round(s, T0, later(2));
+    s.bytes = patchWorkbook(s.bytes, 'Points', [{ r: 1, c: 1, text: 'First, edited in Excel' }]).bytes;
+    s = await round(s, later(5), later(6));
+    expect(view(s.table)[0]).toBe('# 1');
+    s.table = headingsToRows(s.table, [id(s.table, 0)], later(7));
+    s = await round(s, later(5), later(8));
+    expect(view(s.table)[0]).toBe('1 | First, edited in Excel | Pending | 2026-12-14');
+    expect(sheetView(s.bytes)[0]).toContain('First, edited in Excel');
+  });
+
+  it('a heading renamed in the app or in the file is renamed in the other, and stays a heading', async () => {
+    let s = await start();
+    s.table = rowsToHeadings(s.table, [id(s.table, 0)], later(1));
+    s = await round(s, T0, later(2));
+    s.table = { ...s.table, rows: s.table.rows.map((r) => (r.section !== undefined ? { ...r, section: '9', updatedAt: later(3) } : r)) };
+    s = await round(s, T0, later(4));
+    expect(sheetView(s.bytes)[0]).toMatch(/^9 \| First point/);
+    s.bytes = patchWorkbook(s.bytes, 'Points', [{ r: 1, c: 0, text: '7', type: 'number' }]).bytes;
+    s = await round(s, later(8), later(9));
+    expect(view(s.table)[0]).toBe('# 7');
+    s.table = headingsToRows(s.table, [id(s.table, 0)], later(10));
+    expect(view(s.table)[0]).toBe('7 | First point | Pending | 2026-12-14');
+  });
+
+  it('a heading added in the app stays one once it is in the file', async () => {
+    let s = await start();
+    s.table = { ...s.table, rows: [...s.table.rows, { id: 'h', order: 99, section: 'Eligibility', updatedAt: later(1) }] };
+    s = await round(s, T0, later(2));
+    s = await round(s, later(2), later(3));
+    s = await round(s, later(2), later(4));
+    expect(view(s.table)[2]).toBe('# Eligibility');
+    expect(view(s.table)).toHaveLength(3);
+    expect([s.wrote, s.changed]).toEqual([false, false]);
+  });
+
+  it('a heading of the file turned into a row stays a row, and takes cells', async () => {
+    const bytes = makeWorkbook(`${BASIC_ROWS}<row r="4"><c r="A4" s="1" t="inlineStr"><is><t>Rules</t></is></c></row>`);
+    let s = { bytes, ...connect(bytes) };
+    expect(view(s.table)[2]).toBe('# Rules');
+    s.table = headingsToRows(s.table, [id(s.table, 2)], later(1));
+    const row = view(s.table)[2];
+    s = await round(s, T0, later(2));
+    s = await round(s, T0, later(3));
+    expect(view(s.table)[2]).toBe(row);
+    s.table = setCell(s.table, 2, 'Status', 'Completed', later(4));
+    s = await round(s, T0, later(5));
+    s = await round(s, later(5), later(6));
+    expect(view(s.table)[2]).toContain('Completed');
+    expect(sheetView(s.bytes)[2]).toContain('Completed');
   });
 });

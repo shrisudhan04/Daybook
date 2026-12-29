@@ -216,6 +216,78 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
   /** Onedesk writes over a formula in the sheet only when it holds one Onedesk shows as a formula, or writes one. */
   const replaces = (column, text, fileText) => formulaCols.has(column.id) && (isPortableFormula(text) || isPortableFormula(fileText));
 
+  /** The one text a sheet row holds, when it holds only one: how a heading written by the app reads back when it isn't bold. */
+  const onlyText = (texts) => {
+    const all = Object.values(texts).filter((t) => tidy(t));
+    return all.length === 1 ? all[0] : null;
+  };
+  /**
+   * A row of the sheet that is a heading in the app. The sheet keeps all its cells; only the heading's text goes both
+   * ways, with the cell it came from. Cells changed in the sheet go to the ones kept aside for Turn back into a row.
+   */
+  const matchHeading = (current, seen, file, appWins) => {
+    const known = seen.section === undefined ? seen.texts || {} : file.texts; // written by the app: the sheet has just that text
+    const plain = linked.filter((c) => c.type !== 'status');
+    const head = plain.find((c) => tidy(known[c.id])) || plain[0];
+    const texts = {};
+    const aside = current.cellsBefore ? { ...current.cellsBefore } : null;
+    let section = current.section;
+    for (const column of linked) {
+      const seenText = known[column.id] ?? '';
+      const fileText = file.texts[column.id] ?? '';
+      texts[column.id] = fileText;
+      const fileMoved = norm(column, fileText) !== norm(column, seenText);
+      if (isFormula(fileText) || isFormula(seenText)) {
+        if (fileMoved) texts[column.id] = seenText; // compared again once it is a row
+        continue;
+      }
+      let text = fileText;
+      let take = fileMoved;
+      if (column === head) {
+        const appMoved = norm(column, section) !== norm(column, seenText);
+        if (fileMoved && (!appMoved || !appWins)) section = tidy(fileText).slice(0, TABLE_LIMITS.title);
+        else if (appMoved) {
+          if (norm(column, section) !== norm(column, fileText)) patchCell(file, column, section);
+          texts[column.id] = section;
+          text = section;
+          take = true;
+        }
+      }
+      if (!take || !aside) continue;
+      const value = valueFor(columnIndex(column.id), text);
+      if (value === undefined) delete aside[column.id];
+      else if (value !== null) aside[column.id] = value;
+    }
+    if (section !== current.section || (aside && linked.some((c) => aside[c.id] !== current.cellsBefore[c.id])))
+      put({ ...current, section, ...(aside ? { cellsBefore: aside } : {}), updatedAt: now });
+    nextLink.rows[current.id] = { at: file.at, texts, ...(file.more ? { more: file.more } : {}) };
+  };
+  /** A heading of the sheet turned into a row in the app: it stays a row, and cells filled in here go into the sheet. */
+  const matchRow = (current, seen, file, appWins) => {
+    const first = linked.find((c) => cols[c.id] === firstCol);
+    const home = linked.find((c) => norm(null, appText(current, c)) === norm(null, seen.section)) || first;
+    let text = file.section;
+    if (norm(null, file.section) !== norm(null, seen.section) && (norm(null, appText(current, home)) === norm(null, seen.section) || !appWins)) {
+      const value = valueFor(columnIndex(home.id), file.section);
+      if (value !== null) put({ ...current, cells: { ...current.cells, [home.id]: value }, updatedAt: now });
+    } else if (norm(null, appText(current, home)) !== norm(null, file.section)) {
+      text = appText(current, home);
+      patchCell({ at: file.at }, first, text);
+    }
+    const texts = { [first.id]: text };
+    let filled = false;
+    for (const column of linked) {
+      if (column === home || column === first) continue;
+      let app = appText(current, column);
+      if (isPortableFormula(app) && formulaCols.has(column.id)) app = toSheet(app) ?? '';
+      if (!tidy(app)) continue;
+      patchCell({ at: file.at }, column, app, current);
+      texts[column.id] = app;
+      filled = true;
+    }
+    nextLink.rows[current.id] = filled ? { at: file.at, texts } : { at: file.at, section: text };
+  };
+
   const placed = []; // rows in the sheet's order, for placing the ones that arrive
   const fromFile = new Set();
   for (const [old, now_] of pairs) {
@@ -241,8 +313,12 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
           if (fileMoved && (!appMoved || !appWins)) put({ ...current, section: tidy(file.section).slice(0, TABLE_LIMITS.title), updatedAt: now });
           else if (appMoved) patches.push({ r: file.at, c: firstCol, text: current.section });
           nextLink.rows[current.id] = { at: file.at, section: fileMoved && (!appMoved || !appWins) ? file.section : current.section };
+        } else if (isSection(current) && (seen.section === undefined || norm(null, onlyText(file.texts)) === norm(null, seen.section))) {
+          matchHeading(current, seen, file, appWins); // made a heading here
+        } else if (!isSection(current) && seen.section !== undefined) {
+          matchRow(current, seen, file, appWins); // turned back into a row here
         } else {
-          // A heading in one and a row in the other: the sheet's shape wins.
+          // The shape changed in the sheet: the sheet's shape wins.
           const next = { id: current.id, order: current.order, updatedAt: now };
           if (file.section !== undefined) next.section = tidy(file.section).slice(0, TABLE_LIMITS.title);
           else next.cells = cellsFrom(shown(now_.line), linked, valueFor, columnIndex);
