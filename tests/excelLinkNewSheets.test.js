@@ -57,6 +57,7 @@ beforeAll(async () => {
   ({ db } = await import('../src/db/database'));
   modules = await import('../src/services/moduleService');
   svc = await import('../src/services/excelLinkService');
+  await import('../src/services/excelPictures'); // loaded when first needed; not part of what is timed here
 }, 60000);
 
 afterAll(() => svc?.stopExcelLinks());

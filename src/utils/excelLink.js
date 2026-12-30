@@ -8,6 +8,8 @@
  */
 import { newId } from './cx';
 import { cellText, isSection, liveRows, newColumn, newOption, parseDay, sameText, TABLE_LIMITS, tidy } from './tables';
+import { findLinks, linkSpans, safeHref, sameHref } from './textLinks';
+import { applyRun, runsOf, withRuns } from './textRuns';
 import { evaluateTable, isFormula, isPortableFormula, mapRefs, reanchorFormulas } from './formulas';
 
 const norm = (column, text) => {
@@ -16,6 +18,9 @@ const norm = (column, text) => {
   if (column?.type === 'number') return t.replace(/[\s,]/g, '');
   return t;
 };
+
+/** What the reading of a sheet knows by now. A link kept by an older version is matched once more, for headings and links it missed. */
+export const LINK_READS = 2;
 
 /** The link for a table just made from a sheet: its rows and columns in the order sheetTable found them. */
 export function linkFromImport(table, found) {
@@ -31,19 +36,21 @@ export function linkFromImport(table, found) {
     const formulaCols = new Set(table.columns.filter((c) => isFormula(row.cells?.[c.id])).map((c) => c.id));
     rows[row.id] = lineState(line, cols, found.cols, formulaCols);
   });
-  return { cols, rows };
+  return { cols, rows, reads: LINK_READS };
 }
 
 /** `formulaCols`: the columns whose formulas are kept as formulas (as the sheet writes them); others keep what shows. */
 function lineState(line, cols, foundCols, formulaCols) {
   if (line.section !== undefined) return { at: line.at, section: line.section };
   const texts = {};
+  const links = {};
   for (const [id, sheetCol] of Object.entries(cols)) {
     const i = foundCols.indexOf(sheetCol);
+    if (line.links?.[i]) links[id] = line.links[i];
     const form = line.forms?.[i];
     texts[id] = i < 0 ? '' : formulaCols?.has(id) && isPortableFormula(form) ? form : (line.texts[i] ?? '');
   }
-  return { at: line.at, texts, ...(line.more ? { more: line.more } : {}) };
+  return { at: line.at, texts, ...(Object.keys(links).length ? { links } : {}), ...(line.more ? { more: line.more } : {}) };
 }
 
 const signature = (state, columns) =>
@@ -113,7 +120,8 @@ function align(before, after) {
 /**
  * One round. `found` is sheetTable of the sheet now (with its header row kept), `lastRow` the sheet's last used row,
  * `fileTime` when the file was saved (ISO). Returns { table, link, patches }: `table` is null when nothing in it
- * changed; `patches` are the cells to write into the sheet ([{ r, c, text, type, styleFrom }]).
+ * changed; `patches` are the cells to write into the sheet ([{ r, c, text, type, styleFrom, link }]): `link` is the
+ * address to put on the cell, null to take it off; with `linkOnly` the cell's text stays as it is.
  */
 export function syncWithFile({ table, link, found, lastRow, fileTime, now = new Date().toISOString() }) {
   const columns = [...table.columns];
@@ -142,7 +150,7 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
     changedRows.set(row.id, row);
   };
   const patches = [];
-  const nextLink = { cols, rows: {} };
+  const nextLink = { cols, rows: {}, reads: LINK_READS };
 
   /** The value a cell gets for the sheet's text: undefined for empty, null when it doesn't fit the column. */
   const valueFor = (columnIndex, text) => {
@@ -288,6 +296,36 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
     nextLink.rows[current.id] = filled ? { at: file.at, texts } : { at: file.at, section: text };
   };
 
+  /** The link of a cell in the app: the one put on its text; an address simply written there counts when `written`, or when it is a link in the sheet already. */
+  const linkOf = (row, column, text, others, written = false) => {
+    const put_ = safeHref((runsOf(row, column.id, text) || []).find((s) => s.link)?.link);
+    if (put_) return put_;
+    const plain = findLinks(text)[0]?.href;
+    return plain && (written || others.some((o) => o && sameHref(o, plain))) ? plain : '';
+  };
+  const linkable = (column) => found.links && column.type === 'text';
+  /** The row with the sheet's link on a cell (none: its link taken off). */
+  const withFileLink = (row, column, text, href) => {
+    if (isFormula(text)) return row;
+    const spans = applyRun(runsOf(row, column.id, text) || [], text.length, 0, text.length, { link: linkSpans(text, href) ? href : null });
+    return withRuns(row, column.id, text, spans);
+  };
+  const withFileLinks = (row, state) => {
+    let next = row;
+    for (const column of linked) {
+      const text = row.cells?.[column.id];
+      if (linkable(column) && state.links?.[column.id] && typeof text === 'string') next = withFileLink(next, column, text, state.links[column.id]);
+    }
+    return next;
+  };
+  /** Has the link of a cell written into the sheet, with the cell's own patch when there is one. */
+  const patchLink = (r, column, text, href) => {
+    const c = cols[column.id];
+    const own = patches.find((p) => p.r === r && p.c === c);
+    if (own) Object.assign(own, { link: href || null, shown: text });
+    else patches.push({ r, c, linkOnly: true, link: href || null, shown: text });
+  };
+
   const placed = []; // rows in the sheet's order, for placing the ones that arrive
   const fromFile = new Set();
   for (const [old, now_] of pairs) {
@@ -308,8 +346,9 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
       const appWins = (current.updatedAt || '') > fileTime;
       if (file.section !== undefined || isSection(current)) {
         if (file.section !== undefined && isSection(current)) {
-          const fileMoved = norm(null, file.section) !== norm(null, seen.section ?? '');
-          const appMoved = norm(null, current.section) !== norm(null, seen.section ?? '');
+          const known = seen.section ?? onlyText(seen.texts || {}) ?? '';
+          const fileMoved = norm(null, file.section) !== norm(null, known);
+          const appMoved = norm(null, current.section) !== norm(null, known);
           if (fileMoved && (!appMoved || !appWins)) put({ ...current, section: tidy(file.section).slice(0, TABLE_LIMITS.title), updatedAt: now });
           else if (appMoved) patches.push({ r: file.at, c: firstCol, text: current.section });
           nextLink.rows[current.id] = { at: file.at, section: fileMoved && (!appMoved || !appWins) ? file.section : current.section };
@@ -322,15 +361,41 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
           const next = { id: current.id, order: current.order, updatedAt: now };
           if (file.section !== undefined) next.section = tidy(file.section).slice(0, TABLE_LIMITS.title);
           else next.cells = cellsFrom(shown(now_.line), linked, valueFor, columnIndex);
-          put(next);
+          put(file.section === undefined ? withFileLinks(next, now_.state) : next);
           nextLink.rows[current.id] = file.section !== undefined ? file : shown(now_.line);
         }
         placed.push(current.id);
         continue;
       }
       const cells = { ...current.cells };
+      let styled = current; // with the sheet's links
       let moved = false;
       const texts = {};
+      const links = {};
+      /** Matches a cell's link, once its text is settled: `from` says whose text it has now. */
+      const matchLink = (column, text, from) => {
+        const fileHref = file.links?.[column.id] || '';
+        const seenHref = seen.links?.[column.id] || '';
+        if (!linkable(column) || isFormula(text)) {
+          if (seenHref) links[column.id] = seenHref;
+          return;
+        }
+        if (from === 'file') {
+          styled = withFileLink(styled, column, text, fileHref);
+          if (fileHref) links[column.id] = fileHref;
+          return;
+        }
+        const appHref = linkOf(current, column, text, [fileHref, seenHref], from === 'app');
+        const fileChanged = !sameHref(fileHref, seenHref);
+        const appChanged = !sameHref(appHref, seenHref);
+        let href = fileHref;
+        if (fileChanged && !sameHref(appHref, fileHref) && (!appChanged || !appWins)) styled = withFileLink(styled, column, text, fileHref);
+        else if (appChanged && !sameHref(appHref, fileHref)) {
+          patchLink(file.at, column, text, appHref);
+          href = appHref;
+        }
+        if (href) links[column.id] = href;
+      };
       for (const column of linked) {
         const seenText = seen.texts?.[column.id] ?? '';
         const fileText = file.texts[column.id] ?? '';
@@ -366,13 +431,15 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
           if (value === undefined) delete cells[column.id];
           else cells[column.id] = value;
           moved = moved || cells[column.id] !== current.cells?.[column.id];
+          matchLink(column, String(value ?? ''), 'file');
         } else if (appMoved) {
           patchCell(file, column, app, current);
           texts[column.id] = app;
-        }
+          matchLink(column, app, 'app');
+        } else matchLink(column, app);
       }
-      if (moved) put({ ...current, cells, updatedAt: now });
-      nextLink.rows[current.id] = { at: file.at, texts, ...(file.more ? { more: file.more } : {}) };
+      if (moved || JSON.stringify(styled.runs) !== JSON.stringify(current.runs)) put({ ...styled, cells, updatedAt: now });
+      nextLink.rows[current.id] = { at: file.at, texts, ...(Object.keys(links).length ? { links } : {}), ...(file.more ? { more: file.more } : {}) };
       placed.push(current.id);
     } else if (old) {
       // Gone from the sheet: gone from the table too, unless it was changed here since.
@@ -386,9 +453,9 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
     } else {
       // New in the sheet. Its formulas come next round, once the row has a place in the table.
       const state = now_.state.section !== undefined ? now_.state : shown(now_.line);
-      const row = { id: newId(), updatedAt: now };
+      let row = { id: newId(), updatedAt: now };
       if (state.section !== undefined) row.section = tidy(state.section).slice(0, TABLE_LIMITS.title);
-      else row.cells = cellsFrom(state, linked, valueFor, columnIndex);
+      else row = withFileLinks({ ...row, cells: cellsFrom(state, linked, valueFor, columnIndex) }, now_.state);
       put(row);
       fromFile.add(row.id);
       nextLink.rows[row.id] = state;
@@ -432,14 +499,20 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
       continue;
     }
     const texts = {};
+    const links = {};
     for (const column of linked) {
       let text = appText(row, column);
       if (isPortableFormula(text) && formulaCols.has(column.id)) text = toSheet(text) ?? ''; // no place for a name yet: next time
       texts[column.id] = text;
       if (!text) continue;
       patches.push({ r: free, c: cols[column.id], type: column.type, ...sheetCell(row, column, text), replace: replaces(column, text) });
+      const href = linkable(column) && !isFormula(text) && linkOf(row, column, text, [], true);
+      if (href) {
+        patchLink(free, column, text, href);
+        links[column.id] = href;
+      }
     }
-    nextLink.rows[row.id] = { at: free, texts };
+    nextLink.rows[row.id] = { at: free, texts, ...(Object.keys(links).length ? { links } : {}) };
     free += 1;
   }
 
@@ -484,10 +557,10 @@ export async function syncBytes({ bytes, sheetName, headerRow, table, link, file
   const found = sheetTable(sheet, { headerRow }) || { cols: [], columns: [], lines: [] };
   const lastRow = sheet.rows.length - 1;
   const first = syncWithFile({ table, link, found, lastRow, fileTime, now });
-  if (!first.patches.length) return { table: first.table, link: first.link, bytes: null };
+  if (!first.patches.length) return { table: first.table, link: first.link, bytes: null, found };
   const written = patchWorkbook(bytes, sheetName, first.patches);
-  if (!written.skipped.length) return { table: first.table, link: first.link, bytes: written.bytes };
+  if (!written.skipped.length) return { table: first.table, link: first.link, bytes: written.bytes, found };
   // Formula cells weren't written: match once more against the written file, so the table shows what the file has.
   const again = await syncBytes({ bytes: written.bytes, sheetName, headerRow, table: first.table || table, link: first.link, fileTime: now || new Date().toISOString(), now });
-  return { table: again.table || first.table, link: again.link, bytes: again.bytes || written.bytes };
+  return { table: again.table || first.table, link: again.link, bytes: again.bytes || written.bytes, found };
 }

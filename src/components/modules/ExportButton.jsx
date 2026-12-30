@@ -24,6 +24,8 @@ export function asFiltered(entry) {
   if (!usableFilters(entry.table, saved.filters).length) return { ...entry, table: withResults(entry.table) };
   return { ...entry, table: withResults(entry.table, viewRows(entry.table, { filters: saved.filters })) };
 }
+/** Pictures that are only on another device, or can't be read, aren't in the file. */
+const left = (n) => `${plural(n, 'picture')} couldn’t be put in the file: ${n === 1 ? 'it isn’t' : 'they aren’t'} on this device yet.`;
 const filteredAll = (tables) => tables.map(asFiltered);
 const anyFiltered = (tables, shown) => shown.some((t, i) => t.table?.rows.length !== tables[i].table?.rows.length);
 
@@ -35,9 +37,11 @@ export function ExportButton({ tables, name, label }) {
     if (!requirePremium('excel')) return;
     setBusy(true);
     try {
-      const { tablesExcelFile } = await import('../../services/excelExport');
-      const saved = await saveFile(tablesExcelFile(filteredAll(tables)), `${safeFileName(name)}.xlsx`);
+      const { excelFileOf } = await import('../../services/excelPictures');
+      const { file, missing } = await excelFileOf(filteredAll(tables));
+      const saved = await saveFile(file, `${safeFileName(name)}.xlsx`);
       if (saved !== false) toast.success((anyFiltered(tables, filteredAll(tables)) ? `Exported ${plural(tables.length, 'table')} to Excel, with their filters applied.` : `Exported ${plural(tables.length, 'table')} to Excel.`));
+      if (saved !== false && missing) toast.push({ message: left(missing) });
     } catch (err) {
       toast.error(`Export failed: ${err.message}`);
     }
@@ -57,8 +61,10 @@ export function ShareExcelButton({ tables, name, label }) {
     if (!requirePremium('excel')) return;
     setBusy(true);
     try {
-      const { tablesExcelFile } = await import('../../services/excelExport');
-      await shareFile(tablesExcelFile(filteredAll(tables)), `${safeFileName(name)}.xlsx`, name);
+      const { excelFileOf } = await import('../../services/excelPictures');
+      const { file, missing } = await excelFileOf(filteredAll(tables));
+      await shareFile(file, `${safeFileName(name)}.xlsx`, name);
+      if (missing) toast.push({ message: left(missing) });
     } catch (err) {
       toast.error(`Sharing failed: ${err.message}`);
     }
@@ -73,9 +79,11 @@ export function useExcelActions() {
   const exportTables = async (tables, name, done) => {
     if (!requirePremium('excel')) return;
     try {
-      const { tablesExcelFile } = await import('../../services/excelExport');
-      const saved = await saveFile(tablesExcelFile(filteredAll(tables)), `${safeFileName(name)}.xlsx`);
+      const { excelFileOf } = await import('../../services/excelPictures');
+      const { file, missing } = await excelFileOf(filteredAll(tables));
+      const saved = await saveFile(file, `${safeFileName(name)}.xlsx`);
       if (saved !== false) toast.success(done || `Exported ${plural(tables.length, 'table')} to Excel.`);
+      if (saved !== false && missing) toast.push({ message: left(missing) });
     } catch (err) {
       toast.error(`Export failed: ${err.message}`);
     }
@@ -83,8 +91,10 @@ export function useExcelActions() {
   const shareTables = async (tables, name) => {
     if (!requirePremium('excel')) return;
     try {
-      const { tablesExcelFile } = await import('../../services/excelExport');
-      await shareFile(tablesExcelFile(filteredAll(tables)), `${safeFileName(name)}.xlsx`, name);
+      const { excelFileOf } = await import('../../services/excelPictures');
+      const { file, missing } = await excelFileOf(filteredAll(tables));
+      await shareFile(file, `${safeFileName(name)}.xlsx`, name);
+      if (missing) toast.push({ message: left(missing) });
     } catch (err) {
       toast.error(`Sharing failed: ${err.message}`);
     }

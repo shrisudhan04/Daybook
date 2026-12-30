@@ -3,6 +3,8 @@
  * Columns are matched by name. Pure: gives a changed copy of the table and what it would do.
  */
 import { newId } from './cx';
+import { linksIn } from './textLinks';
+import { runsOf } from './textRuns';
 import {
   cellText, checkColumns, cleanColumn, cleanValue, isSection, liveRows, mainColumn, newOption, optionsFrom, sameText, TABLE_LIMITS, tidy,
 } from './tables';
@@ -115,9 +117,11 @@ export function importRows(table, found, { mode, key }, now = new Date().toISOSt
     const made = { id: newId(), updatedAt: now, ...row };
     fresh.add(made);
     list.splice(at, 0, made);
+    return made.id;
   };
   let heading = null; // the text of the heading we are under in the file
-  for (const row of found.rows) {
+  const rowIds = new Map(); // the file's row (its place in found.rows) → the table's
+  for (const [at0, row] of found.rows.entries()) {
     if (isSection(row)) {
       heading = row.section;
       if (mode !== 'update') {
@@ -127,15 +131,25 @@ export function importRows(table, found, { mode, key }, now = new Date().toISOSt
       continue;
     }
     const cells = {};
+    const runs = {}; // the links that came with the file
     for (const [from, to] of target) {
       const value = convert(from, to, row.cells[from.id]);
       if (value !== undefined) cells[to.id] = value;
+      if (value !== undefined && to.type === 'text' && row.runs?.[from.id]?.text === value) runs[to.id] = row.runs[from.id];
     }
     const before = mine?.get(keyOf(keyFrom[0], row.cells[keyFrom[0].id]));
     if (before) {
       const news = Object.entries(cells).filter(([id, v]) => tidy(v) !== tidy(before.cells[id]));
-      if (news.length) {
-        changed.set(before.id, { ...before, cells: { ...before.cells, ...Object.fromEntries(news) }, updatedAt: now });
+      // A link on text that stays as it is: only when the cell has no link of its own yet.
+      const links = Object.entries(runs).filter(([id, run]) => cells[id] === run.text && (news.some(([n]) => n === id) || (before.cells[id] === run.text && !linksIn(run.text, runsOf(before, id, run.text)).length)));
+      rowIds.set(at0, before.id);
+      if (news.length || links.length) {
+        changed.set(before.id, {
+          ...before,
+          cells: { ...before.cells, ...Object.fromEntries(news) },
+          ...(links.length ? { runs: { ...before.runs, ...Object.fromEntries(links) } } : {}),
+          updatedAt: now,
+        });
         summary.updated += 1;
       }
       continue;
@@ -153,7 +167,7 @@ export function importRows(table, found, { mode, key }, now = new Date().toISOSt
       const next = list.findIndex((r, i) => i > top && isSection(r));
       at = next < 0 ? list.length : next;
     }
-    insert({ cells }, at);
+    rowIds.set(at0, insert({ cells, ...(Object.keys(runs).length ? { runs } : {}) }, at));
   }
   if (list.length > TABLE_LIMITS.rows) throw new Error(`A table can have up to ${TABLE_LIMITS.rows} rows; this would make ${list.length}.`);
 
@@ -172,6 +186,8 @@ export function importRows(table, found, { mode, key }, now = new Date().toISOSt
   const shape = summary.newColumns.length || summary.newStatuses.length;
   return {
     summary,
+    rowIds,
+    colIds: found.columns.map((from) => target.get(from)?.id ?? null),
     table: {
       ...table,
       ...(shape ? { columns, columnsAt: now, main: main?.id ?? null } : {}),

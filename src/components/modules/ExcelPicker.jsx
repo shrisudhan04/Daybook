@@ -17,9 +17,10 @@ const isPlainSheetName = (name) => /^(sheet|table|feuil|tabelle)\s*\d*$/i.test(n
 /** Reads an Excel file into { fileName, title, sheets }. The reader is loaded the first time it is needed. */
 async function readExcel(file) {
   const [{ readWorkbook }, { sheetTable }] = await Promise.all([import('../../utils/xlsx'), import('../../utils/sheetTable')]);
-  const sheets = readWorkbook(new Uint8Array(await file.arrayBuffer())).flatMap((sheet) => {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const sheets = readWorkbook(bytes).flatMap((sheet) => {
     const found = sheetTable(sheet);
-    return found ? [{ sheet, found, include: !sheet.hidden }] : [];
+    return found ? [{ sheet, found, bytes, include: !sheet.hidden }] : [];
   });
   if (!sheets.length) throw new Error('There is nothing in this file to make a table from.');
   if (!sheets.some((s) => s.include)) sheets.forEach((s) => (s.include = true));
@@ -55,12 +56,18 @@ async function readFiles(files) {
   };
 }
 
+/** Brings the pictures of the file into the tables just added from it (`tables` as tablesFrom gave them). */
+export async function picturesFrom(tables, added) {
+  const made = tables.flatMap((t, i) => (t.from && added[i] ? [{ entry: added[i], ...t.from }] : []));
+  if (made.length) await (await import('../../services/excelPictures')).bringNewPictures(made);
+}
+
 /** The tables to add, ready for moduleService. */
 export async function tablesFrom(excel) {
   const { tableFromSheet } = await import('../../utils/sheetTable');
   return excel.sheets
     .filter((s) => s.include && s.found)
-    .map((s) => ({ title: s.title.trim() || s.sheet.name, subtitle: s.subtitle, table: tableFromSheet(s.found) }));
+    .map((s) => ({ title: s.title.trim() || s.sheet.name, subtitle: s.subtitle, table: tableFromSheet(s.found), from: { bytes: s.bytes, sheetName: s.sheet.name, found: s.found } }));
 }
 
 export const tableCount = (excel) => excel?.sheets.filter((s) => s.include && s.found).length ?? 0;

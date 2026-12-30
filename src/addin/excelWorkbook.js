@@ -8,6 +8,7 @@
 import { createSheetLinks } from '../services/sheetLinks';
 import { cellRuns, sheetFromRange } from '../utils/rangeSheet';
 import { newId } from '../utils/cx';
+import { columnLetter } from '../utils/xlsx';
 
 const ID_SETTING = 'onedesk.workbook';
 
@@ -72,6 +73,18 @@ export async function followSavedName(tables) {
 
 const notFound = (name) => new Error(`The sheet "${name}" isn't in the workbook any more.`);
 
+/** Bold and the link of each cell, for headings and links; undefined in an Excel too old to tell. */
+async function cellLooks(ctx, range) {
+  if (!window.Office.context.requirements?.isSetSupported?.('ExcelApi', '1.9')) return undefined;
+  try {
+    const looks = range.getCellProperties({ format: { font: { bold: true } }, hyperlink: true });
+    await ctx.sync();
+    return looks.value;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The workbook as sheetLinks reaches a file. */
 export const workbookSource = (() => {
   // Counted from each time the panel opens, so the first look after opening always reads the sheets: they may have
@@ -119,7 +132,9 @@ export const workbookSource = (() => {
         const range = sheet.getUsedRangeOrNullObject(true);
         range.load('address,values,numberFormat,formulas');
         await ctx.sync();
-        return sheetFromRange(name, hidden, range.isNullObject ? null : { address: range.address, values: range.values, numberFormat: range.numberFormat, formulas: range.formulas });
+        if (range.isNullObject) return sheetFromRange(name, hidden, null);
+        const { address, values, numberFormat, formulas } = range;
+        return sheetFromRange(name, hidden, { address, values, numberFormat, formulas, properties: await cellLooks(ctx, range) });
       }),
     /** All the cells in one go: Excel applies them together. */
     writeCells: (name, patches, formulas) =>
@@ -128,6 +143,13 @@ export const workbookSource = (() => {
         await ctx.sync();
         if (sheet.isNullObject) throw notFound(name);
         for (const r of cellRuns(patches, formulas)) sheet.getRange(r.address).formulas = r.values;
+        await ctx.sync();
+        for (const p of patches) {
+          if (p.link === undefined) continue;
+          const cell = sheet.getRange(`${columnLetter(p.c)}${p.r + 1}`);
+          if (p.link) cell.hyperlink = { address: p.link, textToDisplay: p.shown };
+          else cell.clear('Hyperlinks');
+        }
         await ctx.sync();
       }),
     /** A sheet made in Onedesk: after the others, its headings in row 1, bold and kept in sight as you scroll. */

@@ -82,7 +82,8 @@ function readRows(data) {
 }
 
 /**
- * Writes `patches` ([{ r, c, text, type, styleFrom }], 0-based row and column; type 'date' | 'number' | other;
+ * Writes `patches` ([{ r, c, text, type, styleFrom, link, linkOnly }], 0-based row and column; type 'date' | 'number' | other;
+ * link an address to put on the cell, null to take it off, with linkOnly the cell itself stays;
  * styleFrom { r, c } is a cell to copy the look of) into the sheet
  * called `sheetName`. Returns { bytes, skipped }: `skipped` are the patches aimed at formula cells, left alone.
  */
@@ -110,6 +111,7 @@ export function patchWorkbook(bytes, sheetName, patches) {
   };
 
   for (const p of patches) {
+    if (p.linkOnly) continue;
     const r = p.r + 1;
     let row = byNumber.get(r);
     if (!row) {
@@ -178,10 +180,65 @@ export function patchWorkbook(bytes, sheetName, patches) {
     return `${a}${first}:${wanted}${b}`;
   });
 
+  const links = patches.filter((p) => p.link !== undefined && !skipped.includes(p));
+  if (links.length) out = patchLinks(files, path, out, links);
   files[path] = strToU8(out);
+  if (patches.every((p) => p.linkOnly)) return { bytes: zipSync(files, { level: 6 }), skipped };
   // Formulas that use the cells written are worked out again when Excel opens the file.
   if (patches.length > skipped.length) recalculateOnOpen(files, formulasChanged);
   return { bytes: zipSync(files, { level: 6 }), skipped };
+}
+
+const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+/** What comes after a sheet's links in its XML, in Excel's order. */
+const AFTER_LINKS =
+  'printOptions|pageMargins|pageSetup|headerFooter|rowBreaks|colBreaks|customProperties|cellWatches|ignoredErrors|smartTags|drawing|legacyDrawing|legacyDrawingHF|drawingHF|picture|oleObjects|controls|webPublishItems|tableParts|extLst';
+
+/** Puts links on cells of a sheet ([{ r, c, link }], null takes one off), and leaves its other links as they were. Gives the sheet's XML. */
+function patchLinks(files, path, xml, links) {
+  let out = xml;
+  const root = /<(\w+:)?worksheet\b[^>]*>/.exec(out);
+  const ns = root[1] || '';
+  let r = new RegExp(`xmlns:(\\w+)\\s*=\\s*"${REL_NS}"`).exec(root[0])?.[1];
+  if (!r) {
+    r = 'r';
+    out = out.replace(root[0], root[0].replace(/\/?>$/, ` xmlns:r="${REL_NS}"$&`));
+  }
+  const relsPath = path.replace(/([^/]+)$/, '_rels/$1.rels');
+  let rels = files[relsPath] ? strFromU8(files[relsPath]) : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+  rels = rels.replace(/<Relationships\b([^>]*)\/>/, '<Relationships$1></Relationships>');
+  const ids = new Set([...rels.matchAll(/\sId\s*=\s*"([^"]*)"/g)].map((m) => m[1]));
+
+  const block = new RegExp(`<${ns}hyperlinks\\b[^>]*?(?:/>|>([\\s\\S]*?)</${ns}hyperlinks>)`).exec(out);
+  const at = new Set(links.map((l) => `${l.r}:${l.c}`));
+  const kept = [...(block?.[1] || '').matchAll(/<(?:\w+:)?hyperlink\b[^>]*?(?:\/>|>[\s\S]*?<\/(?:\w+:)?hyperlink>)/g)].flatMap(([tag]) => {
+    const [a, b = a] = (attr(tag, 'ref') || '').split(':').map(parseAddress);
+    if (!a || !b) return [tag];
+    const hit = links.some((l) => l.r >= a.row && l.r <= b.row && l.c >= a.col && l.c <= b.col);
+    if (!hit) return [tag];
+    // A link over several cells: the others keep it, each as its own.
+    const rest = [];
+    for (let y = a.row; y <= b.row; y += 1)
+      for (let x = a.col; x <= b.col; x += 1) if (!at.has(`${y}:${x}`)) rest.push(tag.replace(/\sref\s*=\s*"[^"]*"/, ` ref="${columnLetter(x)}${y + 1}"`).replace(/\s\w+:uid\s*=\s*"[^"]*"/, ''));
+    return rest;
+  });
+  let n = 1;
+  for (const l of links) {
+    if (!l.link) continue;
+    while (ids.has(`rId${n}`)) n += 1;
+    ids.add(`rId${n}`);
+    rels = rels.replace('</Relationships>', () => `<Relationship Id="rId${n}" Type="${REL_NS}/hyperlink" Target="${escapeXml(l.link)}" TargetMode="External"/></Relationships>`);
+    kept.push(`<${ns}hyperlink ref="${columnLetter(l.c)}${l.r + 1}" ${r}:id="rId${n}"/>`);
+  }
+  files[relsPath] = strToU8(rels);
+  const next = kept.length ? `<${ns}hyperlinks>${kept.join('')}</${ns}hyperlinks>` : '';
+  if (block) return out.slice(0, block.index) + next + out.slice(block.index + block[0].length);
+  // After the last part that comes before links (which can hold parts of its own), before the first that comes after.
+  const from = Math.max(...['sheetData', 'mergeCells', 'conditionalFormatting', 'dataValidations'].map((t) => out.lastIndexOf(`</${ns}${t}>`)), 0);
+  const place = new RegExp(`<${ns}(?:${AFTER_LINKS})\\b|</${ns}worksheet>`, 'g');
+  place.lastIndex = from;
+  const found = place.exec(out);
+  return found ? out.slice(0, found.index) + next + out.slice(found.index) : out;
 }
 
 /**

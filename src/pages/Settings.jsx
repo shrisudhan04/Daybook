@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { format } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   BellRing, BookOpen, Check, ChevronsDownUp, ChevronsUpDown, Database, Download, History, Info, Keyboard, Mic, Monitor, Moon, Palette, Pencil, Plus, RotateCcw, Smartphone, Sun, Tags, Trash2, Upload, User, Volume2, X,
@@ -54,7 +55,7 @@ function voiceHint(status, on) {
   return 'Off. Your browser will ask for the microphone when you switch this on.';
 }
 import { LIMITS } from '../utils/validation';
-import { formatMoment } from '../utils/date';
+import { relativeDay, toDayKey } from '../utils/date';
 import { noteTitle } from '../utils/notes';
 import { meetingTitle } from '../utils/meetings';
 import { plural } from '../utils/cx';
@@ -230,6 +231,13 @@ export default function Settings() {
       deletedAt: n.deletedAt,
     })),
   ].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+  // By the day things were deleted, newest first: [[day, items], …].
+  const trashByDay = trash.reduce((days, item) => {
+    const day = toDayKey(new Date(item.deletedAt));
+    if (days.at(-1)?.[0] === day) days.at(-1)[1].push(item);
+    else days.push([day, [item]]);
+    return days;
+  }, []);
 
   const set = (patch) => updateSettings(patch).catch((err) => toast.error(err.message));
 
@@ -575,19 +583,26 @@ export default function Settings() {
           }
         >
           {trash.length ? (
-            <ul className="trash-list">
-              {trash.map((item) => (
-                <li key={`${item.kind}-${item.id}`} className="trash-item">
-                  <span className="chip">{TRASH_KINDS[item.kind] || 'Note'}</span>
-                  <span className="trash-item__title">{item.title}</span>
-                  <span className="hint">Deleted {formatMoment(new Date(item.deletedAt), todayKey)}</span>
-                  <Button size="sm" icon={RotateCcw} onClick={() => restore(item)}>
-                    Restore
-                  </Button>
-                  <IconButton icon={Trash2} label={`Delete "${item.title}" permanently`} tone="danger" onClick={() => purge(item)} />
-                </li>
-              ))}
-            </ul>
+            trashByDay.map(([day, items]) => (
+              <section key={day} className="trash-day" aria-label={`Deleted: ${relativeDay(day, todayKey)}`}>
+                <h3 className="trash-day__name">
+                  {relativeDay(day, todayKey)} <span>{plural(items.length, 'item')}</span>
+                </h3>
+                <ul className="trash-list">
+                  {items.map((item) => (
+                    <li key={`${item.kind}-${item.id}`} className="trash-item">
+                      <span className="chip">{TRASH_KINDS[item.kind] || 'Note'}</span>
+                      <span className="trash-item__title">{item.title}</span>
+                      <span className="hint">{format(new Date(item.deletedAt), 'h:mm a')}</span>
+                      <Button size="sm" icon={RotateCcw} onClick={() => restore(item)}>
+                        Restore
+                      </Button>
+                      <IconButton icon={Trash2} label={`Delete "${item.title}" permanently`} tone="danger" onClick={() => purge(item)} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))
           ) : (
             <p className="hint">Deleted tasks and notes stay here until you remove them for good.</p>
           )}

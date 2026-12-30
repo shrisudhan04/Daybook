@@ -7,10 +7,13 @@ import {
 } from './tables';
 import { columnLetter } from './xlsx';
 import { isPortableFormula, mapRefs } from './formulas';
+import { linkSpans } from './textLinks';
 
 const STATUS_NAME = /\b(status|state|stage|phase|priority|progress|severity)\b/i;
 const HEADER_SEARCH = 25;
 const MOST_STATUSES = 15;
+/** What a numbering column holds: 1, 12., 3.4, A-7, REQ-104. */
+const NUMBERING = /^[a-z#]{0,5}[-. ]?\d[\d.\-/]*\)?$/i;
 
 /** The columns of a row that have something in them. */
 const filled = (row) => (row || []).flatMap((cell, c) => (cell?.text ? [c] : []));
@@ -96,12 +99,32 @@ export function sheetTable(sheet, { headerRow } = {}) {
   };
   const numbered = below.filter((r) => source[r][cols[0]]?.kind === 'number').length >= below.length * 0.5;
 
+  // Headings without bold or merged cells: words alone in a column that numbers the rows (or is empty for them), or the
+  // only coloured cell, with a row of the table under them.
+  const full = below.filter((r) => filled(source[r]).length > 1);
+  const firstOf = full.flatMap((r) => (source[r][cols[0]]?.text ? [source[r][cols[0]].text] : []));
+  const numbering = full.length > 1 && firstOf.filter((t) => NUMBERING.test(t)).length >= firstOf.length * 0.6;
+  const words = (r) => {
+    const cells = filled(source[r]);
+    const cell = source[r][cells[0]];
+    return cells.length === 1 && cell.kind === 'text' && cell.text.length <= 120 && !cell.text.includes('\n') && !NUMBERING.test(cell.text);
+  };
+  const looksLikeHeading = (r, i) => {
+    if (!words(r)) return false;
+    let next = i + 1;
+    while (next < below.length && words(below[next])) next += 1;
+    if (next >= below.length || filled(source[below[next]]).length < 2) return false;
+    const [c] = filled(source[r]);
+    const stands = source[r][c].fill && full.filter((f) => source[f][c]?.fill).length < full.length * 0.3;
+    return stands || (numbering && c === cols[0]);
+  };
+
   const isSectionRow = (r, i) => {
     const cells = filled(source[r]);
     if (sectioned) return cells.length <= 2 && i + 1 < below.length && repeatsHeader(below[i + 1]);
     if (cells.length !== 1 || cols.length < 3 || cols.some((c) => upperCell(r, c))) return false;
     const m = mergeAt(r, cells[0]);
-    return (m && m.right > m.left) || source[r][cells[0]].bold;
+    return (m && m.right > m.left) || source[r][cells[0]].bold || looksLikeHeading(r, i);
   };
   /** A row with one cell that only carries on the text of the row above. */
   const continues = (r) =>
@@ -118,8 +141,9 @@ export function sheetTable(sheet, { headerRow } = {}) {
     const last = raw[raw.length - 1];
     if (last?.values && continues(r)) {
       const at = cols.indexOf(filled(source[r])[0]);
-      const { text } = source[r][cols[at]];
-      last.values[at] = { text: last.values[at] ? `${last.values[at].text}\n${text}` : text, kind: 'text' };
+      const { text, link } = source[r][cols[at]];
+      const href = last.values[at]?.link || link;
+      last.values[at] = { text: last.values[at] ? `${last.values[at].text}\n${text}` : text, kind: 'text', ...(href ? { link: href } : {}) };
       (last.more ||= []).push({ r, i: at });
       return;
     }
@@ -154,14 +178,17 @@ export function sheetTable(sheet, { headerRow } = {}) {
   const rows = kept.map((r) => {
     if (!r.values) return { section: r.section.slice(0, TABLE_LIMITS.title) };
     const cells = {};
+    const runs = {};
     r.values.forEach((v, i) => {
       if (!v) return;
       const c = columns[i];
       const formula = isPortableFormula(v.formula) && (c.type === 'text' || c.type === 'number') ? asTableFormula(v.formula) : null;
       if (formula) cells[c.id] = formula;
       else if (v.text) cells[c.id] = c.type === 'status' ? c.options.find((o) => sameText(o.from, v.text)).id : v.text.slice(0, TABLE_LIMITS.cell);
+      const spans = c.type === 'text' && !formula && linkSpans(cells[c.id], v.link);
+      if (spans) runs[c.id] = { text: cells[c.id], spans };
     });
-    return { cells };
+    return { cells, ...(Object.keys(runs).length ? { runs } : {}) };
   });
 
   // The table has the sheet's columns only: a status column only when the sheet has one.
@@ -187,10 +214,12 @@ export function sheetTable(sheet, { headerRow } = {}) {
             at: r.at,
             texts: r.values.map((v) => v?.text ?? ''),
             ...(r.values.some((v) => v?.formula) ? { forms: r.values.map((v) => v?.formula ?? null) } : {}),
+            ...(r.values.some((v) => v?.link) ? { links: r.values.map((v) => v?.link ?? null) } : {}),
             ...(r.more ? { more: r.more } : {}),
           }
         : { at: r.at, section: r.section },
     ),
+    links: !!sheet.links, // whether the reader knows which cells are links
     left: raw.length - kept.length,
   };
 }

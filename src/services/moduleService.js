@@ -268,8 +268,13 @@ export function lostByColumns(table, columns, main) {
 export async function importIntoTable(id, found, how) {
   let result;
   await changeTable(id, (t) => {
-    const { table, summary } = importRows(t, found, how);
-    result = { summary, before: t };
+    const { table, summary, rowIds, colIds } = importRows(t, found, how);
+    // Where each row and column of the file went, for its pictures.
+    const where = {
+      cols: Object.fromEntries(colIds.flatMap((colId, i) => (colId ? [[colId, found.cols?.[i]]] : []))),
+      rows: Object.fromEntries([...rowIds].map(([i, rowId]) => [rowId, { at: found.lines?.[i]?.at }])),
+    };
+    result = { summary, before: t, where };
     return table;
   });
   return result;

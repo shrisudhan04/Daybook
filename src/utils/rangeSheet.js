@@ -3,6 +3,7 @@
  * (Microsoft Graph and the Excel add-in API alike): { address, values, numberFormat, formulas }. Adds `formulas`,
  * the "row:col" of every cell holding a formula, which Onedesk never writes over.
  */
+import { linkAddress } from './textLinks';
 import { cellFromValue, columnLetter, parseAddress } from './xlsx';
 
 export function sheetFromRange(name, hidden, range) {
@@ -24,7 +25,17 @@ export function sheetFromRange(name, hidden, range) {
     });
     if (cells.length) rows[r] = cells;
   });
-  return { name, hidden, rows, merges: [], formulas };
+  // What the add-in can also tell, cell by cell: bold, coloured, and the link on it.
+  (range?.properties || []).forEach((line, i) =>
+    line.forEach((p, j) => {
+      const cell = rows[start.row + i]?.[start.col + j];
+      if (!cell) return;
+      if (p?.format?.font?.bold) cell.bold = true;
+      const href = /^(https?:|mailto:|www\.)/i.test(p?.hyperlink?.address || '') && linkAddress(p.hyperlink.address);
+      if (href) cell.link = href;
+    }),
+  );
+  return { name, hidden, rows, merges: [], formulas, links: !!range?.properties };
 }
 
 /** What Excel gets for a cell typed in Onedesk: formulas, numbers and dates as such, other text kept as text. */
@@ -44,7 +55,7 @@ export function cellValue(p) {
  * they are, unless the patch is marked `replace`.
  */
 export function cellRuns(patches, formulas) {
-  const kept = patches.filter((p) => p.replace || !formulas.has(`${p.r}:${p.c}`)).sort((a, b) => a.r - b.r || a.c - b.c);
+  const kept = patches.filter((p) => !p.linkOnly && (p.replace || !formulas.has(`${p.r}:${p.c}`))).sort((a, b) => a.r - b.r || a.c - b.c);
   const runs = [];
   for (const p of kept) {
     const last = runs[runs.length - 1];

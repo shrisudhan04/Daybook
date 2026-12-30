@@ -5,7 +5,7 @@ import { plural } from '../../utils/cx';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Select } from '../ui/Select';
-import { ExcelPicker, tableCount, tablesFrom } from './ExcelPicker';
+import { ExcelPicker, picturesFrom, tableCount, tablesFrom } from './ExcelPicker';
 import { SheetSwitches } from './SheetSwitches';
 import { FormDialog } from './FormDialog';
 import { canLinkExcel, chooseExcelFile } from '../../services/excelLinkService';
@@ -58,6 +58,7 @@ export function ReplaceDialog({ moduleId, moduleTitle, tables, single = false, o
           tables.map((t) => t.id),
           from,
         );
+        if (from.tables) await picturesFrom(from.tables, added);
         toast.push({
           message: single ? `Replaced "${tables[0].title}" with the Excel file.` : `Replaced with ${plural(added.length, 'table')} from the Excel file.`,
           action: { label: 'Undo', onClick: () => undo().catch((err) => toast.error(err.message)) },

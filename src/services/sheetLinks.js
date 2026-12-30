@@ -25,7 +25,7 @@ import { db } from '../db/database';
 import { updateNote } from './noteService';
 import { addTables } from './moduleService';
 import { thisDevice } from './documentService';
-import { linkFromImport, syncWithFile } from '../utils/excelLink';
+import { LINK_READS, linkFromImport, syncWithFile } from '../utils/excelLink';
 import { newSheetShape } from './newSheet';
 import { newId } from '../utils/cx';
 
@@ -110,7 +110,7 @@ export function createSheetLinks({ key, matches, sourceFor, canRun = async () =>
     let note = await db.notes.get(listed.id);
     if (!note?.excel || !matches(note) || note.deletedAt) return;
     const saved = (await db.meta.get(metaKey(note.id)))?.value;
-    if (!changed && saved && saved.noteAt === note.updatedAt && !note.excel.problem) return;
+    if (!changed && saved && saved.noteAt === note.updatedAt && !note.excel.problem && (note.excel.link?.reads ?? 1) >= LINK_READS) return;
 
     // A tab made in Onedesk (services/newSheet): its sheet goes into the file first.
     if (note.excel.newSheet) {

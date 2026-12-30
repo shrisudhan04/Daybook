@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { importIntoTable, undoImport } from '../../services/moduleService';
 import { importRows, keyColumns, suggestImport } from '../../utils/importRows';
@@ -17,7 +17,20 @@ export function ImportDialog({ entry, onImport, onClose }) {
   const { table } = entry;
   const [excel, setExcel] = useState(null);
   const [choice, setChoice] = useState(null); // { mode, key }; null for what suits the file
-  const found = excel?.sheets.find((s) => s.include)?.found;
+  const sheet = excel?.sheets.find((s) => s.include);
+  const found = sheet?.found;
+  const [pictures, setPictures] = useState(0); // in the chosen sheet
+  useEffect(() => {
+    let gone = false;
+    setPictures(0);
+    if (sheet)
+      import('../../utils/xlsxPictures')
+        .then(({ readPictures }) => !gone && setPictures(readPictures(sheet.bytes, sheet.sheet.name).filter((p) => p.r > found.headerRow).length))
+        .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [sheet, found]);
   const keys = useMemo(() => (found ? keyColumns(table, found) : []), [table, found]);
   const how = useMemo(() => {
     if (!found) return null;
@@ -36,7 +49,7 @@ export function ImportDialog({ entry, onImport, onClose }) {
   }, [table, found, how]);
 
   const rows = liveRows(table).filter((r) => !isSection(r)).length;
-  const changes = summary && (summary.added || summary.updated || summary.headings || summary.newColumns.length);
+  const changes = summary && (summary.added || summary.updated || summary.headings || summary.newColumns.length || pictures);
   const ready = !!summary && !!(changes || how.mode === 'replace');
 
   return (
@@ -49,7 +62,9 @@ export function ImportDialog({ entry, onImport, onClose }) {
       onClose={onClose}
       onSave={async () => {
         onImport();
-        const { before, summary: done } = await importIntoTable(entry.id, found, how);
+        const { before, summary: done, where } = await importIntoTable(entry.id, found, how);
+        const { bringPictures } = await import('../../services/excelPictures');
+        await bringPictures(entry.id, { bytes: sheet.bytes, sheetName: sheet.sheet.name, headerRow: found.headerRow, where }).catch(() => toast.error('The rows are in, but the pictures of the file couldn’t be read.'));
         toast.push({
           message: `Imported: ${plural(done.added, 'row')} added, ${done.updated} changed.`,
           action: { label: 'Undo', onClick: () => undoImport(entry.id, before).catch((err) => toast.error(err.message)) },
@@ -96,6 +111,7 @@ export function ImportDialog({ entry, onImport, onClose }) {
           {summary.newColumns.length > 0 && <li>New columns: {list(summary.newColumns)}</li>}
           {summary.newStatuses.length > 0 && <li>New statuses: {list(summary.newStatuses)}</li>}
           {summary.misfits > 0 && <li className="is-warning">{plural(summary.misfits, 'value')} left out, because they don&apos;t fit a number or date column.</li>}
+          {pictures > 0 && <li>{plural(pictures, 'picture')} in the file. Ones already in their cell aren&apos;t added twice.</li>}
           {how.mode === 'update' && <li>Empty cells in the file change nothing.</li>}
         </ul>
       )}

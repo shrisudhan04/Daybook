@@ -3,7 +3,7 @@ import { addTables, createModule, renameEntry } from '../../services/moduleServi
 import { TABLE_LIMITS } from '../../utils/tables';
 import { plural } from '../../utils/cx';
 import { Field } from '../ui/Field';
-import { ExcelPicker, tableCount, tablesFrom } from './ExcelPicker';
+import { ExcelPicker, picturesFrom, tableCount, tablesFrom } from './ExcelPicker';
 import { FormDialog } from './FormDialog';
 
 export function LinkField({ value, onChange, autoFocus }) {
@@ -62,7 +62,9 @@ export function NewModuleDialog({ onClose, onCreated }) {
       onClose={onClose}
       onSave={async () => {
         const tables = excel ? await tablesFrom(excel) : [];
-        onCreated((await createModule({ ...form, tables })).module);
+        const made = await createModule({ ...form, tables });
+        await picturesFrom(tables, made.tables);
+        onCreated(made.module);
       }}
     >
       <TitleFields value={form} onChange={setForm} example="Website changes" />
@@ -90,7 +92,9 @@ export function UploadDialog({ moduleId, onClose, onAdded }) {
       ready={count > 0}
       onClose={onClose}
       onSave={async () => {
-        const added = await addTables(moduleId, await tablesFrom(excel));
+        const tables = await tablesFrom(excel);
+        const added = await addTables(moduleId, tables);
+        await picturesFrom(tables, added);
         onAdded(added.length === 1 ? added[0] : null);
       }}
     >

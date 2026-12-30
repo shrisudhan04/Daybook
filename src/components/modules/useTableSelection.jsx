@@ -38,6 +38,8 @@ import { followDrag } from '../../utils/dragScroll';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const mod = (e) => e.ctrlKey || e.metaKey;
+// Where someone is typing: clicks, drags, copy and paste in there belong to the text, not to the cells.
+const TYPING = 'textarea, input, [contenteditable="true"]';
 
 /**
  * Excel's way of working in a Onedesk table, without changing how it looks.
@@ -46,7 +48,8 @@ const mod = (e) => e.ctrlKey || e.metaKey;
  * Delete clears, Ctrl+C / X / V copy, cut and paste (with Excel too), Ctrl+− and Ctrl++ ask what to delete or insert,
  * A click on a link in a cell opens it; Ctrl+K puts one there (`onLink`). Ctrl+Z / Ctrl+Y undo and redo. Right-click (or hold on a phone) opens the same as a menu.
  *
- * `rows`: the rows as shown; `onEdit(rowId, colId, seed)` opens a cell for typing (seed: the key typed, or null).
+ * `rows`: the rows as shown; `onEdit(rowId, colId, seed)` opens a cell for typing (seed: the key typed, or null;
+ * a fourth argument { x, y } is where it was clicked, so the caret starts there).
  * `hidden`: the indexes of hidden columns, which the arrow keys step over; `onHide(colIds)` hides columns.
  */
 const NONE = new Set();
@@ -296,11 +299,11 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
   const askDelete = () => (sel?.kind === 'rows' ? doDelete('row') : sel?.kind === 'cols' ? doDelete('col') : setAsk('delete'));
   const askInsert = () => (sel?.kind === 'rows' ? doInsert('row') : sel?.kind === 'cols' ? doInsert('col') : setAsk('insert'));
 
-  const editActive = (seed = null) => {
+  const editActive = (seed = null, at = null) => {
     if (!active) return;
     const row = rows[active[0]];
     if (isSection(row)) return;
-    onEdit(row.id, columns[active[1]].id, seed);
+    onEdit(row.id, columns[active[1]].id, seed, at);
   };
 
   // The nearest shown column from c, looking the way you move first.
@@ -333,7 +336,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
   };
 
   const onKeyDown = (e) => {
-    if (e.target.closest('textarea, input, [data-popup]') || document.body.classList.contains('has-modal')) return;
+    if (e.target.closest(`${TYPING}, [data-popup]`) || document.body.classList.contains('has-modal')) return;
     const k = e.key;
     if (!['Control', 'Shift', 'Meta', 'Alt'].includes(k)) setLastFill(null);
     const handled = () => {
@@ -387,7 +390,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
         }
         if (e.button !== 0 && e.button !== 2) return;
         // Pop-ups opened from a cell pass their clicks up to it (React does that through portals): not a cell click.
-        if (!e.currentTarget.contains(e.target) || e.target.closest('textarea, input, .mtable__resize, .fill-handle, .fill-options, .cell-img, [data-popup]')) return;
+        if (!e.currentTarget.contains(e.target) || e.target.closest(`${TYPING}, .mtable__resize, .fill-handle, .fill-options, .cell-img, [data-popup]`)) return;
         setLastFill(null);
         held.current = false;
         if (e.pointerType === 'touch') {
@@ -426,7 +429,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
         if (!interactive) {
           e.preventDefault(); // no text selection while dragging over cells
           focusGrid();
-          if (wasActive && !e.shiftKey && !e.target.closest('a.text-link')) editActive();
+          if (wasActive && !e.shiftKey && !e.target.closest('a.text-link')) editActive(null, { x: e.clientX, y: e.clientY });
         }
       },
       onClick: (e) => {
@@ -438,21 +441,21 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
           if (!formulaPick.current && !held.current && !e.shiftKey) openLink(link.getAttribute('href')).catch(onError);
           return;
         }
-        if (!t || t[0] !== r || t[1] !== c || e.target.closest('button, textarea, input')) return;
+        if (!t || t[0] !== r || t[1] !== c || e.target.closest(`button, ${TYPING}`)) return;
         const row = rows[r];
-        if (!isSection(row)) onEdit(row.id, columns[c].id, null);
+        if (!isSection(row)) onEdit(row.id, columns[c].id, null, { x: e.clientX, y: e.clientY });
       },
       onPointerEnter: () => {
         if (drag.current && sel) setSel((s) => s && { ...s, f: [r, c], kind: 'cells' });
       },
       onDoubleClick: (e) => {
-        if (e.target.closest('button, textarea, input, a.text-link')) return;
+        if (e.target.closest(`button, a.text-link, ${TYPING}`)) return;
         setSel({ a: [r, c], f: [r, c], kind: 'cells' });
         const row = rows[r];
-        if (!isSection(row)) onEdit(row.id, columns[c].id, null);
+        if (!isSection(row)) onEdit(row.id, columns[c].id, null, { x: e.clientX, y: e.clientY });
       },
       onContextMenu: (e) => {
-        if (!e.currentTarget.contains(e.target) || e.target.closest('textarea, input')) return;
+        if (!e.currentTarget.contains(e.target) || e.target.closest(TYPING)) return;
         e.preventDefault();
         setMenu({ x: e.clientX, y: e.clientY });
       },
@@ -507,18 +510,18 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
     tabIndex: -1,
     onKeyDown,
     onCopy: (e) => {
-      if (!picked || e.target.closest('textarea, input')) return;
+      if (!picked || e.target.closest(TYPING)) return;
       e.preventDefault();
       e.clipboardData.setData('text/plain', copyText(latest.current, picked));
     },
     onCut: (e) => {
-      if (!picked || e.target.closest('textarea, input')) return;
+      if (!picked || e.target.closest(TYPING)) return;
       e.preventDefault();
       e.clipboardData.setData('text/plain', copyText(latest.current, picked));
       perform((t, now) => clearCells(t, picked, now));
     },
     onPaste: (e) => {
-      if (!active || e.target.closest('textarea, input')) return;
+      if (!active || e.target.closest(TYPING)) return;
       e.preventDefault();
       const text = e.clipboardData.getData('text/plain');
       // A picture, and no text with it: copied cells from Excel come with a picture of themselves, and text.

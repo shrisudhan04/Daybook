@@ -57,6 +57,24 @@ export function ownLink(text) {
   return first && first.from === 0 && first.to === text.length ? first.href : null;
 }
 
+/** Whether two addresses open the same page ("https://a.com" and "https://a.com/"). Two empty ones are the same too. */
+export function sameHref(a, b) {
+  const plain = (href) => {
+    try {
+      return new URL(href).href;
+    } catch {
+      return String(href || '');
+    }
+  };
+  return plain(a) === plain(b);
+}
+
+/** The spans a cell needs for the one link Excel keeps on it: none when its text already is, or starts with, that address. */
+export function linkSpans(text, href) {
+  if (!text || !href || sameHref(findLinks(text)[0]?.href, href)) return null;
+  return [{ from: 0, to: text.length, link: href }];
+}
+
 /** The spans to show: the saved ones, and the addresses in the text that have no saved link on them. */
 export function linkedSpans(text, spans) {
   let all = spans || [];

@@ -143,6 +143,14 @@ function offsetOf(root, node, offset) {
   return read(box).text.length;
 }
 
+/** The character at a point of the screen, or null when the point isn't on the editor. */
+function offsetFromPoint(root, { x, y }) {
+  const pos = document.caretPositionFromPoint?.(x, y);
+  const range = pos ? null : document.caretRangeFromPoint?.(x, y);
+  const node = pos ? pos.offsetNode : range?.startContainer;
+  return node && root.contains(node) ? offsetOf(root, node, pos ? pos.offset : range.startOffset) : null;
+}
+
 /** The node and offset at a character of the editor's text. */
 function pointAt(root, index) {
   let left = index;
@@ -165,9 +173,9 @@ function pointAt(root, index) {
 /**
  * Typing in a text cell with styles on parts of it. Enter saves, Shift+Enter starts a new line, Escape cancels;
  * clicking outside the cell (but not on the ribbon) saves too. `onSave(text, spans)`. `cell` says which cell it is, and
- * `onLink` asks for a link (Ctrl+K).
+ * `onLink` asks for a link (Ctrl+K). `at` ({ x, y }) is where the cell was clicked: the caret starts there, else at the end.
  */
-export function RichCellEditor({ value, spans, label, className, cell, onSave, onClose, onLink }) {
+export function RichCellEditor({ value, spans, label, className, cell, at, onSave, onClose, onLink }) {
   const ref = useRef(null);
   const model = useRef({ text: value, spans: spans || [] });
   const range = useRef(null); // the last selection in the editor: { from, to }
@@ -221,9 +229,9 @@ export function RichCellEditor({ value, spans, label, className, cell, onSave, o
   useLayoutEffect(() => {
     const el = ref.current;
     render(value, spans || []);
+    const start = (at && offsetFromPoint(el, at)) ?? value.length; // before focus, which may scroll
     el.focus();
-    const end = value.length;
-    render(value, spans || [], { from: end, to: end });
+    render(value, spans || [], { from: start, to: start });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

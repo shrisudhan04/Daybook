@@ -11,7 +11,7 @@ import { db } from '../db/database';
 import { updateNote } from './noteService';
 import { addTables } from './moduleService';
 import { thisDevice } from './documentService';
-import { linkFromImport, syncBytes } from '../utils/excelLink';
+import { LINK_READS, linkFromImport, syncBytes } from '../utils/excelLink';
 import { newSheetShape } from './newSheet';
 import { newId } from '../utils/cx';
 
@@ -99,6 +99,13 @@ export async function chooseExcelFile() {
   return { ...picked, bytes, sheets };
 }
 
+/** Brings the pictures into tables just made from a file; gives what each one's record keeps: { pics, noteAt }. */
+async function picturesOf(entries, made, bytes) {
+  const { bringNewPictures } = await import('./excelPictures');
+  const out = await bringNewPictures(entries.map((entry, i) => ({ entry, bytes: new Uint8Array(bytes), sheetName: made[i].sheet.name, found: made[i].sheet.found })));
+  return out.map(({ seen, entry }, i) => ({ pics: seen, noteAt: entry?.before.updatedAt === entries[i].updatedAt ? entry.after.updatedAt : entries[i].updatedAt }));
+}
+
 /**
  * Makes a table from each chosen sheet of a file and links them all to it. With one sheet, the table gets the title
  * typed in; with several, each is named after its sheet and the title names the file (shown as one card and one tab,
@@ -132,10 +139,11 @@ export async function createLinkedTables(moduleId, file, sheetNames, { title, su
       },
     })),
   );
+  const pics = await picturesOf(entries, tables, file.bytes);
   await db.meta.bulkPut(
     entries.map((entry, i) => ({
       key: metaKey(entry.id),
-      value: { path: file.path, link: linkFromImport(tables[i].table, tables[i].sheet.found), mtime: file.mtime, noteAt: entry.updatedAt },
+      value: { path: file.path, link: linkFromImport(tables[i].table, tables[i].sheet.found), mtime: file.mtime, ...pics[i] },
     })),
   );
   await db.meta.put({ key: sheetsKey(group), value: { known: file.sheets.map((s) => s.name), mtime: file.mtime } });
@@ -206,7 +214,7 @@ async function runOne(listed) {
     }
     const info = await desktop.stat(saved.path);
     if (info.error) return setProblem(note, PROBLEMS[info.error] || info.error);
-    if (info.mtime === saved.mtime && note.updatedAt === saved.noteAt && !note.excel.problem) return;
+    if (info.mtime === saved.mtime && note.updatedAt === saved.noteAt && !note.excel.problem && (saved.link.reads ?? 1) >= LINK_READS) return;
 
     const file = await desktop.read(saved.path);
     if (file.error) return setProblem(note, PROBLEMS[file.error] || file.error);
@@ -261,7 +269,21 @@ async function runOne(listed) {
     }
 
     // 3. Both agree now.
-    await db.meta.put({ key: metaKey(note.id), value: { ...saved, link: out.link, mtime, noteAt: latest.updatedAt } });
+    const kept = { ...saved, link: out.link, mtime, noteAt: latest.updatedAt };
+    await db.meta.put({ key: metaKey(note.id), value: kept });
+
+    // 4. The pictures of the file, when it changed. They only come this way: none are written into the file.
+    if (file.mtime !== saved.mtime || !saved.pics) {
+      try {
+        const { bringPictures } = await import('./excelPictures');
+        const { seen, entry } = await bringPictures(note.id, { bytes: new Uint8Array(file.bytes), sheetName: note.excel.sheet, headerRow: out.found?.headerRow ?? note.excel.headerRow, where: out.link }, saved.pics);
+        // Only pictures changed since both agreed: nothing new for the file.
+        const quiet = entry && entry.before.updatedAt === latest.updatedAt;
+        await db.meta.put({ key: metaKey(note.id), value: { ...kept, pics: seen, ...(quiet ? { noteAt: entry.after.updatedAt } : {}) } });
+      } catch (err) {
+        console.error('Onedesk: the pictures of a linked file could not be read', err);
+      }
+    }
     return undefined;
   } finally {
     running.delete(listed.id);
@@ -374,10 +396,11 @@ async function scanSheets(sheetOne, group) {
         },
       })),
     );
+    const pics = await picturesOf(entries, made, bytes);
     await db.meta.bulkPut(
       entries.map((entry, i) => ({
         key: metaKey(entry.id),
-        value: { path: saved.path, link: linkFromImport(made[i].table, made[i].sheet.found), mtime: file.mtime, noteAt: entry.updatedAt },
+        value: { path: saved.path, link: linkFromImport(made[i].table, made[i].sheet.found), mtime: file.mtime, ...pics[i] },
       })),
     );
   }

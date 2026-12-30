@@ -90,7 +90,7 @@ function useSavedView(id) {
  * In a table the selection decides when it opens (`editing`, with `seed`: a key typed over the cell) and hears when
  * it closes (`onClose(enter)`); a heading opens on a click by itself.
  */
-function EditableText({ value, shown, label, placeholder = '', startOpen = false, numeric = false, className, search, onSave, editing, seed = null, onClose, spans, onSaveRich, cell, onLink }) {
+function EditableText({ value, shown, label, placeholder = '', startOpen = false, numeric = false, className, search, onSave, editing, seed = null, onClose, spans, onSaveRich, cell, onLink, at }) {
   const controlled = editing !== undefined;
   const [draft, setDraft] = useState(startOpen ? value : null);
   const cancelled = useRef(false);
@@ -138,6 +138,7 @@ function EditableText({ value, shown, label, placeholder = '', startOpen = false
         className={className}
         cell={cell}
         onLink={onLink}
+        at={at}
         onSave={(text, next) => onSaveRich(text, next)}
         onClose={(enter) => {
           setDraft(null);
@@ -353,7 +354,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
   // Excel's way of selecting and editing (useTableSelection): which cell is open for typing, and with what key.
   const visible = shown.slice(0, limit);
   const merges = mergeLayout(visible, table.columns); // merged cells as shown now
-  const [editing, setEditing] = useState(null); // { rowId, colId, seed }
+  const [editing, setEditing] = useState(null); // { rowId, colId, seed, at }
   const [look, setLook] = useTableLook(id);
   // Columns you hid on this device, and the columns that stay put when you scroll sideways (up to freezeAt).
   const hidden = useMemo(() => new Set((look.hidden || []).filter((h) => table.columns.some((c) => c.id === h))), [look.hidden, table.columns]);
@@ -415,7 +416,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
     rows: visible,
     hidden: hiddenAt,
     onHide: hideCols,
-    onEdit: (rowId, colId, seed) => {
+    onEdit: (rowId, colId, seed, at) => {
       const column = table.columns.find((c) => c.id === colId);
       if (column?.type === 'status' || column?.type === 'date') {
         // A status or date opens its own picker.
@@ -424,7 +425,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
         document.querySelector(`[data-table="${id}"] [data-cell="${r}:${c}"] button`)?.click();
         return;
       }
-      setEditing({ rowId, colId, seed });
+      setEditing({ rowId, colId, seed, at });
     },
     onError: (err) => toast.error(err.message),
     onDone: (message) => toast.push({ message }),
@@ -518,7 +519,11 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
     if (c.type === 'date' && value) return format(fromDayKey(value), 'd MMM yyyy');
     return cellText(c, value);
   };
-  const aboutRow = (row) => tidy((subject && textOf(row, subject)) || table.columns.map((c) => textOf(row, c)).find(Boolean));
+  // What a row is about, in one line, or with its own `lines` (blank ones left out).
+  const aboutRow = (row, lines = false) => {
+    const text = String((subject && textOf(row, subject)) || table.columns.filter((c) => c.type === 'text' && c !== numbers).map((c) => textOf(row, c)).find(Boolean) || `Row ${(numbers && textOf(row, numbers)) || all.indexOf(row) + 1}`);
+    return lines ? text.split('\n').map(tidy).filter(Boolean).join('\n') : tidy(text);
+  };
   const copyUpdate = () => {
     const { text, count } = updateText({ title: entry.title, day: format(fromDayKey(todayKey), 'd MMM yyyy'), table, rows: shown, columns: shownCols, text: textOf, skip: byDay ? [dateId] : [] });
     if (!count) {
@@ -656,6 +661,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
         }
         editing={editing?.rowId === row.id && editing?.colId === c.id}
         seed={editing?.rowId === row.id && editing?.colId === c.id ? editing.seed : null}
+        at={editing?.rowId === row.id && editing?.colId === c.id ? editing.at : null}
         onClose={(enter) => {
           setEditing(null);
           if (enter) pick.move(1, 0, false);
@@ -1018,13 +1024,16 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
       {viewing && (() => {
         const row = table.rows.find((x) => x.id === viewing.rowId);
         const column = table.columns.find((x) => x.id === viewing.colId);
-        const images = row?.images?.[viewing.colId] || [];
+        // More than two in the row: all of them, the ones of the chosen cell first.
+        const byColumn = [column, ...table.columns.filter((x) => x !== column)].flatMap((x) => (row?.images?.[x?.id] || []).map((image) => ({ ...image, colId: x.id, column: x.name })));
+        const across = byColumn.length > 2 && new Set(byColumn.map((x) => x.colId)).size > 1;
+        const images = across ? byColumn : byColumn.filter((x) => x.colId === viewing.colId).map((x) => ({ ...x, column: null }));
         return (
           <CellImageViewer
             tableId={id}
             images={images}
-            title={images.length > 1 ? `${column?.name || 'Cell'}: ${images.length} pictures` : column?.name || 'Picture'}
-            onRemove={(image) => pick.perform((t, now) => withoutImage(t, viewing.rowId, viewing.colId, image.id, now), 'Picture removed. Ctrl+Z brings it back.')}
+            title={across ? `${images.length} pictures in this row` : images.length > 1 ? `${column?.name || 'Cell'}: ${images.length} pictures` : column?.name || 'Picture'}
+            onRemove={(image) => pick.perform((t, now) => withoutImage(t, viewing.rowId, image.colId, image.id, now), 'Picture removed. Ctrl+Z brings it back.')}
             onClose={() => setViewing(null)}
           />
         );
@@ -1066,7 +1075,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
         />
       )}
       {history && main && all.some((r) => r.id === history) && (
-        <RowHistoryDialog row={all.find((r) => r.id === history)} column={main} about={aboutRow(all.find((r) => r.id === history))} onClose={() => setHistory(null)} />
+        <RowHistoryDialog row={all.find((r) => r.id === history)} column={main} about={aboutRow(all.find((r) => r.id === history), true)} onClose={() => setHistory(null)} />
       )}
       {dialog === 'import' && <ImportDialog entry={entry} onImport={() => motion.expect('import')} onClose={() => setDialog(null)} />}
       {dialog === 'replace' && <ReplaceDialog moduleId={entry.moduleId} tables={[entry]} single onClose={() => setDialog(null)} onReplaced={(added) => onReplaced?.(added[0])} />}

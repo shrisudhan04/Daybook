@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, ImageOff, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, ImageOff, LayoutGrid, Trash2 } from 'lucide-react';
 import { Button, IconButton } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { imageBlob } from '../../services/cellImageService';
 import { cloudFiles } from '../../sync/syncService';
 
-/** The pictures of one table cell, one at a time, in a pop-up: arrows (or ← →) to go through them, save or remove. */
-export function CellImageViewer({ tableId, images, start = 0, title, onRemove, onClose }) {
-  const [index, setIndex] = useState(start);
+/** A picture's address on this page while it shows: { url, missing }. */
+function usePicture(tableId, image) {
   const [shown, setShown] = useState({ url: null, missing: false });
-  const image = images[Math.min(index, images.length - 1)];
-
   useEffect(() => {
     if (!image) return undefined;
     let url = null;
@@ -31,21 +28,58 @@ export function CellImageViewer({ tableId, images, start = 0, title, onRemove, o
       if (url) URL.revokeObjectURL(url);
     };
   }, [tableId, image?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return shown;
+}
+
+function Thumb({ tableId, image, number, count, onOpen }) {
+  const { url, missing } = usePicture(tableId, image);
+  return (
+    <button type="button" className="img-thumb" onClick={onOpen} aria-label={`Open picture ${number} of ${count}: ${image.name}`}>
+      <span className="img-thumb__box">
+        {url ? <img src={url} alt="" /> : missing ? <ImageOff size={22} aria-hidden /> : <span className="img-viewer__wait" aria-hidden />}
+      </span>
+      <span className="img-thumb__name">{image.column ? `${image.column} · ${image.name}` : image.name}</span>
+    </button>
+  );
+}
+
+/**
+ * Pictures of a table in a pop-up. More than two open as small previews; choosing one shows it large. One or two open
+ * large straight away. In the large view, the arrows (or ← →) go through them. `images` may name their `column`.
+ */
+export function CellImageViewer({ tableId, images, title, onRemove, onClose }) {
+  const [index, setIndex] = useState(images.length > 2 ? null : 0); // null: the previews
+  const previews = index === null;
+  const at = previews ? 0 : Math.min(index, images.length - 1);
+  const image = images[at];
+  const shown = usePicture(tableId, previews ? null : image);
 
   useEffect(() => {
     if (!images.length) onClose();
   }, [images.length, onClose]);
 
   useEffect(() => {
+    if (previews) return undefined;
     const onKey = (e) => {
-      if (e.key === 'ArrowRight') setIndex((i) => Math.min(images.length - 1, i + 1));
-      if (e.key === 'ArrowLeft') setIndex((i) => Math.max(0, i - 1));
+      if (e.key === 'ArrowRight') setIndex(Math.min(images.length - 1, at + 1));
+      if (e.key === 'ArrowLeft') setIndex(Math.max(0, at - 1));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [images.length]);
+  }, [images.length, previews, at]);
 
   if (!image) return null;
+  if (previews)
+    return (
+      <Modal title={title} size="lg" onRequestClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
+        <div className="img-thumbs">
+          {images.map((x, i) => (
+            <Thumb key={x.id} tableId={tableId} image={x} number={i + 1} count={images.length} onOpen={() => setIndex(i)} />
+          ))}
+        </div>
+      </Modal>
+    );
+
   const many = images.length > 1;
   return (
     <Modal
@@ -55,9 +89,14 @@ export function CellImageViewer({ tableId, images, start = 0, title, onRemove, o
       className="img-viewer"
       footer={
         <>
+          {images.length > 2 && (
+            <Button variant="ghost" icon={LayoutGrid} onClick={() => setIndex(null)}>
+              All pictures
+            </Button>
+          )}
           <span className="img-viewer__name" title={image.name}>
             {image.name}
-            {many && <span className="img-viewer__count"> · {index + 1} of {images.length}</span>}
+            {many && <span className="img-viewer__count"> · {at + 1} of {images.length}</span>}
           </span>
           <Button variant="ghost" icon={Trash2} onClick={() => onRemove(image)}>
             Remove
@@ -79,7 +118,7 @@ export function CellImageViewer({ tableId, images, start = 0, title, onRemove, o
       }
     >
       <div className="img-viewer__stage">
-        {many && <IconButton className="img-viewer__nav is-prev" icon={ChevronLeft} size={20} label="Previous picture" disabled={index === 0} onClick={() => setIndex(index - 1)} />}
+        {many && <IconButton className="img-viewer__nav is-prev" icon={ChevronLeft} size={20} label="Previous picture" disabled={at === 0} onClick={() => setIndex(at - 1)} />}
         {shown.url ? (
           <img key={image.id} className="img-viewer__img" src={shown.url} alt={image.name} />
         ) : shown.missing ? (
@@ -90,7 +129,7 @@ export function CellImageViewer({ tableId, images, start = 0, title, onRemove, o
         ) : (
           <div className="img-viewer__wait" aria-label="Loading" />
         )}
-        {many && <IconButton className="img-viewer__nav is-next" icon={ChevronRight} size={20} label="Next picture" disabled={index === images.length - 1} onClick={() => setIndex(index + 1)} />}
+        {many && <IconButton className="img-viewer__nav is-next" icon={ChevronRight} size={20} label="Next picture" disabled={at === images.length - 1} onClick={() => setIndex(at + 1)} />}
       </div>
     </Modal>
   );

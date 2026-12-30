@@ -1,9 +1,11 @@
 /**
  * Reads the cells of an Excel workbook (.xlsx, .xlsm) as text: a zip of XML files.
- * Formulas give their last saved result; pictures, charts and comments are left out.
+ * Formulas give their last saved result; a link on a cell comes with it. Charts and comments are left out, and
+ * pictures are read on their own (xlsxPictures).
  */
 import { strFromU8, unzipSync } from 'fflate';
 import { shiftFormula } from './formulas';
+import { linkAddress } from './textLinks';
 
 const MAX_FILE = 15 * 1024 * 1024;
 const MAX_UNPACKED = 150 * 1024 * 1024;
@@ -91,9 +93,14 @@ function readStyles(root) {
     const b = child(f, 'b');
     return !!b && b.attrs.val !== '0' && b.attrs.val !== 'false';
   });
+  const coloured = all(child(sheet, 'fills'), 'fill').map((f) => {
+    const p = child(f, 'patternFill');
+    return !!child(f, 'gradientFill') || (!!p && !!p.attrs.patternType && !['none', 'gray125'].includes(p.attrs.patternType));
+  });
   return all(child(sheet, 'cellXfs'), 'xf').map((x) => ({
     format: formatOf(Number(x.attrs.numFmtId || 0), custom),
     bold: !!bold[Number(x.attrs.fontId || 0)],
+    fill: !!coloured[Number(x.attrs.fillId || 0)],
   }));
 }
 
@@ -152,7 +159,29 @@ function readFormula(c, row, col, shared) {
   return text ? `=${text}` : undefined;
 }
 
-function readSheet(root, context) {
+/** A link's target as an address to open; null for a file or a place in the workbook. */
+const webAddress = (target) => (/^(https?:|mailto:|www\.)/i.test(target || '') ? linkAddress(target.trim().replace(/\s/g, '%20')) : null);
+
+/** The address in =HYPERLINK("address", …), or null. */
+function formulaLink(formula) {
+  const m = /^=\s*HYPERLINK\(\s*"((?:[^"]|"")*)"/i.exec(formula || '');
+  return m && webAddress(m[1].replace(/""/g, '"'));
+}
+
+/** Puts the sheet's links on the cells they are on. Links to a place in the workbook, or to a file, don't open here. */
+function addLinks(sheet, rows, targets) {
+  for (const h of all(child(sheet, 'hyperlinks'), 'hyperlink')) {
+    const target = targets.get(h.attrs.id);
+    const href = target && webAddress(h.attrs.location && !target.includes('#') ? `${target}#${h.attrs.location}` : target);
+    if (!href) continue;
+    const [a, b = a] = (h.attrs.ref || '').split(':').map(parseAddress);
+    if (!a || !b) continue;
+    for (let r = a.row; r <= Math.min(b.row, rows.length - 1); r += 1)
+      for (let c = a.col; c <= Math.min(b.col, (rows[r]?.length ?? 0) - 1); c += 1) if (rows[r][c]?.text) rows[r][c].link = href;
+  }
+}
+
+function readSheet(root, context, targets) {
   const sheet = child(root, 'worksheet');
   const rows = [];
   const shared = new Map();
@@ -163,11 +192,16 @@ function readSheet(root, context) {
     const cells = [];
     for (const c of all(r, 'c')) {
       col = parseAddress(c.attrs.r)?.col ?? col + 1;
-      const cell = readCell(c, context);
+      // A picture placed in the cell itself: Excel keeps #VALUE! under it for programs that can't show it.
+      const cell = c.attrs.t === 'e' && c.attrs.vm ? { text: '', kind: 'text' } : readCell(c, context);
       const text = unescapeText(cell.text).trim();
       const formula = readFormula(c, rowAt, col, shared);
-      if (text || formula)
-        cells[col] = { text, kind: cell.kind, bold: !!context.styles[Number(c.attrs.s || 0)]?.bold, ...(formula ? { formula } : {}) };
+      const link = formulaLink(formula);
+      const style = context.styles[Number(c.attrs.s || 0)];
+      if (text || (formula && !link))
+        cells[col] = {
+          text, kind: cell.kind, bold: !!style?.bold, ...(style?.fill ? { fill: true } : {}), ...(link ? { link } : formula ? { formula } : {}),
+        };
     }
     if (cells.length) rows[rowAt] = cells;
   }
@@ -175,10 +209,14 @@ function readSheet(root, context) {
     const [a, b] = (m.attrs.ref || '').split(':').map(parseAddress);
     return a && b ? [{ top: a.row, left: a.col, bottom: b.row, right: b.col }] : [];
   });
-  return { rows, merges };
+  addLinks(sheet, rows, targets);
+  return { rows, merges, links: true };
 }
 
-/** Every worksheet: [{ name, hidden, rows, merges }]. `rows[r][c]` is { text, kind, bold } or empty. */
+/**
+ * Every worksheet: [{ name, hidden, rows, merges, links }]. `rows[r][c]` is { text, kind, bold } or empty, with `fill`
+ * when it is coloured, `link` when it opens an address and `formula`. `links`: this reader knows which cells are links.
+ */
 export function readWorkbook(bytes) {
   if (bytes.length > MAX_FILE) throw new Error('This file is too big. Choose an Excel file under 15 MB.');
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf)
@@ -217,9 +255,12 @@ export function readWorkbook(bytes) {
   };
   return all(child(book, 'sheets'), 'sheet').flatMap((s) => {
     const link = links.get(s.attrs.id);
-    const root = link?.Type?.endsWith('/worksheet') ? part(pathOf(link.Target)) : null;
+    const path = link?.Type?.endsWith('/worksheet') ? pathOf(link.Target) : null;
+    const root = path ? part(path) : null;
     if (!root) return [];
-    return [{ name: s.attrs.name || 'Sheet', hidden: !!s.attrs.state && s.attrs.state !== 'visible', ...readSheet(root, context) }];
+    const rels = part(path.replace(/([^/]+)$/, '_rels/$1.rels'));
+    const targets = new Map(all(child(rels, 'Relationships'), 'Relationship').filter((r) => r.attrs.Type?.endsWith('/hyperlink')).map((r) => [r.attrs.Id, r.attrs.Target || '']));
+    return [{ name: s.attrs.name || 'Sheet', hidden: !!s.attrs.state && s.attrs.state !== 'visible', ...readSheet(root, context, targets) }];
   });
 }
 

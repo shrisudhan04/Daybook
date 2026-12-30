@@ -349,7 +349,7 @@ export function buildTable(columns, rows, main, now = new Date().toISOString()) 
       id: newId(),
       order: i + 1,
       updatedAt: now,
-      ...(r.section !== undefined ? { section: r.section } : { cells: r.cells }),
+      ...(r.section !== undefined ? { section: r.section } : { cells: r.cells, ...(r.runs ? { runs: r.runs } : {}) }),
     })),
   };
 }
