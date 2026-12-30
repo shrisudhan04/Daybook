@@ -9,6 +9,7 @@ export const SHORTCUTS = [
       ['{{T}}', 'Quick add a task'],
       ['{{N}}', 'Quick note'],
       ['{{Ctrl+K}}', 'Quick add, even while typing'],
+      ['{{Ctrl+N}}', 'New item for the open page: a task, note, meeting, reminder, ticket, module, table or row (Windows app; browsers use it for a new window)'],
       ['{{D}}', 'Dashboard'],
       ['{{K}}', 'My Tasks'],
       ['{{O}}', 'Notes'],

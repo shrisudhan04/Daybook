@@ -5,7 +5,7 @@ export const MODULE_FEATURES = [
     title: 'Modules and tables',
     summary: 'Make a module, add tables to it by hand or from Excel files, and track progress.',
     platforms: ['desktop', 'phone'],
-    updated: '2026-12-28',
+    updated: '2026-12-30',
     video: 'v-tables-basics',
     keywords: ['new module', 'new table', 'create table', 'tracker', 'progress'],
     purpose: [
@@ -17,7 +17,7 @@ export const MODULE_FEATURES = [
         { text: 'Open [[Modules]] ({{U}}) and choose [[New module]].', shot: 'modules-d' },
         'Type a **Title** (and a **Subtitle** if you like). To build tables from Excel files straight away, pick them under "Start from Excel files (optional)".',
         'Choose [[Create module]]. Inside the module, choose [[New table]].',
-        'Leave **Table** chosen, type a **Title** and choose [[Create table]].',
+        'Type a **Title** and choose [[Create table]]. In a module that already has tables, [[New table]] is in the blue [[+]] menu at the top right.',
         'Search "Search the tables and rows of this module" to jump to any row.',
       ],
     },
@@ -31,16 +31,15 @@ export const MODULE_FEATURES = [
         ],
       },
       {
-        heading: 'Other kinds of table',
+        heading: 'Tables from Excel',
         list: [
-          '**Online link**: a share link to an Excel file in OneDrive or SharePoint, or a Google Sheet. It opens where it lives, always with the latest changes.',
-          '**Excel online**: a table that changes together with an online Excel file. Needs a Microsoft app ID: see (Link a table to an Excel file)(/features/modules/excel-link).',
-          '**Excel file on this PC** (Windows app): a table that changes together with an Excel file on your computer.',
+          '[[Link Excel file]]: a table that changes together with the file, or a card that just opens it. See (Link a table to an Excel file)(/features/modules/excel-link).',
+          '[[Import Excel files]]: copies the file into tables once. Later changes to the file do not come along.',
         ],
       },
     ],
-    notes: ['A module\'s [[⋯]] menu has [[Rename module]], [[Delete module]] and exports of all its tables.'],
-    related: ['tables-editing', 'columns-statuses', 'excel-import-export', 'categories-pins'],
+    notes: ['A module\'s [[⋯]] menu has [[Rename module]], [[Delete module]] and exports of all its tables.', 'In the Windows app, {{Ctrl+N}} makes a new module here, and a new table inside a module.'],
+    related: ['tables-log', 'tables-editing', 'columns-statuses', 'excel-import-export', 'categories-pins'],
   },
   {
     id: 'categories-pins',
@@ -69,6 +68,44 @@ export const MODULE_FEATURES = [
     },
     notes: ['Deleting a category does not delete what is in it: those items move to **Other**.'],
     related: ['modules-create', 'meeting-new'],
+  },
+  {
+    id: 'tables-log',
+    module: 'modules',
+    title: 'Use a table as a daily log',
+    summary: "Log your tasks each day: rows that fill themselves in, today's rows, a text for your update, reminders and status history.",
+    platforms: ['desktop', 'phone'],
+    updated: '2026-12-30',
+    keywords: ['logbook', 'daily log', 'task log', 'today', 'copy update', 'remind me', 'row reminder', 'status history', 'fill in new rows', 'ctrl n'],
+    purpose: [
+      'A table with a number, a date, a task and a status works as a logbook. New rows start with the next number and today, so you only write the task.',
+      'The parts work in other tables too: **Today** in every table with a date column, and the reminders and history in every table.',
+    ],
+    steps: {
+      all: [
+        'Choose [[Add row]]. The row gets the next number, today and **Pending**, and the choices left of the status (such as the service) from the row before. The cursor is in the task: just type.',
+        'Choose [[Today]] above the table to see only the rows of today. Choose a status too to narrow it down, and [[All]] to see everything again.',
+        'Choose [[Copy update]] to copy the rows showing as a short list, then paste it in a message. Rows you have not written in yet are left out.',
+        "In a row's [[⋯]] menu, choose [[Remind me]], set the day and time, and choose [[Set reminder]]. A bell shows in the row; choose it to change or delete the reminder.",
+        "In the same menu, choose [[Status history]] to see when the row's status changed. It is named after your status column.",
+      ],
+    },
+    extra: [
+      {
+        heading: 'Rows that fill themselves in',
+        list: [
+          'This is on by itself for a table with **log** or **logbook** in its name.',
+          "For any other table, choose [[Fill in new rows]] in the table's [[⋯]] menu. [[Stop filling in new rows]] switches it off.",
+        ],
+      },
+    ],
+    shortcuts: [{ keys: '{{Ctrl+N}}', action: 'Add a row to the open table (Windows app)' }],
+    notes: [
+      'The reminder is also on the Reminders page. Open it there and choose **Open the row in …** to go to its row.',
+      'Deleting a row takes its reminder along; [[Undo]] brings both back.',
+      'Status history starts with Onedesk 1.30.33: earlier changes were not kept.',
+    ],
+    related: ['tables-editing', 'columns-statuses', 'sort-filter'],
   },
   {
     id: 'tables-editing',
@@ -405,17 +442,17 @@ export const MODULE_FEATURES = [
     summary: 'Keep a table and an Excel file in step both ways: a file on your PC, an online file, or through the Excel panel.',
     platforms: ['desktop', 'phone'],
     desktopLabel: 'Computer (link made on Windows)',
-    updated: '2026-12-29',
-    keywords: ['two-way', 'sync excel', 'linked file', 'onedrive', 'sharepoint', 'open in excel', 'copy link', 'find on this pc', 'sheets'],
+    updated: '2026-12-30',
+    keywords: ['two-way', 'sync excel', 'linked file', 'onedrive', 'sharepoint', 'open in excel', 'copy link', 'find file', 'find on this pc', 'sheets'],
     purpose: [
       'A linked table changes when the Excel file changes, and the file changes when you edit the table. Each sheet of the file becomes a tab under the table.',
-      'There are three ways to link: **Excel file on this PC** (Windows app), **Excel online** (needs a free Microsoft app ID), and the **Onedesk panel in Excel** (no app ID needed).',
+      'Onedesk asks **Where is your Excel file?** and shows the way for each: **On this PC** (Windows app), **Already open in Excel** (the Onedesk panel, no app ID needed), **In OneDrive or SharePoint** (needs a free Microsoft app ID), or **Just keep a link** (a card that opens the file).',
     ],
     steps: {
       desktop: [
-        'In a module, choose [[New table]] › **Excel file on this PC**, then [[Choose Excel file]]. Pick the file (best in your OneDrive folder).',
+        'In a module, choose [[Link Excel file]] (in the blue [[+]] menu once the module has tables), then [[On this PC]]. Pick the file (best in your OneDrive folder).',
         'Choose which sheets to link and choose [[Link file]].',
-        'The bar above the table says the changes go both ways. It has [[Copy link]], [[Open in Excel]], [[Show in folder]] and [[Unlink from the Excel file]].',
+        'The bar above the table shows the file and whether it is **Up to date**, with [[Open in Excel]]. Its [[⋯]] menu has [[Copy link]], [[Show in folder]], [[Find on this PC]] and [[Unlink from the file]].',
         'To add a sheet, choose [[+]] beside the sheet tabs ("New sheet"), name it and choose [[Add sheet]]. Double-click a sheet tab to rename it, right-click it to delete it, or drag it to reorder the tabs. Names and order change only in Onedesk, not in the file.',
       ],
       phone: [
@@ -433,9 +470,9 @@ export const MODULE_FEATURES = [
         ],
       },
       {
-        heading: 'Excel online',
+        heading: 'A file in OneDrive or SharePoint',
         steps: [
-          'Choose [[New table]] › **Excel online**. The first time, paste a **Microsoft app ID** (the steps to get one free are under "How to get one").',
+          'Choose [[Link Excel file]] › [[In OneDrive or SharePoint]]. The first time, paste a **Microsoft app ID** (the steps to get one free are under "How to get one").',
           'Paste the file\'s share link (from **Share › Copy link** in Excel or OneDrive) and choose [[Open file]]. Sign in with Microsoft if asked.',
           'Choose the sheets and [[Link file]]. Changes go both ways while Onedesk is open.',
         ],
@@ -450,23 +487,23 @@ export const MODULE_FEATURES = [
       },
       {
         problem: 'The Excel file was deleted or moved',
-        message: 'The Excel file was deleted or moved. Use Find on this PC to link it again.',
-        fix: ['Choose [[Find on this PC]] in the bar above the table and pick the file where it is now.'],
+        message: 'File not found',
+        fix: ['Choose [[Find file]] in the bar above the table and pick the file where it is now.'],
       },
       {
         problem: 'Changes wait while the file is open in Excel',
-        message: 'The Excel file is open in Excel on the PC, so changes from Onedesk wait until it is closed.',
+        message: 'Waiting: close it in Excel',
         fix: ['Close the file in Excel. The waiting changes are then written in.'],
       },
       {
         problem: 'Copy link says the file has no online link',
         message: 'This file is kept only on a PC, so it has no online link. Move it into your OneDrive folder (or open it from OneDrive or SharePoint), then Copy link gives its link.',
-        fix: ['Move the file into your OneDrive folder, choose [[Find on this PC]] to point the table at it, then [[Copy link]] again.'],
+        fix: ['Move the file into your OneDrive folder, choose [[Find on this PC]] in the bar\'s [[⋯]] menu to point the table at it, then [[Copy link]] again.'],
       },
       {
         problem: "Your Microsoft account can't open the file",
-        message: 'Your Microsoft account can’t open this file. Sign in with the account it is shared with.',
-        fix: ['Choose [[Sign in with Microsoft]] in the bar and use the account the file was shared with.'],
+        message: 'No access to the file',
+        fix: ['Choose [[Sign in]] in the bar and use the account the file was shared with.'],
       },
     ],
     related: ['excel-panel', 'excel-import-export'],

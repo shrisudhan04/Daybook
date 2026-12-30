@@ -26,7 +26,7 @@ export const FAQS = [
       {
         id: 'offline',
         q: 'Does Onedesk work without the internet?',
-        a: 'Yes. Everything is kept on the device first. Changes made offline sync when you are back online. Excel online links, the Excel panel and sending files to other devices need the internet.',
+        a: 'Yes. Everything is kept on the device first. Changes made offline sync when you are back online. Links to Excel files in OneDrive or SharePoint, the Excel panel and sending files to other devices need the internet.',
         keywords: ['offline', 'no internet'],
       },
     ],
