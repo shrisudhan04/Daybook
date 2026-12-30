@@ -217,7 +217,7 @@ export const MODULE_FEATURES = [
         'For a whole row\'s colour, select it and choose [[Row colour]].',
         'Number formats: **Number format** (General, Number, Percent, Currency, Text), [[Currency]] (AED, USD, EUR, GBP, INR) and [[Fewer decimals]] / [[More decimals]].',
         '[[Format painter]] copies a cell\'s look: choose it, then select the cells to give that look to.',
-        'Add a picture to a cell with [[Picture]] on the [[Insert]] tab, [[Insert picture…]] in the cell menu, or by pasting one. The picture icon in the cell opens it.',
+        'Add a picture to a cell with [[Picture]] on the [[Insert]] tab, [[Insert picture…]] in the cell menu, or by pasting one. The picture icon in the cell opens it. When the row has more than two pictures, small previews open first: choose one to see it full size, and [[All pictures]] goes back.',
         '[[Clear formats]] removes the formatting from the selection.',
       ],
     },
@@ -410,7 +410,8 @@ export const MODULE_FEATURES = [
     keywords: ['import excel', 'export excel', 'xlsx', 'share excel', 'update from excel'],
     purpose: [
       'Every sheet of an Excel file (.xlsx or .xlsm) can become a table. An existing table can also be updated from a file: matching rows change, new rows are added.',
-      'Exports are real Excel files with the title, coloured statuses, headings, numbers and dates.',
+      'Exports are real Excel files with the title, coloured statuses, headings, numbers, dates, links and pictures.',
+      'Headings, links and pictures in the file come in too. A heading is a merged, bold or coloured row, or words alone in the column that numbers the rows.',
     ],
     steps: {
       all: [
@@ -478,7 +479,10 @@ export const MODULE_FEATURES = [
         ],
       },
     ],
-    notes: ['Before each change to a file on your PC, Onedesk keeps a backup copy (the last 30).', 'Unlinking keeps the table as it is.', 'A row you [[Turn into heading]] stays a heading here (Onedesk 1.30.32 and later). In the Excel file the row keeps its other cells.'],
+    notes: [
+      'Headings and links on cells go along both ways. Files linked through a Microsoft sign-in do not pass on links.',
+      'Pictures in a file on your PC come into the table. Pictures you add in Onedesk are not written into the linked file; use [[Export to Excel]] for a file with them.',
+      'Before each change to a file on your PC, Onedesk keeps a backup copy (the last 30).', 'Unlinking keeps the table as it is.', 'A row you [[Turn into heading]] stays a heading here (Onedesk 1.30.32 and later). In the Excel file the row keeps its other cells.'],
     issues: [
       {
         problem: 'A heading in a linked table turns back into a row',

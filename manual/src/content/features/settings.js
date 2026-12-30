@@ -338,7 +338,7 @@ export const SETTINGS = [
     platforms: ['desktop', 'phone'],
     updated: '2026-12-15',
     keywords: ['trash', 'restore', 'deleted', 'recycle bin', 'empty trash', 'undo delete'],
-    purpose: ['Deleted things wait in the trash until you remove them. Nothing is emptied automatically.'],
+    purpose: ['Deleted things wait in the trash until you remove them, listed by the day they were deleted. Nothing is emptied automatically.'],
     steps: {
       all: ['Open [[Settings]] › **Trash**.', 'Choose [[Restore]] to bring something back, or its bin to delete it for good.', '[[Empty trash]] deletes everything in it, after asking.'],
     },
