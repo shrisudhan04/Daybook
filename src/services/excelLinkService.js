@@ -12,6 +12,7 @@ import { updateNote } from './noteService';
 import { addTables } from './moduleService';
 import { thisDevice } from './documentService';
 import { LINK_READS, linkFromImport, syncBytes } from '../utils/excelLink';
+import { withNews } from '../utils/excelNews';
 import { newSheetShape } from './newSheet';
 import { newId } from '../utils/cx';
 
@@ -242,7 +243,7 @@ async function runOne(listed) {
         if (!fresh || fresh.updatedAt !== note.updatedAt) return null;
         return updateNote(note.id, {
           ...(out.table ? { table: out.table } : {}),
-          excel: { ...note.excel, problem: null, syncedAt: now },
+          excel: { ...note.excel, problem: null, syncedAt: now, news: withNews(note.excel.news, note.table, out.table, now) },
         });
       });
       if (!saved_) {

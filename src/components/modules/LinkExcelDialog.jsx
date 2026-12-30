@@ -21,10 +21,10 @@ const EXCEL_PANEL_URL = 'https://shrisudhan04.github.io/Daybook/excel/';
 
 /** Where the file can be. All but 'link' keep a table and the file the same, which is part of Premium. */
 const PLACES = [
-  { value: 'file', icon: Laptop, label: 'On this PC', hint: 'Changes go both ways' },
-  { value: 'panel', icon: PanelRight, label: 'Already open in Excel', hint: 'Link it from inside Excel, with the Onedesk panel' },
-  { value: 'online', icon: Cloud, label: 'In OneDrive or SharePoint', hint: 'Changes go both ways. Needs a Microsoft sign-in' },
-  { value: 'link', icon: Link2, label: 'Just keep a link', hint: 'Opens the file, no table. Google Sheets too' },
+  { value: 'file', icon: Laptop, tone: 'blue', label: 'On this PC', hint: 'Changes go both ways' },
+  { value: 'panel', icon: PanelRight, tone: 'green', label: 'Already open in Excel', hint: 'Link it from inside Excel, with the Onedesk panel' },
+  { value: 'online', icon: Cloud, tone: 'teal', label: 'In OneDrive or SharePoint', hint: 'Changes go both ways. Needs a Microsoft sign-in' },
+  { value: 'link', icon: Link2, tone: 'violet', label: 'Just keep a link', hint: 'Opens the file, no table. Google Sheets too' },
 ];
 /** On a phone or in the browser, files on a PC are out of reach: say where to link them. */
 const AWAY = { label: 'On your PC', hint: 'Linked in the Onedesk app for Windows' };
@@ -154,7 +154,9 @@ function Places({ onPick }) {
         return (
           <li key={p.value}>
             <button type="button" className="excel-place" aria-label={label} onClick={() => (p.value === 'link' || requirePremium('excel')) && onPick(p.value)}>
-              <p.icon size={20} aria-hidden className="excel-place__icon" />
+              <span className={`menu-ico menu-ico--${p.tone} excel-place__icon`} aria-hidden>
+                <p.icon size={18} />
+              </span>
               <span className="excel-place__text">
                 <span className="excel-place__label">
                   {label} {!premium && p.value !== 'link' && <PremiumBadge compact />}

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, ImageOff, LayoutGrid, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, ImageOff, LayoutGrid, Pencil, Trash2 } from 'lucide-react';
 import { Button, IconButton } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { imageBlob } from '../../services/cellImageService';
+import { PictureDraw } from './PictureDraw';
 import { cloudFiles } from '../../sync/syncService';
 
 /** A picture's address on this page while it shows: { url, missing }. */
@@ -47,8 +48,9 @@ function Thumb({ tableId, image, number, count, onOpen }) {
  * Pictures of a table in a pop-up. More than two open as small previews; choosing one shows it large. One or two open
  * large straight away. In the large view, the arrows (or ← →) go through them. `images` may name their `column`.
  */
-export function CellImageViewer({ tableId, images, title, onRemove, onClose }) {
+export function CellImageViewer({ tableId, images, title, onRemove, onDraw, onClose }) {
   const [index, setIndex] = useState(images.length > 2 ? null : 0); // null: the previews
+  const [drawing, setDrawing] = useState(false);
   const previews = index === null;
   const at = previews ? 0 : Math.min(index, images.length - 1);
   const image = images[at];
@@ -59,16 +61,28 @@ export function CellImageViewer({ tableId, images, title, onRemove, onClose }) {
   }, [images.length, onClose]);
 
   useEffect(() => {
-    if (previews) return undefined;
+    if (previews || drawing) return undefined;
     const onKey = (e) => {
       if (e.key === 'ArrowRight') setIndex(Math.min(images.length - 1, at + 1));
       if (e.key === 'ArrowLeft') setIndex(Math.max(0, at - 1));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [images.length, previews, at]);
+  }, [images.length, previews, drawing, at]);
 
   if (!image) return null;
+  if (drawing && shown.url)
+    return (
+      <PictureDraw
+        url={shown.url}
+        image={image}
+        onClose={() => setDrawing(false)}
+        onSave={async (file) => {
+          await onDraw(image, file);
+          setDrawing(false);
+        }}
+      />
+    );
   if (previews)
     return (
       <Modal title={title} size="lg" onRequestClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
@@ -98,6 +112,11 @@ export function CellImageViewer({ tableId, images, title, onRemove, onClose }) {
             {image.name}
             {many && <span className="img-viewer__count"> · {at + 1} of {images.length}</span>}
           </span>
+          {onDraw && (
+            <Button variant="ghost" icon={Pencil} disabled={!shown.url} onClick={() => setDrawing(true)}>
+              Draw
+            </Button>
+          )}
           <Button variant="ghost" icon={Trash2} onClick={() => onRemove(image)}>
             Remove
           </Button>

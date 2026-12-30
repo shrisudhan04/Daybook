@@ -4,6 +4,7 @@ import { AlarmClock, Check, ChevronDown, X } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { dismissReminder, setTaskDone, snoozeReminder } from '../../services/taskService';
 import { isReminder } from '../../utils/reminders';
+import { useLogOffer } from '../../hooks/useLogOffer';
 import { Button } from '../ui/Button';
 import { Popup } from '../ui/Popup';
 
@@ -50,6 +51,7 @@ export function SnoozeMenu({ task, size = 'sm' }) {
 
 export function ReminderButtons({ task, size = 'sm' }) {
   const toast = useToast();
+  const offerLog = useLogOffer();
   const run = (fn, message) => async () => {
     try {
       await fn();
@@ -66,7 +68,7 @@ export function ReminderButtons({ task, size = 'sm' }) {
           Dismiss
         </Button>
       )}
-      <Button size={size} variant="primary" icon={Check} onClick={run(() => setTaskDone(task.id, true), isReminder(task) ? null : `Completed "${task.title}".`)}>
+      <Button size={size} variant="primary" icon={Check} onClick={run(() => setTaskDone(task.id, true).then(() => !isReminder(task) && offerLog(task, `Completed "${task.title}".`)), null)}>
         Done
       </Button>
     </div>

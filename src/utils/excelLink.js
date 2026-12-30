@@ -129,9 +129,16 @@ export function syncWithFile({ table, link, found, lastRow, fileTime, now = new 
   const cols = {};
   for (const [id, sheetCol] of Object.entries(link.cols)) if (columns.some((c) => c.id === id)) cols[id] = sheetCol;
 
-  // A column added in the sheet comes into the table.
+  // A column added in the sheet comes into the table; one called like a column only the table has (Hours, say) is that column.
   found.cols.forEach((sheetCol, i) => {
-    if (Object.values(cols).includes(sheetCol) || columns.length >= TABLE_LIMITS.columns) return;
+    if (Object.values(cols).includes(sheetCol)) return;
+    const name = found.columns[i]?.name;
+    const same = name ? columns.filter((c) => cols[c.id] === undefined && sameText(c.name, name)) : [];
+    if (same.length === 1) {
+      cols[same[0].id] = sheetCol;
+      return;
+    }
+    if (columns.length >= TABLE_LIMITS.columns) return;
     const column = newColumn(found.columns[i]?.name || `Column ${i + 1}`);
     columns.push(column);
     cols[column.id] = sheetCol;

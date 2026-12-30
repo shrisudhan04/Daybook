@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, FileSearch, FileSpreadsheet, FolderOpen, Info, Link2, LogIn, RefreshCw, Unlink } from 'lucide-react';
+import { ExternalLink, FileClock, FileSearch, FileSpreadsheet, FolderOpen, Info, Link2, LogIn, RefreshCw, Unlink } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { ActionsMenu } from '../ui/ActionsMenu';
 import { Button } from '../ui/Button';
 import { check as checkOnline, unlinkOnline } from '../../services/onlineExcelService';
@@ -12,6 +13,8 @@ import { PremiumBadge } from '../../premium/PremiumUI';
 import { openUpgrade, useUnlocked } from '../../premium/usePremium';
 import { check, findOnThisPc, onlineLink, pathOnThisPc, unlinkExcel } from '../../services/excelLinkService';
 import { linkStatus } from '../../utils/linkStatus';
+import { newsLine } from '../../utils/excelNews';
+import { ExcelNewsDialog } from './TableTools';
 import { cx } from '../../utils/cx';
 
 const desktopExcel = typeof window !== 'undefined' ? window.daybookDesktop?.excel : undefined;
@@ -114,6 +117,22 @@ const since = (iso) => {
   return h < 24 ? `${h} h ago` : new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 };
 
+/** The changes that came from the file since you last looked at them on this device. */
+function useNews(entry) {
+  const key = `excel-news-${entry.id}`;
+  const [seen, setSeen] = useState(() => localStorage.getItem(key) || '');
+  const news = entry.excel.news || [];
+  return {
+    news,
+    fresh: news.filter((b) => b.at > seen),
+    see: () => {
+      const at = news[0]?.at || '';
+      localStorage.setItem(key, at);
+      setSeen(at);
+    },
+  };
+}
+
 /**
  * The bar every linked table has: the file's name, one status, the one thing to do about it (or Open in Excel), and
  * the rest in the menu. `how` says how this kind of link works, for the menu.
@@ -126,6 +145,13 @@ function Bar({ entry, here, signedOut = false, fileGone = false, how, onOpen, on
     return () => clearInterval(t);
   }, []);
   const { name, problem, syncedAt } = entry.excel;
+  const { news, fresh, see } = useNews(entry);
+  const [reading, setReading] = useState(false);
+  const [, setParams] = useSearchParams();
+  const read = () => {
+    see();
+    setReading(true);
+  };
   const status = linkStatus({ problem, here, signedOut, fileGone, canFind: !!onFind, matched: since(syncedAt) });
   const unlink = () =>
     onUnlink()
@@ -150,6 +176,11 @@ function Bar({ entry, here, signedOut = false, fileGone = false, how, onOpen, on
           {status.text}
         </span>
       )}
+      {entry.workView && fresh.length > 0 && (
+        <button type="button" className="excel-bar__news" title="See what changed in Excel" onClick={read}>
+          {newsLine(fresh)}
+        </button>
+      )}
       {action && (
         <Button size="sm" variant="ghost" icon={action.icon} className="excel-bar__action" onClick={action.onClick}>
           {action.label}
@@ -159,6 +190,7 @@ function Bar({ entry, here, signedOut = false, fileGone = false, how, onOpen, on
         label="Excel file options"
         className="excel-bar__more"
         items={[
+          { icon: FileClock, label: 'What changed in Excel', tone: 'blue', hidden: !entry.workView, onClick: read },
           { icon: RefreshCw, label: 'Check now', hidden: !onCheck, onClick: () => onCheck() },
           { icon: LogIn, label: 'Sign in with Microsoft', hidden: !onSignIn || action?.onClick === onSignIn, onClick: () => onSignIn() },
           { icon: Link2, label: 'Copy link', onClick: onCopy },
@@ -175,6 +207,17 @@ function Bar({ entry, here, signedOut = false, fileGone = false, how, onOpen, on
         ]}
       />
       {status.more && <p className="excel-bar__more-text">{status.more}</p>}
+      {reading && (
+        <ExcelNewsDialog
+          name={name}
+          news={news}
+          onClose={() => setReading(false)}
+          onRow={(row) => {
+            setReading(false);
+            setParams({ id: entry.moduleId, table: entry.id, row });
+          }}
+        />
+      )}
     </div>
   );
 }

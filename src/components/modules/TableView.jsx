@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Bell, CalendarCheck, Check, ClipboardCopy, History, ListPlus, Image as ImageIcon, Columns3, Eye, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Rows3, Search, SearchX, Share2, Sheet, Table2, TableProperties, Trash2, X, ChevronsDown, ChevronsUp } from 'lucide-react';
+  ArrowDown, ArrowRight, ArrowUp, Bell, CalendarCheck, Kanban, Play, Square, Check, ClipboardCopy, History, ListPlus, Image as ImageIcon, Columns3, Eye, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Rows3, Search, SearchX, Share2, Sheet, Table2, TableProperties, Trash2, X, ChevronsDown, ChevronsUp } from 'lucide-react';
 import { format } from 'date-fns';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useClock } from '../../context/ClockContext';
@@ -17,7 +17,7 @@ import { useColumnResize } from '../../hooks/useColumnResize';
 import { moveColumn, useColumnDrag } from '../../hooks/useColumnDrag';
 import { useRowMotion } from '../../hooks/useRowMotion';
 import {
-  addRow, bringBackRow, deleteEntry, moveRow, removeRow, restoreEntry, setCell, setColumns, setColumnWidths, setFillRows, setSection,
+  addRow, bringBackRow, deleteEntry, moveRow, removeRow, restoreEntry, setCell, setColumns, setColumnWidths, setFillRows, setSection, setWorkView,
   editTable,
 } from '../../services/moduleService';
 import { cellText, columnWidths, isSection, isWorkingStatus, liveRows, mainColumn, progress, tidy } from '../../utils/tables';
@@ -39,7 +39,12 @@ import { SheetGrid } from './SheetGrid';
 import { useTableSelection } from './useTableSelection';
 import { FormulaBar, TableRibbon, useTableLook } from './TableRibbon';
 import { CellImageViewer } from './CellImageViewer';
-import { withoutImage } from '../../services/cellImageService';
+import { storeImages, withImageReplaced, withoutImage } from '../../services/cellImageService';
+import { startRowTimer, stopRowTimer, undoStop } from '../../services/logService';
+import { running } from '../../utils/timeSpent';
+import { TableBoard } from './TableBoard';
+import { ChartsIcon, TableChartsDialog, TimerBar, TimeTotals } from './TableTools';
+import { Segmented } from '../ui/Segmented';
 import { headingsToRows, mergeLayout, rowsToHeadings } from '../../utils/tableEdits';
 import { evaluateTable, isFormula, withResults } from '../../utils/formulas';
 import { ruleStyles } from '../../utils/highlightRules';
@@ -199,6 +204,8 @@ function StatusCell({ column, value, onSave, onEditStatuses }) {
 }
 
 /** A "⋯" button with a menu of actions: [{ icon, label, onClick, danger, disabled }]. */
+const MOVE_TONES = { purple: 'violet', amber: 'orange', yellow: 'orange' }; // status colours as menu icon tones
+
 export function RowMenu({ label, items }) {
   const ref = useRef(null);
   const [open, setOpen] = useState(false);
@@ -207,7 +214,7 @@ export function RowMenu({ label, items }) {
       <IconButton ref={ref} icon={MoreHorizontal} label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} />
       {open && (
         <Popup anchor={ref} onClose={() => setOpen(false)} className="popup--list" role="menu">
-          {items.map(({ icon: Icon, label: text, onClick, danger, disabled }) => (
+          {items.map(({ icon: Icon, label: text, onClick, danger, disabled, tone }) => (
             <button
               key={text}
               type="button"
@@ -219,7 +226,7 @@ export function RowMenu({ label, items }) {
                 onClick();
               }}
             >
-              <MenuIcon icon={Icon} label={text} danger={danger} />
+              <MenuIcon icon={Icon} label={text} danger={danger} tone={tone} />
               <span className="option__label">{text}</span>
             </button>
           ))}
@@ -254,7 +261,8 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
   const [finding, setFinding] = useState(null); // a new number each time Find is asked for
   const [foundCell, setFoundCell] = useState(null); // { rowId, columnId }
   const [sought, setSought] = useState(null); // what Find looks for: { find, matchCase, whole, column }
-  const [dialog, setDialog] = useState(null); // 'columns' | 'rename' | 'view' | 'import'
+  const [dialog, setDialog] = useState(null); // 'columns' | 'rename' | 'view' | 'import' | 'charts' | 'hours'
+  const [addingIn, setAddingIn] = useState(null); // the board's column a new row is being typed in
   const [topFolded, setTopFolded] = useState(() => localStorage.getItem('table-top-folded') === '1');
   const [added, setAdded] = useState(null); // the row just added: its first cell opens for typing
   const [limit, setLimit] = useState(PAGE);
@@ -504,7 +512,39 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
     );
   };
   // Ctrl+N adds a row while a table is open.
-  useNewKey(asSheet ? null : () => add());
+  const work = !!entry.workView && !asSheet; // Work view: board, timer, hours and charts
+  const asBoard = work && look.board !== false && !!main;
+  useNewKey(asSheet ? null : () => (asBoard ? setAddingIn(main.options[0].id) : add()));
+
+  const startTimer = (row) =>
+    run(
+      startRowTimer(id, row.id).then((stopped) => {
+        if (stopped.length) toast.push({ message: `Started. The timer before it stopped at ${stopped[0].hours} h${stopped[0].id === id ? '' : ` in "${stopped[0].title}"`}.` });
+      }),
+    );
+  const stopTimer = (row, drop = false) =>
+    run(
+      stopRowTimer(id, row.id, { drop }).then((done) => {
+        if (done.hours === null) return;
+        toast.push({
+          message: drop ? 'Timer discarded.' : `Added ${done.hours} h to ${done.column.name}.${done.made && done.linked ? ` To have it in Excel too, add a column called ${done.column.name} there.` : ''}`,
+          duration: done.made && done.linked ? 12000 : 7000,
+          action: { label: 'Undo', onClick: () => run(undoStop(id, done)) },
+        });
+      }),
+    );
+  /** Moves a card of the board to another status. */
+  const moveCard = (rowId, to) => {
+    const from = table.rows.find((r) => r.id === rowId)?.cells[main.id];
+    if (from === to) return undefined;
+    statusSetAt.current = Date.now();
+    pick.remember();
+    return run(
+      setCell(id, rowId, main.id, to).then(() =>
+        toast.push({ message: `Moved to ${cellText(main, to) || 'Not set'}.`, action: { label: 'Undo', onClick: () => run(setCell(id, rowId, main.id, from ?? '')) } }),
+      ),
+    );
+  };
 
   // A row's reminder is one of the Reminders page's own; the one still to come shows as a bell.
   const rowReminders = useMemo(
@@ -586,6 +626,11 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
       ...(isSection(row)
         ? []
         : [
+            ...(row.timer
+              ? [{ icon: Square, label: 'Stop timer', tone: 'orange', onClick: () => stopTimer(row) }]
+              : work
+                ? [{ icon: Play, label: 'Start timer', tone: 'green', onClick: () => startTimer(row) }]
+                : []),
             { icon: Bell, label: rowReminders.has(row.id) ? 'Change reminder' : 'Remind me', onClick: () => setRemind(row) },
             ...(main ? [{ icon: History, label: `${main.name} history`, onClick: () => setHistory(row.id) }] : []),
           ]),
@@ -694,6 +739,24 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
           {entry.subtitle && <p className="module-table__subtitle">{entry.subtitle}</p>}
         </div>
         <div className="module-table__actions">
+          {!asSheet && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={work}
+              className="work-switch"
+              title={work ? 'Back to the plain table' : 'Show this table as a board, with a timer, hours and charts'}
+              onClick={() => {
+                pick.clear();
+                setAddingIn(null);
+                if (!work) setLook({ board: true });
+                run(setWorkView(id, !work));
+              }}
+            >
+              <span>Work view</span>
+              <span className="work-switch__track" aria-hidden />
+            </button>
+          )}
           {full && (
             <IconButton
               tip
@@ -708,6 +771,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
           <ActionsMenu
             items={[
               { icon: asSheet ? Rows3 : Sheet, label: asSheet ? 'Show as classic table' : 'Show as spreadsheet', onClick: () => showAs(!asSheet) },
+              { icon: ChartsIcon, label: 'Charts', tone: 'blue', hidden: !work || !all.length, onClick: () => setDialog('charts') },
               '-',
               { icon: Columns3, label: 'Columns and statuses', onClick: () => setDialog('columns') },
               { icon: Replace, label: 'Find and replace (Ctrl+H)', hidden: !all.length, onClick: () => setFinding((n) => (n || 0) + 1) },
@@ -772,7 +836,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
         <SheetGrid entry={entry} />
       ) : (
         <>
-      <TableRibbon
+      {!asBoard && <TableRibbon
         entry={entry}
         pick={pick}
         rows={visible}
@@ -800,7 +864,8 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
         onSheet={() => showAs(true)}
         full={full}
         onFull={onFull}
-      />
+      />}
+      <TimerBar rows={running(table)} about={aboutRow} onStop={(row) => stopTimer(row)} onDrop={(row) => stopTimer(row, true)} />
       <div className="module-table__tools">
         {all.length > 0 && (
           <div className="notes-search module-table__search">
@@ -819,12 +884,26 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
             <Button icon={ClipboardCopy} title="Copy the rows showing as a list, to paste in a message" onClick={copyUpdate}>
               Copy update
             </Button>
+            {work && main && (
+              <Segmented
+                className="table-as"
+                label="Show as"
+                value={asBoard ? 'board' : 'table'}
+                options={[{ value: 'table', label: 'Table', icon: Table2 }, { value: 'board', label: 'Board', icon: Kanban }]}
+                onChange={(v) => {
+                  pick.clear();
+                  setLook({ board: v === 'board' });
+                }}
+              />
+            )}
           </>
         )}
-        <Button variant="primary" icon={Plus} onClick={() => add()}>
+        <Button variant="primary" icon={Plus} onClick={() => (asBoard && subject ? setAddingIn(main.options[0].id) : add())}>
           Add row
         </Button>
       </div>
+
+      {work && <TimeTotals table={table} rows={shown} text={textOf} onOpen={() => setDialog('hours')} />}
 
       {(sorted || filtered || hidden.size > 0) && (
         <div className="view-chips" role="group" aria-label="Sorting and filters in use">
@@ -856,7 +935,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
         </div>
       )}
 
-      {shown.length > 0 && (
+      {shown.length > 0 && !asBoard && (
         <FormulaBar
           table={table}
           rows={visible}
@@ -867,7 +946,28 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
           }}
         />
       )}
-      {shown.length === 0 ? (
+      {asBoard && all.length > 0 ? (
+        <TableBoard
+          table={table}
+          column={main}
+          rows={shown}
+          only={filter}
+          text={textOf}
+          about={aboutRow}
+          adding={addingIn}
+          onAdding={setAddingIn}
+          menu={(row) => <RowMenu label="Row actions" items={[...main.options.filter((o) => o.id !== row.cells[main.id]).map((o) => ({ icon: ArrowRight, label: `Move to ${o.label}`, tone: MOVE_TONES[o.color] || o.color, onClick: () => moveCard(row.id, o.id) })), ...menuFor(row).filter((x) => !['Move up', 'Move down', 'Add row below', 'Add heading above', 'Turn into heading'].includes(x.label))]} />}
+          onMove={moveCard}
+          onAdd={(status, value) => run(addRow(id, { cells: { [main.id]: status, [subject.id]: value } }))}
+          onOpen={(rowId) => {
+            setLook({ board: false });
+            showAll();
+            setLimit((n) => Math.max(n, viewRows(table, { sort: view.sort }).findIndex((r) => r.id === rowId) + 1));
+            setMarked(rowId);
+            setTimeout(() => setMarked(null), 2600);
+          }}
+        />
+      ) : shown.length === 0 ? (
         <div className="module-table__none">
           {filtered ? (
             <EmptyState
@@ -1033,11 +1133,18 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
             tableId={id}
             images={images}
             title={across ? `${images.length} pictures in this row` : images.length > 1 ? `${column?.name || 'Cell'}: ${images.length} pictures` : column?.name || 'Picture'}
+            onDraw={async (image, file) => {
+              const [stored] = await storeImages(id, [file]);
+              await pick.perform((t, now) => withImageReplaced(t, viewing.rowId, image.colId, image.id, stored, now), 'Drawing saved. Ctrl+Z brings the old picture back.');
+            }}
             onRemove={(image) => pick.perform((t, now) => withoutImage(t, viewing.rowId, image.colId, image.id, now), 'Picture removed. Ctrl+Z brings it back.')}
             onClose={() => setViewing(null)}
           />
         );
       })()}
+      {(dialog === 'charts' || dialog === 'hours') && (
+        <TableChartsDialog table={table} rows={shown} filtered={filtered} text={textOf} hours={dialog === 'hours'} onClose={() => setDialog(null)} />
+      )}
       {linking && (
         <LinkDialog
           text={linking.shown}

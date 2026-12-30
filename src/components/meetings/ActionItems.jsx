@@ -11,6 +11,7 @@ import { formatDue, formatTime, relativeDay } from '../../utils/date';
 import { cx } from '../../utils/cx';
 import { Button } from '../ui/Button';
 import { Chip, SectionBadge } from '../ui/misc';
+import { useLogOffer } from '../../hooks/useLogOffer';
 import { TaskCheck } from '../ui/TaskCheck';
 
 /** The tasks linked to a meeting, in the order they were added. */
@@ -21,6 +22,7 @@ export const meetingTasks = (meeting, tasks) =>
 export function ActionItems({ meeting: m, headingId }) {
   const { tasks, settings, openTaskEditor } = usePlanner();
   const { todayKey } = useClock();
+  const offerLog = useLogOffer();
   const toast = useToast();
   const [text, setText] = useState('');
   const items = meetingTasks(m, tasks);
@@ -63,7 +65,7 @@ export function ActionItems({ meeting: m, headingId }) {
               <TaskCheck
                 checked={!isOpen(t)}
                 label={`${isOpen(t) ? 'Complete' : 'Reopen'} ${t.title}`}
-                onChange={() => setTaskDone(t.id, isOpen(t)).catch((err) => toast.error(err.message))}
+                onChange={() => setTaskDone(t.id, isOpen(t)).then(() => isOpen(t) && offerLog(t)).catch((err) => toast.error(err.message))}
               />
               <button type="button" className="action-item__title" onClick={() => openTaskEditor(t)}>
                 {t.title}

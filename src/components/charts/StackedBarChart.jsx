@@ -15,8 +15,10 @@ function niceMax(value) {
 export function StackedBarChart({ data, series, caption }) {
   const [active, setActive] = useState(null);
   const [table, setTable] = useState(false);
-  const max = niceMax(Math.max(1, ...data.map((d) => series.reduce((sum, s) => sum + d[s.key], 0))));
-  const ticks = [0, max / 4, max / 2, (max * 3) / 4, max];
+  const most = Math.max(0, ...data.map((d) => series.reduce((sum, s) => sum + d[s.key], 0)));
+  const parts = data.some((d) => series.some((s) => !Number.isInteger(d[s.key]))); // hours, not counts
+  const max = (parts && [0.04, 0.2, 0.4, 1, 2].find((m) => most <= m)) || niceMax(Math.max(1, most));
+  const ticks = [0, max / 4, max / 2, (max * 3) / 4, max].map((t) => Math.round(t * 1000) / 1000);
 
   return (
     <figure className="chart">
@@ -24,7 +26,7 @@ export function StackedBarChart({ data, series, caption }) {
         <ul className="chart__legend">
           {series.map((s) => (
             <li key={s.key}>
-              <span className="chart__swatch" style={{ background: s.color }} aria-hidden />
+              <span className={cx('chart__swatch', s.className)} style={{ background: s.color }} aria-hidden />
               {s.label}
             </li>
           ))}
@@ -67,7 +69,7 @@ export function StackedBarChart({ data, series, caption }) {
               .slice()
               .reverse()
               .map((t) => (
-                <span key={t}>{Number.isInteger(t) ? t : t.toFixed(1)}</span>
+                <span key={t}>{t}</span>
               ))}
           </div>
           <div className="chart__area">
@@ -95,8 +97,8 @@ export function StackedBarChart({ data, series, caption }) {
                         d[s.key] > 0 ? (
                           <span
                             key={s.key}
-                            className="chart__seg"
-                            style={{ flexGrow: d[s.key], background: s.color }}
+                            className={cx('chart__seg', s.className)}
+                            style={{ flexGrow: d[s.key] / total, background: s.color }}
                           />
                         ) : null,
                       )}
@@ -107,7 +109,7 @@ export function StackedBarChart({ data, series, caption }) {
                         <strong>{d.long}</strong>
                         {series.map((s) => (
                           <span key={s.key} className="chart__tip-row">
-                            <span className="chart__swatch" style={{ background: s.color }} aria-hidden />
+                            <span className={cx('chart__swatch', s.className)} style={{ background: s.color }} aria-hidden />
                             {s.label}
                             <b>{d[s.key]}</b>
                           </span>
@@ -132,7 +134,7 @@ export function BarList({ items, total, emptyText }) {
   return (
     <ul className="bar-list">
       {items.map((item) => (
-        <li key={item.name} className="bar-list__row">
+        <li key={item.name} className={cx('bar-list__row', item.color && `status--${item.color}`)}>
           <span className="bar-list__label">{item.name}</span>
           <span className="bar-list__track">
             <span className="bar-list__fill" style={{ width: `${(item.count / max) * 100}%` }} />

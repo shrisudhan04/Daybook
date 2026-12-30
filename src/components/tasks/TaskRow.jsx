@@ -9,6 +9,7 @@ import { isOverdue, nextReminderAt } from '../../utils/taskLogic';
 import { recurrenceLabel } from '../../utils/recurrence';
 import { cx } from '../../utils/cx';
 import { afterAnimation, reducedMotion } from '../../utils/motion';
+import { useLogOffer } from '../../hooks/useLogOffer';
 import { TaskCheck } from '../ui/TaskCheck';
 import { CategoryTag, Chip, SectionBadge } from '../ui/misc';
 import { IconButton } from '../ui/Button';
@@ -20,12 +21,13 @@ const PRIORITY_LABEL = { high: 'High priority', medium: 'Medium priority', low: 
 export function useTaskActions() {
   const toast = useToast();
   const { todayKey } = useClock();
+  const offerLog = useLogOffer();
 
   const toggleDone = async (task) => {
     try {
       const done = task.status !== 'done';
       const { spawned } = await setTaskDone(task.id, done);
-      if (spawned) toast.success(`Completed. Next one is set for ${relativeDayInline(spawned.dueDate, todayKey)}.`);
+      if (done) offerLog(task, spawned ? `Completed. Next one is set for ${relativeDayInline(spawned.dueDate, todayKey)}.` : null);
       return true;
     } catch (err) {
       toast.error(err.message);

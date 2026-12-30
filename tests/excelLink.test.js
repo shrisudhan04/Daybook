@@ -3,7 +3,7 @@ import { readWorkbook } from '../src/utils/xlsx';
 import { sheetTable, tableFromSheet } from '../src/utils/sheetTable';
 import { linkFromImport, syncBytes } from '../src/utils/excelLink';
 import { patchWorkbook } from '../src/utils/xlsxPatch';
-import { cellText, liveRows } from '../src/utils/tables';
+import { cellText, liveRows, newColumn } from '../src/utils/tables';
 import { headingsToRows, rowsToHeadings } from '../src/utils/tableEdits';
 import { evaluateTable, isFormula, reanchorFormulas } from '../src/utils/formulas';
 import { strFromU8, unzipSync } from 'fflate';
@@ -278,5 +278,19 @@ describe('headings made in the app, in a table linked to an Excel file', () => {
     s = await round(s, later(5), later(6));
     expect(view(s.table)[2]).toContain('Completed');
     expect(sheetView(s.bytes)[2]).toContain('Completed');
+  });
+
+  it('joins a column only the app has with one called the same that is added in the file', async () => {
+    let s = await start();
+    const hours = newColumn('Hours', 'number');
+    s.table = { ...s.table, columns: [...s.table.columns, hours] };
+    s.table = setCell(s.table, 0, 'Hours', '1.5', later(1));
+    s = await round(s, T0, later(2));
+    expect(s.wrote).toBe(false); // the file has no place for it yet
+    s.bytes = patchWorkbook(s.bytes, 'Points', [{ r: 0, c: 4, text: 'Hours' }]).bytes;
+    s = await round(s, later(5), later(6));
+    expect(s.table.columns.filter((c) => c.name === 'Hours')).toEqual([hours]);
+    expect(readWorkbook(s.bytes).find((x) => x.name === 'Points').rows[1][4]?.text).toBe('1.5');
+    expect(liveRows(s.table)[0].cells[hours.id]).toBe('1.5');
   });
 });

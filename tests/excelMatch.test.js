@@ -221,5 +221,12 @@ describe('pictures of an Excel sheet', () => {
     await svc.check();
     await wait(800);
     expect(await count()).toEqual([1]);
+    // What the file brought is kept to look back at.
+    disk.bytes = patchWorkbook(disk.bytes, 'S', [{ r: 2, c: 1, text: 'Read all of it' }]).bytes;
+    disk.mtime = '2027-01-04T10:00:00.000Z';
+    await svc.check();
+    await wait(800);
+    const { news } = (await db.notes.get(entry.id)).excel;
+    expect(news[0].rows.at(-1).cells).toEqual([{ name: 'Task', from: 'Read the guide', to: 'Read all of it' }]);
   }, 20000);
 });

@@ -51,6 +51,14 @@ export function withImages(table, rowId, colId, images, now) {
   };
 }
 
+/** Puts a picture in the place of another in a cell (drawn on, say). The old one's file stays, so Ctrl+Z can bring it back. */
+export const withImageReplaced = (table, rowId, colId, imageId, image, now) => ({
+  ...table,
+  rows: table.rows.map((row) =>
+    row.id === rowId && row.images?.[colId] ? { ...row, images: { ...row.images, [colId]: row.images[colId].map((x) => (x.id === imageId ? image : x)) }, updatedAt: now } : row,
+  ),
+});
+
 /** Takes a picture out of a cell. Its file stays on the device, so Ctrl+Z can bring it back. */
 export function withoutImage(table, rowId, colId, imageId, now) {
   return {

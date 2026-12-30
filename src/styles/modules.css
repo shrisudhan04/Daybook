@@ -3809,3 +3809,452 @@ body.is-dragging-column * {
   color: var(--text);
   font-size: var(--text-base, 1rem);
 }
+
+/* Time spent: the running timer and the totals. */
+.timer-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 var(--space-5);
+  padding: 6px 6px 6px var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--success) 35%, var(--border));
+  border-radius: var(--radius);
+  background: var(--success-soft);
+  font-size: var(--text-sm);
+}
+.timer-bar > svg {
+  flex: none;
+  color: var(--success);
+}
+.elapsed {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.timer-bar__about {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.time-totals {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  margin: 0 var(--space-5);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.time-totals:hover {
+  color: var(--accent);
+}
+.time-totals b {
+  color: var(--text);
+}
+
+/* Charts of a table. */
+.table-charts {
+  display: grid;
+  gap: var(--space-4);
+}
+.table-charts__total {
+  margin: 0;
+  color: var(--text-2);
+}
+.table-charts__total b {
+  color: var(--text);
+  font-size: var(--text-xl, 1.25rem);
+}
+.table-charts .chart__legend {
+  flex-wrap: wrap;
+  gap: 4px var(--space-4);
+}
+.table-charts .bar-list__row {
+  grid-template-columns: minmax(96px, 26%) minmax(0, 1fr) 88px;
+}
+.table-charts .bar-list__track {
+  height: 12px;
+}
+.table-charts .bar-list__fill {
+  background: var(--tone, var(--chart-done));
+}
+
+/* What changed in Excel. */
+.excel-bar__news {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.excel-news + .excel-news {
+  margin-top: var(--space-5);
+}
+.excel-news__when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base, 1rem);
+}
+.excel-news__when span {
+  color: var(--text-2);
+  font-weight: 400;
+}
+.excel-news ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.excel-news__row {
+  --tone: var(--accent);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.excel-news__row.is-added {
+  --tone: var(--success);
+}
+.excel-news__row.is-removed {
+  --tone: var(--danger);
+}
+.excel-news__top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.excel-news__kind {
+  flex: none;
+  color: var(--tone);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.excel-news__about {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+button.excel-news__about:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.excel-news dl {
+  display: grid;
+  gap: 4px;
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+}
+.excel-news dl > div {
+  display: grid;
+  grid-template-columns: minmax(80px, 22%) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.excel-news dt {
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.excel-news dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.excel-news__from {
+  color: var(--text-2);
+  text-decoration: line-through;
+}
+.excel-news__to {
+  font-weight: 600;
+}
+
+/* The board: rows as cards under each status. */
+.table-as {
+  flex: none;
+}
+.board {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5) var(--space-5);
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+  scrollbar-width: thin;
+}
+.board__lane {
+  flex: 1 0 260px;
+  min-width: 0;
+  max-width: 420px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--surface-2, var(--bg));
+}
+.board__lane.is-over {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 10%, var(--surface));
+}
+.board__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-2);
+}
+.board__count {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.board__add {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+}
+.board__add:hover {
+  background: var(--surface);
+  color: var(--accent);
+}
+.board__cards {
+  display: grid;
+  gap: var(--space-2);
+  max-height: max(420px, calc(100dvh - 220px));
+  padding: 0 var(--space-2) var(--space-2);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.board__card {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: grab;
+}
+.board__card.is-dragged {
+  opacity: 0.45;
+}
+.board__top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.board__title {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: pre-line;
+}
+.board__title:hover {
+  color: var(--accent);
+}
+.board__number {
+  margin-right: 6px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+.board__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.board__facts:empty {
+  display: none;
+}
+.board__facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.board__facts .is-running {
+  color: var(--success);
+}
+.board__none {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* Drawing on a picture. */
+.picture-draw__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--space-3);
+}
+.draw-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.draw-tool.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.draw-tool:disabled,
+.draw-color:disabled {
+  opacity: 0.4;
+}
+.picture-draw__colors {
+  display: inline-flex;
+  gap: 6px;
+  margin: 0 6px;
+}
+.draw-color {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+.draw-color.is-on {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.picture-draw__stage {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  padding: var(--space-3);
+  border-radius: 10px;
+  background: var(--surface-2, var(--bg));
+}
+.picture-draw__fit {
+  position: relative;
+  max-width: 100%;
+  line-height: 0;
+}
+.picture-draw__fit canvas {
+  max-width: 100%;
+  max-height: calc(100dvh - 300px);
+  cursor: crosshair;
+  touch-action: none;
+}
+.picture-draw__fit canvas.is-text {
+  cursor: text;
+}
+.picture-draw__text {
+  position: absolute;
+  min-width: 140px;
+  padding: 2px 4px;
+  border: 1px dashed var(--accent);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.75);
+  font-weight: 600;
+  line-height: 1.25;
+  resize: none;
+}
+
+@media (max-width: 640px) {
+  .timer-bar,
+  .time-totals {
+    margin: 0 var(--space-4);
+  }
+  .timer-bar {
+    flex-wrap: wrap;
+  }
+  .timer-bar__about {
+    flex-basis: 50%;
+  }
+  .table-as {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+  .table-as .segmented__opt {
+    flex: 1;
+    justify-content: center;
+  }
+  .board {
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    scroll-snap-type: x proximity;
+  }
+  .board__lane {
+    flex-basis: 82%;
+    scroll-snap-align: center;
+  }
+  .board__cards {
+    max-height: none;
+  }
+  .board__card {
+    cursor: default;
+  }
+  .draw-tool:not(.is-on) span {
+    display: none;
+  }
+}
+
+/* Where an Excel file is: each place in its own colour. */
+.excel-place .excel-place__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--ico);
+}
+
+/* Work view: a table's own switch for its board, timer, hours and charts. */
+.work-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.work-switch:hover,
+.work-switch[aria-checked='true'] {
+  color: var(--accent);
+}
+.work-switch__track {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--border-strong);
+  transition: background 0.15s;
+}
+.work-switch__track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.work-switch[aria-checked='true'] .work-switch__track {
+  background: var(--accent);
+}
+.work-switch[aria-checked='true'] .work-switch__track::after {
+  transform: translateX(14px);
+}

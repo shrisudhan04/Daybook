@@ -214,15 +214,16 @@ function startingCells(table) {
   return cells;
 }
 
-/** Adds a row, or a heading with `section`, after a row (null for the top, left out for the end). */
-export async function addRow(id, { afterId, section } = {}) {
+/** Adds a row (with these `cells` on top of what it starts with, and the `task` it was made from), or a heading with `section`, after a row (null for the top, left out for the end). */
+export async function addRow(id, { afterId, section, cells, task } = {}) {
   const row = { id: newId() };
   await changeTable(id, (t, entry) => {
     if (liveRows(t).length >= TABLE_LIMITS.rows) throw new Error(`A table can have up to ${TABLE_LIMITS.rows} rows.`);
     Object.assign(row, { order: placeRow(t.rows, row, afterId), updatedAt: new Date().toISOString() });
     if (section !== undefined) row.section = section;
     else {
-      row.cells = { ...startingCells(t), ...(fillsRows(entry) ? filledCells(t, toDayKey(), afterId) : {}) };
+      row.cells = { ...startingCells(t), ...(fillsRows(entry) ? filledCells(t, toDayKey(), afterId) : {}), ...cells };
+      if (task) row.task = task;
       const log = firstLog(t, row.cells, row.updatedAt);
       if (log) row.log = log;
     }
@@ -305,6 +306,9 @@ export async function deleteEntry(id) {
 
 /** Whether new rows of this table fill themselves in (utils/rowTools.js). */
 export const setFillRows = (id, on) => updateNote(id, { fillRows: !!on });
+
+/** Work view of a table: its board, timer, hours, charts, finished tasks and what changed in Excel. Off unless turned on. */
+export const setWorkView = (id, on) => updateNote(id, { workView: !!on });
 
 /** Brings a module or table back from the trash; a table brings its module with it. */
 export async function restoreEntry(id) {

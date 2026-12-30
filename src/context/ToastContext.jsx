@@ -55,6 +55,18 @@ export function ToastProvider({ children }) {
                 {t.action.label}
               </button>
             )}
+            {t.other && (
+              <button
+                type="button"
+                className="toast__action"
+                onClick={() => {
+                  t.other.onClick();
+                  dismiss(t.id);
+                }}
+              >
+                {t.other.label}
+              </button>
+            )}
             <button type="button" className="toast__close" aria-label="Dismiss message" onClick={() => dismiss(t.id)}>
               <X size={14} aria-hidden />
             </button>

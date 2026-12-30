@@ -21,6 +21,7 @@ import { Field } from '../ui/Field';
 import { Select } from '../ui/Select';
 import { AlarmToggle } from '../reminders/AlarmToggle';
 import { Segmented } from '../ui/Segmented';
+import { useLogOffer } from '../../hooks/useLogOffer';
 import { TaskCheck } from '../ui/TaskCheck';
 
 function toDraft(task) {
@@ -64,6 +65,7 @@ export function TaskEditorModal({ task, defaults = {}, onClose }) {
   const { settings, notes, meetings } = usePlanner();
   const { todayKey, now } = useClock();
   const toast = useToast();
+  const offerLog = useLogOffer();
   const navigate = useNavigate();
   const formRef = useRef(null);
 
@@ -131,7 +133,8 @@ export function TaskEditorModal({ task, defaults = {}, onClose }) {
     try {
       const done = task.status !== 'done';
       await setTaskDone(task.id, done);
-      toast.success(done ? `Completed "${draft.title.trim()}".` : `Reopened "${draft.title.trim()}".`);
+      if (done) offerLog({ ...task, title: draft.title.trim(), category: draft.category || null }, `Completed "${draft.title.trim()}".`);
+      else toast.success(`Reopened "${draft.title.trim()}".`);
       onClose();
     } catch (err) {
       toast.error(err.message);

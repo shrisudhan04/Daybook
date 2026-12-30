@@ -26,6 +26,7 @@ import { updateNote } from './noteService';
 import { addTables } from './moduleService';
 import { thisDevice } from './documentService';
 import { LINK_READS, linkFromImport, syncWithFile } from '../utils/excelLink';
+import { withNews } from '../utils/excelNews';
 import { newSheetShape } from './newSheet';
 import { newId } from '../utils/cx';
 
@@ -136,7 +137,7 @@ export function createSheetLinks({ key, matches, sourceFor, canRun = async () =>
       const next = await db.transaction('rw', db.notes, db.activity, async () => {
         const fresh = await db.notes.get(note.id);
         if (!fresh || fresh.updatedAt !== note.updatedAt) return null;
-        return updateNote(note.id, { ...(out.table ? { table: out.table } : {}), excel: { ...note.excel, problem: null, syncedAt: now } });
+        return updateNote(note.id, { ...(out.table ? { table: out.table } : {}), excel: { ...note.excel, problem: null, syncedAt: now, news: withNews(note.excel.news, note.table, out.table, now) } });
       });
       if (!next) return again();
       note = next;
@@ -185,6 +186,7 @@ export function createSheetLinks({ key, matches, sourceFor, canRun = async () =>
             table,
             excel: {
               ...first.excel,
+              news: [],
               sheet: sheet.name,
               headerRow: found.headerRow,
               order: top + 1 + i,
