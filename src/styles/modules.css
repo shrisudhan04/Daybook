@@ -4401,38 +4401,149 @@ button.excel-news__about:hover {
 
 .week-report {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 .week-report__week {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: var(--space-3);
+  padding: var(--space-2);
+  border-radius: 10px;
+  background: var(--surface-2);
 }
-.week-report__week span,
-.week-report h3 span {
+.week-report__week > div {
+  display: grid;
+  text-align: center;
+}
+.week-report__week span {
   color: var(--text-2);
-  font-weight: 500;
+  font-size: var(--text-sm);
 }
-.week-report__line {
-  margin: 0;
+.week-report__none {
+  margin: var(--space-6) 0;
   color: var(--text-2);
   text-align: center;
 }
-.week-report ul {
-  margin: var(--space-2) 0 0;
+.week-report__sums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-.week-report li {
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--border);
-  overflow-wrap: anywhere;
+.week-report__sums .is-hours {
+  --tone: var(--accent-text);
 }
-.week-report li span {
-  display: block;
+.week-report__sums li {
+  display: grid;
+  padding: var(--space-3) var(--space-4);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 10%, var(--surface));
   color: var(--text-2);
   font-size: var(--text-sm);
+}
+.week-report__sums b {
+  color: var(--tone);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.15;
+}
+.week-report__bar {
+  display: flex;
+  gap: 3px;
+  height: 8px;
+  margin-top: calc(var(--space-2) * -1);
+}
+.week-report__bar span {
+  min-width: 8px;
+  border-radius: 4px;
+  background: var(--tone);
+}
+.week-report section h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-md);
+}
+.week-report__count {
+  padding: 0 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tone) 12%, var(--surface));
+  color: var(--tone);
+  font-size: var(--text-sm);
+  line-height: 22px;
+}
+.week-report__hours {
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.week-report section ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.week-report section li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+.week-report section li.is-new-day {
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.week-report__day {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+.week-report__day b {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+}
+.week-report__row {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.week-report__row p {
+  margin: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.week-report__row .week-report__long {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.week-report__long b {
+  color: var(--text);
+  font-weight: 600;
+}
+.week-report__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.week-report__chips span {
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  line-height: 20px;
+}
+.week-report__chips b {
+  color: var(--text);
+  font-weight: 600;
 }
 
 .row-page__field {
@@ -4510,6 +4621,22 @@ button.excel-news__about:hover {
 }
 
 @media (max-width: 760px) {
+  .week-report__sums {
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  }
+  .week-report__sums li {
+    padding: var(--space-2) var(--space-3);
+  }
+  .week-report section li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .week-report__day:empty {
+    display: none;
+  }
+  .week-report__day b {
+    display: inline;
+  }
   .row-page__field {
     grid-template-columns: minmax(0, 1fr) auto;
   }

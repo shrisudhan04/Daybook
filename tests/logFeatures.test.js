@@ -9,7 +9,7 @@ import { repeatCells, waitingDays, waitingTooLong, withRepeats } from '../src/ut
 import { groupRows, weekName } from '../src/utils/rowGroups';
 import { fillsRows } from '../src/utils/rowTools';
 import { buildTable, isSection, liveRows, mergeTable } from '../src/utils/tables';
-import { reportLine, weekReport } from '../src/utils/weekReport';
+import { weekReport } from '../src/utils/weekReport';
 
 const status = (id, name, labels) => ({ id, name, type: 'status', options: labels.map((l) => ({ id: l.toLowerCase().replace(' ', '-'), label: l, color: 'grey', done: l === 'Completed' })) });
 const columns = () => [
@@ -101,8 +101,9 @@ describe('the weekly report', () => {
   it('has the rows of the week by how far they are, with the hours', () => {
     const r = weekReport(table(), '2026-12-21');
     expect(r.groups.map((g) => [g.name, g.count, g.hours])).toEqual([['Finished', 1, 2], ['Waiting', 1, 1.5]]);
-    expect(reportLine(r)).toBe('2 rows · 1 finished · 1 waiting · 3.5 h');
-    expect(r.groups[0].rows[0]).toMatchObject({ about: 'Water the plants', facts: ['Service: Garden'], hours: 2 });
+    expect([r.count, r.hours]).toEqual([2, 3.5]);
+    expect(r.groups[0].rows[0]).toMatchObject({ about: 'Water the plants', facts: [['Service', 'Garden']], hours: 2 });
+    expect(r.groups.map((g) => g.tone)).toEqual(['green', 'amber']);
   });
   it('counts hours a timer ran in the week, on a row of another week', () => {
     const t = table();
@@ -150,10 +151,12 @@ describe('each day', () => {
 describe('the report as a file', () => {
   it('makes a Word document and a PDF', { timeout: 20000 }, async () => {
     const r = weekReport(table(), '2026-12-21');
-    const word = await reportWord('Logbook', r);
+    const { readFileSync } = await import('node:fs');
+    const fonts = async () => Object.fromEntries([['text', 'onest'], ['strong', 'onest-semibold'], ['title', 'fraunces-semibold']].map(([k, f]) => [k, readFileSync(`src/assets/report/${f}.ttf`)]));
+    const word = await reportWord('Logbook', r, fonts);
     expect(new Uint8Array(await word.arrayBuffer()).slice(0, 2)).toEqual(new Uint8Array([0x50, 0x4b]));
-    globalThis.document = { createElement: () => ({ getContext: () => ({ measureText: (t) => ({ width: t.length * 5 }) }) }) };
-    const pdf = await reportPdf('Logbook', { ...r, groups: r.groups.map((g) => ({ ...g, rows: Array.from({ length: 60 }, () => ({ ...g.rows[0], about: 'A long text that goes on and on over several lines '.repeat(4).trim() })) })) });
+    globalThis.document = { createElement: () => ({ getContext: () => ({ measureText: (t) => ({ width: t.length * 5 }) }) }) }; // only for letters outside the app's fonts
+    const pdf = await reportPdf('Logbook', { ...r, groups: r.groups.map((g) => ({ ...g, rows: Array.from({ length: 60 }, () => ({ ...g.rows[0], about: 'A long text that goes on and on over several lines '.repeat(4).trim() })) })) }, fonts);
     delete globalThis.document;
     expect(new TextDecoder().decode((await pdf.arrayBuffer()).slice(0, 5))).toBe('%PDF-');
   });

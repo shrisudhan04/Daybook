@@ -9,10 +9,12 @@ import { hoursByDay, hoursColumn, round2, toHours } from './timeSpent';
 const plain = (row, c) => cellText(c, row.cells[c.id]);
 const FIRST = ['Finished', 'In progress'];
 const LAST = ['Waiting', 'Not set'];
+const TONES = { Finished: 'green', 'In progress': 'blue', Waiting: 'amber' };
+const SHORT = 26; // a value up to this long fits in a chip
 
 /**
- * { start, end, name, count, hours, hasHours, groups: [{ name, count, hours, rows: [{ id, day, about, facts, hours }] }] } of the
- * week that begins on `start`. A row belongs to the week of its date; one with a timer that ran in the week counts too.
+ * { start, end, name, count, hours, hasHours, groups: [{ name, tone, count, hours, rows }] } of the week that begins on
+ * `start`. A row is { id, day, about, facts, hours }, its other columns in `facts` as [name, value]. A row belongs to the week of its date; one with a timer that ran in the week counts too.
  */
 export function weekReport(table, start, { text = plain } = {}) {
   const end = addDaysKey(start, 6);
@@ -28,16 +30,16 @@ export function weekReport(table, start, { text = plain } = {}) {
     const option = main?.options.find((o) => o.id === row.cells[main.id]);
     const label = tidy(option?.label);
     const name = !label ? 'Not set' : option.done ? 'Finished' : isWorkingStatus(label) ? 'In progress' : isWaitingStatus(label) ? 'Waiting' : label;
-    const facts = rest.map((c) => [c.name, tidy(text(row, c))]).filter(([, v]) => v).map(([n, v]) => `${n}: ${v}`);
+    const facts = rest.map((c) => [c.name, tidy(text(row, c))]).filter(([, v]) => v);
     const about = subject ? tidy(text(row, subject)) : '';
     if (!about && !facts.length) continue; // only what fills itself in
     if (!groups.has(name)) groups.set(name, { name, rows: [] });
-    groups.get(name).rows.push({ id: row.id, day, about: about || facts.shift(), facts, hours: spent });
+    groups.get(name).rows.push({ id: row.id, day, about: about || facts.shift().join(': '), facts, hours: spent });
   }
   const rank = (g) => (FIRST.includes(g.name) ? FIRST.indexOf(g.name) : LAST.includes(g.name) ? 100 + LAST.indexOf(g.name) : 10);
   const list = [...groups.values()]
     .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
-    .map((g) => ({ ...g, rows: g.rows.sort((a, b) => (a.day || '').localeCompare(b.day || '')), count: g.rows.length, hours: round2(g.rows.reduce((n, r) => n + r.hours, 0)) }));
+    .map((g) => ({ ...g, tone: TONES[g.name] || 'grey', rows: g.rows.sort((a, b) => (a.day || '').localeCompare(b.day || '')), count: g.rows.length, hours: round2(g.rows.reduce((n, r) => n + r.hours, 0)) }));
   return {
     start,
     end,
@@ -49,8 +51,15 @@ export function weekReport(table, start, { text = plain } = {}) {
   };
 }
 
-export const dayName = (day) => (day ? fromDayKey(day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '');
+/** What a row shows beside its text: `chips` for short values (the hours too), `lines` for long ones. */
+export const factsOf = (row) => ({
+  chips: [...row.facts.filter(([, v]) => v.length <= SHORT), ...(row.hours ? [['', `${row.hours} h`]] : [])],
+  lines: row.facts.filter(([, v]) => v.length > SHORT),
+});
 
-/** "12 rows · 5 finished · 2 waiting · 18.5 h" */
-export const reportLine = (r) =>
-  [`${r.count} ${r.count === 1 ? 'row' : 'rows'}`, ...r.groups.map((g) => `${g.count} ${g.name.toLowerCase()}`), r.hours ? `${r.hours} h` : ''].filter(Boolean).join(' · ');
+/** The day of a row in two parts, ['Mon', '28 Dec'], or none when the row above has the same day. */
+export const dayParts = (row, above) => {
+  if (!row.day || above?.day === row.day) return null;
+  const date = fromDayKey(row.day);
+  return [date.toLocaleDateString('en-GB', { weekday: 'short' }), date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })];
+};
