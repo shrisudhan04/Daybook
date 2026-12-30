@@ -930,11 +930,11 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
         {all.length > 0 && (
           <>
             <IconButton tip size={18} icon={ListFilter} className="module-table__view" label="Sort and filter" onClick={() => setDialog('view')} />
-            <Button icon={ClipboardCopy} title="Copy the rows showing as a list, to paste in a message" onClick={copyUpdate}>
+            <Button icon={ClipboardCopy} className="btn--tinted status--teal" title="Copy the rows showing as a list, to paste in a message" onClick={copyUpdate}>
               Copy update
             </Button>
             {!asSheet && !asBoard && chartGroups(table).length > 0 && (
-              <Button icon={Group} title="Put the rows under headings, such as the status or the week" onClick={() => setDialog('group')}>
+              <Button icon={Group} className="btn--tinted status--purple" title="Put the rows under headings, such as the status or the week" onClick={() => setDialog('group')}>
                 Group
               </Button>
             )}
@@ -943,7 +943,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
                 className="table-as"
                 label="Show as"
                 value={asBoard ? 'board' : 'table'}
-                options={[{ value: 'table', label: 'Table', icon: Table2 }, { value: 'board', label: 'Board', icon: Kanban }]}
+                options={[{ value: 'table', label: 'Table', icon: Table2, colour: 'blue' }, { value: 'board', label: 'Board', icon: Kanban, colour: 'orange' }]}
                 onChange={(v) => {
                   pick.clear();
                   setLook({ board: v === 'board' });

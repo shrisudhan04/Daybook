@@ -22,7 +22,7 @@ export function Segmented({ value, onChange, options, label, size = 'md', classN
             aria-checked={active}
             tabIndex={active ? 0 : -1}
             data-value={o.value}
-            className={cx('segmented__opt', active && 'is-active', o.tone && `is-${o.tone}`)}
+            className={cx('segmented__opt', active && 'is-active', o.tone && `is-${o.tone}`, o.colour && `is-coloured status--${o.colour}`)}
             onClick={() => onChange(o.value)}
           >
             {Icon && <Icon size={14} aria-hidden />}
