@@ -105,7 +105,58 @@ export const MODULE_FEATURES = [
       'Deleting a row takes its reminder along; [[Undo]] brings both back.',
       'Status history starts with Onedesk 1.30.33: earlier changes were not kept.',
     ],
-    related: ['tables-editing', 'columns-statuses', 'sort-filter'],
+    related: ['work-view', 'tables-editing', 'columns-statuses', 'sort-filter'],
+  },
+  {
+    id: 'work-view',
+    module: 'modules',
+    title: 'Work view: board, timer and charts',
+    summary: 'Turn on Work view for a table to move rows on a board, time your work, see charts and what changed in Excel.',
+    platforms: ['desktop', 'phone'],
+    updated: '2026-12-30',
+    keywords: ['work view', 'board', 'kanban', 'cards', 'drag card', 'timer', 'start timer', 'stop timer', 'hours', 'time spent', 'charts', 'what changed in excel', 'add to logbook'],
+    purpose: [
+      'Every table has a [[Work view]] switch at its top right. It is off until you turn it on, and each table has its own.',
+      'With it on, the table can show as a **board**: its rows as cards under each status. You also get a timer for rows, totals of your hours, and charts.',
+    ],
+    steps: {
+      desktop: [
+        'Turn on [[Work view]] at the top right of the table. The board opens; [[Table]] and [[Board]] switch between the two.',
+        'Drag a card to another column to change its status. A linked Excel file changes too. [[Undo]] takes it back.',
+        "Choose [[+]] at the top of a column to add a row there. Click a card's text to see its row in the table.",
+        "In a row's [[⋯]] menu, choose [[Start timer]]. A bar above the table shows the time; choose [[Stop]] to add it to the **Hours** column, or [[Discard]].",
+        "Choose the line with the hours of today and this week, or [[Charts]] in the table's [[⋯]] menu, to see rows or hours by status, service, day, week or month.",
+      ],
+      phone: [
+        'Turn on [[Work view]] at the top of the table. The board opens; swipe sideways to see the other columns.',
+        "Tap a card's [[⋯]] and choose **Move to** another status.",
+        'In the same menu, tap [[Start timer]], and [[Stop]] in the bar above the table when you are done.',
+        "Tap the line with the hours, or [[Charts]] in the table's [[⋯]] menu, for the charts.",
+      ],
+    },
+    extra: [
+      {
+        heading: 'What changed in Excel',
+        list: [
+          'For a table linked to an Excel file, the bar above it says, for example, "3 rows changed, 1 added" after someone changes the file. Choose it to see each row with the old and new values.',
+          "[[What changed in Excel]] in the bar's [[⋯]] menu opens the list again.",
+        ],
+      },
+      {
+        heading: 'Finished tasks in your log',
+        list: [
+          'When you tick off a task, Onedesk offers to add it to your log as a completed row of today. This is for tables with **log** in their name, or with [[Fill in new rows]] on, that have Work view on.',
+          'With more than one log, the message after adding lets you use the next one instead.',
+        ],
+      },
+    ],
+    notes: [
+      'One timer runs at a time: starting another stops the one before and adds its time.',
+      'Timed hours count on the day you started the timer; hours you type count on the date of the row.',
+      'The first time, Onedesk adds an **Hours** column to the table. To have the hours in a linked Excel file too, add a column called **Hours** in the file.',
+      'The board needs a status column.',
+    ],
+    related: ['tables-log', 'columns-statuses', 'excel-link'],
   },
   {
     id: 'tables-editing',
@@ -205,8 +256,8 @@ export const MODULE_FEATURES = [
     title: 'Fonts, colours and pictures',
     summary: 'Format cells from the Start ribbon: fonts, colours, alignment, number formats, row colours and pictures in cells.',
     platforms: ['desktop', 'phone'],
-    updated: '2026-12-18',
-    keywords: ['ribbon', 'bold', 'font colour', 'highlight', 'fill colour', 'row colour', 'currency', 'percent', 'decimals', 'format painter', 'picture', 'image'],
+    updated: '2026-12-30',
+    keywords: ['ribbon', 'bold', 'font colour', 'highlight', 'fill colour', 'row colour', 'currency', 'percent', 'decimals', 'format painter', 'picture', 'image', 'draw', 'arrow', 'blur', 'screenshot'],
     purpose: [
       'The ribbon above the table has the tabs **Start**, **Insert**, **Formulas**, **Data** and **View**. **Start** formats cells: font and size, bold, italic, underline, strikethrough, font and fill colours, alignment, borders, number formats and row colours.',
       'While you edit a cell, these buttons format only the words you have selected.',
@@ -218,6 +269,7 @@ export const MODULE_FEATURES = [
         'Number formats: **Number format** (General, Number, Percent, Currency, Text), [[Currency]] (AED, USD, EUR, GBP, INR) and [[Fewer decimals]] / [[More decimals]].',
         '[[Format painter]] copies a cell\'s look: choose it, then select the cells to give that look to.',
         'Add a picture to a cell with [[Picture]] on the [[Insert]] tab, [[Insert picture…]] in the cell menu, or by pasting one. The picture icon in the cell opens it. When the row has more than two pictures, small previews open first: choose one to see it full size, and [[All pictures]] goes back.',
+        'To mark up a picture, open it and choose [[Draw]]: an arrow, a box, a pen, text or blur, in a colour you pick. [[Save drawing]] puts it in the cell, and {{Ctrl+Z}} brings the old picture back.',
         '[[Clear formats]] removes the formatting from the selection.',
       ],
     },
@@ -510,7 +562,7 @@ export const MODULE_FEATURES = [
         fix: ['Choose [[Sign in]] in the bar and use the account the file was shared with.'],
       },
     ],
-    related: ['excel-panel', 'excel-import-export'],
+    related: ['excel-panel', 'work-view', 'excel-import-export'],
   },
   {
     id: 'excel-panel',
