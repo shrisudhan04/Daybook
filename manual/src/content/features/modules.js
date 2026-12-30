@@ -196,20 +196,20 @@ export const MODULE_FEATURES = [
     steps: {
       desktop: [
         "In a row's [[⋯]] menu, choose [[Open row]]. Change any value there; the arrows at the bottom go to the row before or after.",
-        "In the table's [[⋯]] menu, choose [[Group rows…]], pick what to group by, such as the status or the week, and choose [[OK]]. Click a heading to fold its rows.",
+        "In the table's [[⋯]] menu, choose [[Group rows…]] and pick a tile, such as the status or the week. Each tile shows the groups it gives. Click a heading to fold its rows.",
         'Right-click a cell, choose [[Add comment…]], write it and choose [[Add comment]]. A small orange corner marks the cell; click the corner to read, add or delete comments.',
         'Open a picture in a cell and choose [[Read text]]. Correct the words if needed, then choose [[Copy]] or [[Add to the cell]].',
       ],
       phone: [
         "In a row's [[⋯]] menu, tap [[Open row]]. Change any value there; the arrows at the bottom go to the row before or after.",
-        "In the table's [[⋯]] menu, tap [[Group rows…]], pick what to group by, and tap [[OK]]. Tap a heading to fold its rows.",
+        "In the table's [[⋯]] menu, tap [[Group rows…]] and pick a tile, such as the status or the week. Tap a heading to fold its rows.",
         'To comment, open the row and tap the comment icon beside a value.',
         'Open a picture and tap [[Read text]]. Correct the words if needed, then tap [[Copy]] or [[Add to the cell]].',
       ],
     },
     shortcuts: [{ keys: '{{Shift+F2}}', action: 'Open the comments of the selected cell' }],
     notes: [
-      'Groups are only how you see the table on this device. Choose **Grouped by …** above the table to stop.',
+      'Groups are only how you see the table on this device. Choose **Grouped by …** above the table, or [[Stop grouping]] in the same pop-up, to stop.',
       'Comments stay in Onedesk: they are not written to Excel.',
       'Reading text works best with clear English text. It happens on your device; the picture is not sent anywhere.',
     ],

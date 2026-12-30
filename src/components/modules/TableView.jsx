@@ -1260,7 +1260,20 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
         />
       )}
       {dialog === 'report' && <WeekReportDialog title={entry.title} table={table} text={textOf} onClose={() => setDialog(null)} />}
-      {dialog === 'group' && <GroupDialog options={chartGroups(table)} value={grouped} onPick={(by) => setView({ ...view, group: by, folded: {} })} onClose={() => setDialog(null)} />}
+      {dialog === 'group' && (
+        <GroupDialog
+          options={chartGroups(table)}
+          value={grouped}
+          status={main?.id}
+          preview={(by) =>
+            groupRows(table, all, by, { today: todayKey, weekStartsOn: settings.weekStartsOn, text: textOf })
+              .filter((r) => r.group)
+              .map((r) => ({ name: r.section, color: r.group.color }))
+          }
+          onPick={(by) => setView({ ...view, group: by, folded: {} })}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {viewing && (() => {
         const row = table.rows.find((x) => x.id === viewing.rowId);
         const column = table.columns.find((x) => x.id === viewing.colId);
