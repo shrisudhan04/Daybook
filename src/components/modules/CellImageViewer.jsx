@@ -109,31 +109,18 @@ export function CellImageViewer({ tableId, images, title, start, onRemove, onDra
       className="img-viewer"
       footer={
         <>
-          {images.length > 1 && (
-            <Button variant="ghost" icon={LayoutGrid} onClick={() => setIndex(null)}>
-              All pictures
-            </Button>
-          )}
           <span className="img-viewer__name" title={image.name}>
             {image.name}
             {many && <span className="img-viewer__count"> · {at + 1} of {images.length}</span>}
           </span>
-          {onDraw && (
-            <Button variant="ghost" icon={Pencil} disabled={!shown.url} onClick={() => setDrawing(true)}>
-              Draw
-            </Button>
-          )}
-          {onText && (
-            <Button variant="ghost" icon={ScanText} disabled={!shown.url} onClick={() => setReading(true)}>
-              Read text
-            </Button>
-          )}
-          <Button variant="ghost" icon={Trash2} onClick={() => onRemove(image)}>
-            Remove
-          </Button>
-          <Button
-            variant="primary"
+          {many && <IconButton className="img-tool status--purple" icon={LayoutGrid} size={18} label="All pictures" onClick={() => setIndex(null)} />}
+          {onDraw && <IconButton className="img-tool status--orange" icon={Pencil} size={18} label="Draw" disabled={!shown.url} onClick={() => setDrawing(true)} />}
+          {onText && <IconButton className="img-tool status--teal" icon={ScanText} size={18} label="Read text" disabled={!shown.url} onClick={() => setReading(true)} />}
+          <IconButton
+            className="img-tool status--blue"
             icon={Download}
+            size={18}
+            label="Save to this device"
             disabled={!shown.url}
             onClick={() => {
               const a = document.createElement('a');
@@ -141,9 +128,8 @@ export function CellImageViewer({ tableId, images, title, start, onRemove, onDra
               a.download = image.name;
               a.click();
             }}
-          >
-            Save
-          </Button>
+          />
+          <IconButton className="img-tool status--red" icon={Trash2} size={18} label="Remove" onClick={() => onRemove(image)} />
         </>
       }
     >

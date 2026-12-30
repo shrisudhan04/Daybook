@@ -598,14 +598,16 @@
   color: var(--text-2);
   font-size: var(--text-sm);
 }
-@media (max-width: 640px) {
-  .img-viewer .modal__footer {
-    flex-wrap: wrap;
-  }
-  .img-viewer__name {
-    order: -1;
-    flex-basis: 100%;
-  }
+.img-tool {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone) 10%, var(--surface));
+  color: var(--tone);
+}
+.img-tool:hover:not(:disabled) {
+  background: var(--tone);
+  color: var(--surface);
 }
 .img-viewer__count {
   color: var(--text-3);

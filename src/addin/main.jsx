@@ -7,6 +7,9 @@ import '../styles/addin.css';
 import Panel from './Panel';
 import { ToastProvider } from '../context/ToastContext';
 import { setDevicePlatform } from '../premium/premiumService';
+import { appTooltips } from '../utils/tooltips';
+
+appTooltips();
 
 setDevicePlatform('excel');
 

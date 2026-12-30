@@ -8,8 +8,10 @@ import './styles/tableFonts.css';
 import './styles/index.css';
 import App from './App';
 import { openOnNewNote } from './hooks/useOpenOnNewNote';
+import { appTooltips } from './utils/tooltips';
 
 openOnNewNote();
+appTooltips();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

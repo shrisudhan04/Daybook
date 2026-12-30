@@ -7,11 +7,11 @@ import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 
 const TOOLS = [
-  { id: 'arrow', label: 'Arrow', icon: ArrowUpRight },
-  { id: 'box', label: 'Box', icon: Square },
-  { id: 'pen', label: 'Pen', icon: Pencil },
-  { id: 'text', label: 'Text', icon: Type },
-  { id: 'blur', label: 'Blur', icon: Droplets },
+  { id: 'box', label: 'Box', icon: Square, tone: 'blue' },
+  { id: 'arrow', label: 'Arrow', icon: ArrowUpRight, tone: 'orange' },
+  { id: 'pen', label: 'Pen', icon: Pencil, tone: 'purple' },
+  { id: 'text', label: 'Text', icon: Type, tone: 'pink' },
+  { id: 'blur', label: 'Blur', icon: Droplets, tone: 'teal' },
 ];
 const COLOR_NAMES = ['Red', 'Yellow', 'Green', 'Blue', 'Black', 'White'];
 const MOST_PIXELS = 4096; // the longest side a drawn picture keeps
@@ -21,7 +21,7 @@ export function PictureDraw({ url, image, onSave, onClose }) {
   const toast = useToast();
   const canvas = useRef(null);
   const [picture, setPicture] = useState(null);
-  const [tool, setTool] = useState('arrow');
+  const [tool, setTool] = useState('box');
   const [color, setColor] = useState(COLORS_DRAW[0]);
   const [shapes, setShapes] = useState([]);
   const [live, setLive] = useState(null); // the shape being drawn
@@ -137,18 +137,20 @@ export function PictureDraw({ url, image, onSave, onClose }) {
       }
     >
       <div className="picture-draw__tools" role="toolbar" aria-label="Drawing tools">
-        {TOOLS.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" className={cx('draw-tool', tool === id && 'is-on')} aria-pressed={tool === id} onClick={() => { endTyping(); setTool(id); }}>
+        {TOOLS.map(({ id, label, icon: Icon, tone }) => (
+          <button key={id} type="button" className={cx('draw-tool', `status--${tone}`, tool === id && 'is-on')} aria-pressed={tool === id} onClick={() => { endTyping(); setTool(id); }}>
             <Icon size={16} aria-hidden /> <span>{label}</span>
           </button>
         ))}
         <span className="picture-draw__colors" role="group" aria-label="Colour">
           {COLORS_DRAW.map((c, i) => (
-            <button key={c} type="button" className={cx('draw-color', color === c && 'is-on')} style={{ background: c }} title={COLOR_NAMES[i]} aria-label={COLOR_NAMES[i]} aria-pressed={color === c} disabled={tool === 'blur'} onClick={() => { setColor(c); if (typing) setTyping({ ...typing, color: c }); }} />
+            <button key={c} type="button" className={cx('draw-color', color === c && 'is-on', ['Yellow', 'White'].includes(COLOR_NAMES[i]) && 'is-light')} style={{ background: c }} title={COLOR_NAMES[i]} aria-label={COLOR_NAMES[i]} aria-pressed={color === c} disabled={tool === 'blur'} onClick={() => { setColor(c); if (typing) setTyping({ ...typing, color: c }); }}>
+              {color === c && <Check size={15} strokeWidth={3} aria-hidden />}
+            </button>
           ))}
         </span>
-        <button type="button" className="draw-tool" disabled={!shapes.length} onClick={undo}>
-          <Undo2 size={16} aria-hidden /> <span>Undo</span>
+        <button type="button" className="draw-tool draw-tool--undo status--grey" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!shapes.length} onClick={undo}>
+          <Undo2 size={16} aria-hidden />
         </button>
       </div>
       <div className="picture-draw__stage">

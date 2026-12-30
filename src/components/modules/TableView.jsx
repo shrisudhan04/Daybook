@@ -823,7 +823,6 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
               { icon: Columns3, label: 'Columns and statuses', onClick: () => setDialog('columns') },
               { icon: Replace, label: 'Find and replace (Ctrl+H)', hidden: !all.length, onClick: () => setFinding((n) => (n || 0) + 1) },
               { icon: Heading, label: 'Add heading', onClick: () => add({ section: '' }) },
-              { icon: Group, label: 'Group rows…', tone: 'teal', hidden: asSheet || asBoard || !chartGroups(table).length, onClick: () => setDialog('group') },
               { icon: NotebookPen, label: 'Daily log…', tone: 'teal', hidden: asSheet || (!dateColumn && !numbers && !main), onClick: () => setDialog('log') },
               { icon: CalendarRange, label: 'Weekly report', tone: 'blue', hidden: !dateColumn || !all.length, onClick: () => setDialog('report') },
               '-',
@@ -934,6 +933,11 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
             <Button icon={ClipboardCopy} title="Copy the rows showing as a list, to paste in a message" onClick={copyUpdate}>
               Copy update
             </Button>
+            {!asSheet && !asBoard && chartGroups(table).length > 0 && (
+              <Button icon={Group} title="Put the rows under headings, such as the status or the week" onClick={() => setDialog('group')}>
+                Group
+              </Button>
+            )}
             {work && main && (
               <Segmented
                 className="table-as"

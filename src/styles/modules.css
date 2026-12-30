@@ -4106,36 +4106,62 @@ button.excel-news__about:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--surface));
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--tone) 9%, var(--surface));
+  color: var(--text);
   font-size: var(--text-sm);
+  font-weight: 500;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.draw-tool svg {
+  color: var(--tone);
+}
+.draw-tool:hover:not(:disabled, .is-on) {
+  background: color-mix(in srgb, var(--tone) 18%, var(--surface));
 }
 .draw-tool.is-on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
+  border-color: var(--tone);
+  background: var(--tone);
+  color: var(--surface);
 }
-.draw-tool:disabled,
-.draw-color:disabled {
-  opacity: 0.4;
+.draw-tool.is-on svg {
+  color: inherit;
+}
+.draw-tool:disabled {
+  opacity: 0.5;
+}
+.draw-tool--undo {
+  margin-left: auto;
 }
 .picture-draw__colors {
   display: inline-flex;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
   margin: 0 6px;
 }
 .draw-color {
-  width: 24px;
-  height: 24px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
   border: 1px solid var(--border-strong);
   border-radius: 50%;
+  color: #fff;
+}
+.draw-color.is-light {
+  color: #111827;
 }
 .draw-color.is-on {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+.draw-color:disabled {
+  opacity: 0.4;
 }
 .picture-draw__stage {
   display: grid;

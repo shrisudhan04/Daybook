@@ -196,13 +196,13 @@ export const MODULE_FEATURES = [
     steps: {
       desktop: [
         "In a row's [[⋯]] menu, choose [[Open row]]. Change any value there; the arrows at the bottom go to the row before or after.",
-        "In the table's [[⋯]] menu, choose [[Group rows…]] and pick a tile, such as the status or the week. Each tile shows the groups it gives. Click a heading to fold its rows.",
+        "Choose [[Group]] above the table and pick a tile, such as the status or the week. Each tile shows the groups it gives. Click a heading to fold its rows.",
         'Right-click a cell, choose [[Add comment…]], write it and choose [[Add comment]]. A small orange corner marks the cell; click the corner to read, add or delete comments.',
         'Open a picture in a cell and choose [[Read text]]. Correct the words if needed, then choose [[Copy]] or [[Add to the cell]].',
       ],
       phone: [
         "In a row's [[⋯]] menu, tap [[Open row]]. Change any value there; the arrows at the bottom go to the row before or after.",
-        "In the table's [[⋯]] menu, tap [[Group rows…]] and pick a tile, such as the status or the week. Tap a heading to fold its rows.",
+        "Tap [[Group]] above the table and pick a tile, such as the status or the week. Tap a heading to fold its rows.",
         'To comment, open the row and tap the comment icon beside a value.',
         'Open a picture and tap [[Read text]]. Correct the words if needed, then tap [[Copy]] or [[Add to the cell]].',
       ],
