@@ -6,6 +6,7 @@ import { useClock } from './ClockContext';
 import { useToast } from './ToastContext';
 import { useSettings } from '../hooks/useSettings';
 import { useTheme } from '../hooks/useTheme';
+import { useNewKeyListener } from '../hooks/useNewKey';
 import { useShortcuts } from '../hooks/useShortcuts';
 import { useReminderEngine } from '../hooks/useReminderEngine';
 import { useVoiceAssistant } from '../hooks/useVoiceAssistant';
@@ -117,6 +118,7 @@ export function PlannerProvider({ children }) {
   }, []);
   const [shared, clearShared] = useHomeScreen(tasks, settings, todayKey, { openQuickAdd: quickAddFromWidget, toast });
 
+  useNewKeyListener(() => openTaskEditor());
   const keys = menuKeys(settings.shortcuts);
   useShortcuts({
     ...Object.fromEntries(MENU_SHORTCUTS.filter((s) => keys[s.id]).map(({ id, to }) => [keys[id], () => (to ? navigate(to) : setQuickAdd(id))])),

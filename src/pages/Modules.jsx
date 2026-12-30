@@ -3,9 +3,11 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink, FileDown, FileSpreadsheet, FileUp, Pencil, Plus, Replace, Share2, Table2, Trash2 } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useFullScreen } from '../hooks/useFullScreen';
+import { useNewKey } from '../hooks/useNewKey';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
 import { NewModuleDialog, NewTableDialog, RenameDialog, UploadDialog } from '../components/modules/ModuleDialogs';
+import { LinkExcelDialog } from '../components/modules/LinkExcelDialog';
 import { ReplaceDialog } from '../components/modules/ReplaceDialog';
 import { useExcelActions } from '../components/modules/ExportButton';
 import { ActionsMenu } from '../components/ui/ActionsMenu';
@@ -48,7 +50,7 @@ export default function Modules() {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
-  const [dialog, setDialog] = useState(null); // 'module' | 'table' | 'upload' | 'rename'
+  const [dialog, setDialog] = useState(null); // 'module' | 'table' | 'excel' | 'upload' | 'rename'
   const [tabMenu, setTabMenu] = useState(null); // { table, sheet, x, y }: right-click or hold on a sheet or table tab
   const tabHold = useRef({ timer: null, fired: false });
   // The sheet tabs: drag to reorder, right-click or hold for the menu.
@@ -77,6 +79,10 @@ export default function Modules() {
     return own.filter((t) => sheetsWith(t, own)[0] === t);
   }, [openId, tablesOf]);
   const tableGroups = useGroups(`tables:${openId}`, cardTables);
+
+  // Ctrl+N: a table in the open module, else a module. Documents and an open table (a new row) have their own.
+  const tableOpen = tables.some((t) => t.id === params.get('table') && t.moduleId === openId && !t.link);
+  useNewKey(params.get('view') === 'documents' || tableOpen ? undefined : () => setDialog(modules.some((m) => m.id === openId) ? 'table' : 'module'));
 
   if (loading) return <div className="page page--loading" aria-busy="true" />;
 
@@ -330,7 +336,6 @@ export default function Modules() {
           <>
             <ActionsMenu
               items={[
-                { icon: FileUp, label: 'Import Excel files', onClick: () => setDialog('upload') },
                 { icon: Replace, label: 'Replace all tables with an Excel file', hidden: !kept.length, onClick: () => setDialog('replace') },
                 { icon: FileDown, label: 'Export all tables to Excel', hidden: !kept.length, onClick: () => excel.exportTables(kept, selected.title) },
                 { icon: Share2, label: 'Share all tables as Excel', hidden: !kept.length || !excel.canShare, onClick: () => excel.shareTables(kept, selected.title) },
@@ -339,9 +344,17 @@ export default function Modules() {
                 { icon: Trash2, label: 'Delete module', danger: true, onClick: removeModule },
               ]}
             />
-            <Button variant="primary" icon={Plus} onClick={() => setDialog('table')}>
-              New table
-            </Button>
+            {own.length > 0 && (
+              <ActionsMenu
+                label="Add"
+                button={Plus}
+                items={[
+                  { icon: Table2, label: 'New table', onClick: () => setDialog('table') },
+                  { icon: FileSpreadsheet, label: 'Link Excel file', onClick: () => setDialog('excel') },
+                  { icon: FileUp, label: 'Import Excel files', onClick: () => setDialog('upload') },
+                ]}
+              />
+            )}
           </>
         }
       />
@@ -432,22 +445,26 @@ export default function Modules() {
             icon={FileSpreadsheet}
             title="No tables yet"
             action={
-              <>
-                <Button icon={FileUp} onClick={() => setDialog('upload')}>
+              <div className="module-empty__ways">
+                <Button variant="ghost" size="sm" icon={FileSpreadsheet} onClick={() => setDialog('excel')}>
+                  Link Excel file
+                </Button>
+                <Button variant="ghost" size="sm" icon={FileUp} onClick={() => setDialog('upload')}>
                   Import Excel files
-                </Button>{' '}
-                <Button icon={Plus} onClick={() => setDialog('table')}>
+                </Button>
+                <Button variant="ghost" size="sm" icon={Plus} onClick={() => setDialog('table')}>
                   New table
                 </Button>
-              </>
+              </div>
             }
           >
-            Import Excel files to build the tables from them, or make one yourself.
+            Linked files stay the same as their table. Imported ones are copied once.
           </EmptyState>
         </div>
       )}
 
-      {dialog === 'table' && <NewTableDialog moduleId={selected.id} onClose={close} onAdded={(t) => !t.link && open(selected.id, t.id)} />}
+      {dialog === 'table' && <NewTableDialog moduleId={selected.id} onClose={close} onAdded={(t) => open(selected.id, t.id)} />}
+      {dialog === 'excel' && <LinkExcelDialog moduleId={selected.id} moduleTitle={selected.title} onClose={close} onAdded={(t) => !t.link && open(selected.id, t.id)} />}
       {dialog === 'replace' && <ReplaceDialog moduleId={selected.id} moduleTitle={selected.title} tables={kept} onClose={close} onReplaced={() => open(selected.id)} />}
       {dialog === 'upload' && <UploadDialog moduleId={selected.id} onClose={close} onAdded={(t) => open(selected.id, t?.id)} />}
       {dialog === 'rename' && <RenameDialog entry={selected} onClose={close} />}

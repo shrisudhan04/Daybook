@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { addDays, addMonths, addWeeks, endOfWeek, format, startOfWeek } from 'date-fns';
 import { Bell, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
+import { useNewKey } from '../hooks/useNewKey';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -85,6 +86,8 @@ export default function Calendar() {
   };
 
   const create = (dueDate, dueTime = null) => openTaskEditor(null, { dueDate, dueTime });
+
+  useNewKey(() => create(view === 'month' ? selected : cursor));
 
   const onDropTask = async (id, dueDate, dueTime) => {
     const task = tasks.find((t) => t.id === id);

@@ -26,9 +26,9 @@ const BUSY_RETRY_MS = 30000;
 export const canLinkExcel = () => !!desktop;
 
 const PROBLEMS = {
-  missing: "The Excel file isn't where it was. Use Find on this PC above to link it again.",
+  missing: "The Excel file isn't where it was. Use Find file above to link it again.",
   busy: 'The Excel file is open in Excel on the PC, so changes from Onedesk wait until it is closed.',
-  'not-allowed': 'Choose the Excel file again on the PC to keep it linked.',
+  'not-allowed': 'Choose the Excel file again on the PC (Find file) to keep it linked.',
 };
 
 /** Where the file a table is linked to is on this PC, or null when it isn't linked here. */

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Files, NotebookPen, Pin, Plus, Search, SearchX, X } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
+import { useNewKey } from '../hooks/useNewKey';
 import { useClock } from '../context/ClockContext';
 import { PageHeader } from '../components/layout/PageHeader';
 import { NoteEditor } from '../components/notes/NoteEditor';
@@ -71,6 +72,7 @@ export default function Notes() {
   const select = (id) => setParams(id ? { id } : {}, { replace: !id });
 
   const newNote = () => setParams({ id: newId(), new: '1' });
+  useNewKey(newNote);
 
   const clearFilters = () => {
     setQuery('');

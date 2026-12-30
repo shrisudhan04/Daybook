@@ -4,6 +4,7 @@ import {
   Check, CheckCheck, ChevronRight, Download, ListChecks, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileType, FileVideo, Presentation, Replace, FileUp, Folder, FolderInput, FolderPlus, Link2, NotebookPen, Pencil, Search, Share2, Table2, Trash2, Users, X,
 } from 'lucide-react';
 import { usePlanner } from '../../context/plannerContextObject';
+import { useNewKey } from '../../hooks/useNewKey';
 import { useToast } from '../../context/ToastContext';
 import { PageHeader } from '../layout/PageHeader';
 import { Button, IconButton } from '../ui/Button';
@@ -388,18 +389,14 @@ export function DocumentsView({ folderId, onOpen, tabs }) {
 
   // A tap shows the file in Onedesk's own viewer; other kinds open in the app for them.
   const [viewing, setViewing] = useState(null); // { doc, docs }
-  // Keys, like a file window: Backspace goes up to the folder this one is in, Ctrl+N makes a new folder here.
+  useNewKey(viewing || dialog ? null : () => setDialog('folder'));
+  // Like a file window, Backspace goes up to the folder this one is in.
   const keys = useRef(null);
-  keys.current = { busy: !!viewing || !!dialog, current, open: () => setDialog('folder'), up: () => open(current?.parentId || null) };
+  keys.current = { busy: !!viewing || !!dialog, current, up: () => open(current?.parentId || null) };
   useEffect(() => {
     const onKey = (e) => {
       const k = keys.current;
       if (e.defaultPrevented || k.busy || e.altKey) return;
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'n') {
-        e.preventDefault();
-        k.open();
-        return;
-      }
       if (e.key !== 'Backspace' || e.ctrlKey || e.metaKey || !k.current) return;
       const t = e.target;
       if (t.closest?.('input, textarea, select, [role="dialog"]') || t.isContentEditable) return;

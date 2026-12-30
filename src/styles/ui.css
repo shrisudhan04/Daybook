@@ -23,6 +23,11 @@
   font-size: var(--text-sm);
 }
 
+.btn--icon {
+  width: 36px;
+  padding: 0;
+}
+
 .btn--primary {
   background: var(--accent);
   color: var(--on-accent);

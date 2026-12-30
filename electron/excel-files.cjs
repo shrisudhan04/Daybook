@@ -103,7 +103,13 @@ function setUpExcelFiles({ app, send }) {
       properties: ['openFile'],
       filters: [{ name: 'Excel workbooks', extensions: ['xlsx', 'xlsm', 'xls'] }],
     });
-    return picked.canceled ? null : picked.filePaths[0] || null;
+    const file = picked.canceled ? null : picked.filePaths[0] || null;
+    // Chosen by hand, as in excel:pick: a table linked to it may read and write it from now on.
+    if (file && /\.xls[xm]$/i.test(file)) {
+      allowed.add(key(file));
+      keep();
+    }
+    return file;
   });
   ipcMain.handle('excel:webLink', (_event, where) => webLink(where).catch(() => null));
   ipcMain.handle('excel:exists', (_event, where) => fs.existsSync(String(where || '')));

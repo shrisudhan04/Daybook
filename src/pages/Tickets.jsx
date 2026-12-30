@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowDownWideNarrow, ArrowRight, ArrowUpNarrowWide, CalendarClock, ChevronDown, CircleCheck, Pencil, Plus, Ticket, Users } from 'lucide-react';
 import { db } from '../db/database';
 import { useClock } from '../context/ClockContext';
+import { useNewKey } from '../hooks/useNewKey';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
 import { FileViewer, viewKind } from '../components/documents/FileViewer';
@@ -178,6 +179,7 @@ export default function Tickets() {
   const [reading, setReading] = useState(false);
   const [over, setOver] = useState(false);
   const input = useRef(null);
+  useNewKey(dialog || viewing || reading ? null : () => input.current?.click());
 
   const [who, setWho] = useState(''); // '' for everyone, or one traveller's name
   const people = useMemo(() => travellersOf(tickets || []), [tickets]);

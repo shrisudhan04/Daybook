@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { db } from '../db/database';
 import { useToast } from '../context/ToastContext';
+import { useNewKey } from '../hooks/useNewKey';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Button, IconButton } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/misc';
@@ -623,6 +624,8 @@ export default function Passwords() {
       toast.error(err.message);
     }
   };
+
+  useNewKey(!vault.unlocked || editing || editingId || dialog || folderDialog ? null : () => (tab === 'ids' ? setEditingId({ folderId: here }) : setEditing({ folderId: here })));
 
   // Backspace goes up a folder, like a file window.
   const upRef = useRef(null);

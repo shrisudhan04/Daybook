@@ -1732,17 +1732,13 @@
   gap: 2px;
 }
 
-.table-kind {
-  align-self: flex-start;
-  margin-bottom: var(--space-2);
-}
-
-/* A table linked to an Excel file on the PC. */
+/* A table linked to an Excel file: its name, one status, one action and a menu. */
 .excel-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
   margin-bottom: var(--space-3);
   background: var(--accent-soft);
   border-radius: var(--radius);
@@ -1754,14 +1750,34 @@
   color: var(--accent);
 }
 
-.excel-bar__text {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
+.excel-bar__name {
+  flex: 1 1 0;
+  min-width: 7rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.excel-bar__how {
+.excel-bar__status {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.excel-bar__status.is-ok {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.excel-bar__status.is-warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.excel-bar__more-text {
+  flex-basis: 100%;
+  margin: 0 0 var(--space-1);
   color: var(--text-2);
 }
 
@@ -1771,6 +1787,127 @@
   gap: 4px;
   margin-top: 2px;
   color: var(--danger, var(--text));
+}
+
+/* Link Excel file: where the file is, then what that needs. */
+.excel-step {
+  display: grid;
+  gap: var(--space-4);
+  outline: none;
+}
+
+.excel-places {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.excel-place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.excel-place:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.excel-place__icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.excel-place__text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.excel-place__label {
+  font-weight: 550;
+}
+
+.excel-place__hint {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.excel-place__go {
+  flex: none;
+  color: var(--text-3);
+}
+
+.excel-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: decimal;
+}
+
+/* A module's "…" and + are a pair: the same square. */
+.page--module .page-header__actions .actions-menu {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.page--module .page-header__actions .actions-menu:hover {
+  background: var(--surface-2);
+}
+
+/* The ways to start in an empty module: quiet, without borders. */
+.module-empty__ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+@media (max-width: 720px) {
+  .module-empty__ways {
+    flex-direction: column;
+  }
+
+  /* Name and menu on the first line, status and button on the second. */
+  .excel-bar__name {
+    flex-basis: calc(100% - 80px);
+  }
+
+  .excel-bar__more {
+    order: 1;
+  }
+
+  .excel-bar__status {
+    order: 2;
+    margin-right: auto;
+  }
+
+  .excel-bar__action {
+    order: 3;
+  }
+
+  .excel-bar__more-text {
+    order: 4;
+  }
+}
+
+.form-back {
+  margin-right: auto;
 }
 
 .excel-pick {
@@ -3159,7 +3296,7 @@ body.has-full-view {
   overflow: hidden;
 }
 
-/* Steps for the Microsoft app ID (New table → Excel online) */
+/* Steps for the Microsoft app ID (Link Excel file → In OneDrive or SharePoint) */
 .ms-steps {
   margin-top: var(--space-2);
   font-size: 0.875rem;
@@ -3180,7 +3317,7 @@ body.has-full-view {
   font-size: 0.8125rem;
   word-break: break-all;
 }
-/* A link-looking button in a hint (New table → Excel online → the Onedesk panel) */
+/* A link-looking button in a hint (Link Excel file → the Onedesk panel) */
 .link-button {
   background: none;
   border: 0;
@@ -3539,4 +3676,52 @@ body.is-dragging-column * {
 
 .mtable thead th.is-drop-after {
   box-shadow: inset -3px 0 0 var(--accent);
+}
+
+/* A row's reminder (the bell in its text) and its status history. */
+.cell-img.cell-bell {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--accent);
+}
+
+.cell-img.cell-bell:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+.cell-img.cell-bell.is-beside {
+  top: 32px;
+}
+
+.reminder-row {
+  justify-self: start;
+  align-self: flex-start;
+}
+
+.row-log__about {
+  margin: 0 0 var(--space-3);
+  color: var(--text-2);
+}
+
+.row-log {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row-log li {
+  display: grid;
+  gap: 2px;
+}
+
+.row-log time {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.row-log__status {
+  color: var(--tone);
+  font-weight: 600;
 }

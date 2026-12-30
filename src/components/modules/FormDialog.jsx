@@ -3,8 +3,11 @@ import { useToast } from '../../context/ToastContext';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 
-/** A form in a dialog that closes once `onSave` has worked, and shows why when it hasn't. */
-export function FormDialog({ title, saveLabel, ready, size, danger = false, onSave, onClose, children }) {
+/**
+ * A form in a dialog that closes once `onSave` has worked, and shows why when it hasn't. Without a `saveLabel` there is
+ * nothing to save, only to read or choose; `onBack` goes to the step before.
+ */
+export function FormDialog({ title, saveLabel, ready, size, danger = false, onSave, onBack, onClose, children }) {
   const toast = useToast();
   const [saving, setSaving] = useState(false);
   const submit = async (e) => {
@@ -26,10 +29,17 @@ export function FormDialog({ title, saveLabel, ready, size, danger = false, onSa
       onRequestClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant={danger ? 'danger' : 'primary'} type="submit" form="module-form" disabled={!ready || saving}>
-            {saveLabel}
-          </Button>
+          {onBack && (
+            <Button className="form-back" disabled={saving} onClick={onBack}>
+              Back
+            </Button>
+          )}
+          <Button onClick={onClose}>{saveLabel || !onBack ? 'Cancel' : 'Close'}</Button>
+          {saveLabel && (
+            <Button variant={danger ? 'danger' : 'primary'} type="submit" form="module-form" disabled={!ready || saving}>
+              {saveLabel}
+            </Button>
+          )}
         </>
       }
     >

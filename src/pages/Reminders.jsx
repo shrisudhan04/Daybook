@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/database';
 import { usePlanner } from '../context/plannerContextObject';
+import { useNewKey } from '../hooks/useNewKey';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -189,6 +190,7 @@ function TripRow({ note, reminder }) {
 /** Reminders of their own, like the alarms in a clock app. Those of tasks stay with their tasks. */
 export default function Reminders() {
   const { reminders: all, loading, openReminder } = usePlanner();
+  useNewKey(() => openReminder());
   const { now, todayKey } = useClock();
   const tickets = useLiveQuery(() => db.notes.filter((n) => n.kind === 'ticket' && !n.deletedAt).toArray(), []);
   if (loading || !tickets) return <div className="page page--loading" aria-busy="true" />;

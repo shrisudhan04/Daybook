@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarClock, Copy, FileUp, History, LayoutTemplate, MessageCircleQuestion, Pin, Plus, Search, SearchX, Users, X } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
+import { useNewKey } from '../hooks/useNewKey';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -71,6 +72,8 @@ export default function Meetings() {
       toast.error(err.message);
     }
   };
+
+  useNewKey(params.get('run') ? null : newMeeting); // not in the middle of a meeting
 
   const copyQuestions = async () => {
     try {

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarClock, CheckCheck, CornerDownRight, Filter, Inbox, Plus, Search, X } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
+import { useNewKey } from '../hooks/useNewKey';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -95,6 +96,9 @@ export default function Tasks() {
     setParams(next, { replace: true });
   };
 
+  const newTask = () => openTaskEditor(null, view === 'someday' ? { dueDate: null } : {});
+  useNewKey(newTask);
+
   const moveAllToToday = async () => {
     const ids = list.map((t) => t.id);
     try {
@@ -116,7 +120,7 @@ export default function Tasks() {
         title="My Tasks"
         subtitle={VIEW_HELP[view]}
         actions={
-          <Button variant="primary" icon={Plus} onClick={() => openTaskEditor(null, view === 'someday' ? { dueDate: null } : {})}>
+          <Button variant="primary" icon={Plus} onClick={newTask}>
             New task
           </Button>
         }
