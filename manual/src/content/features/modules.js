@@ -257,23 +257,24 @@ export const MODULE_FEATURES = [
     summary: 'Format cells from the Start ribbon: fonts, colours, alignment, number formats, row colours and pictures in cells.',
     platforms: ['desktop', 'phone'],
     updated: '2026-12-30',
-    keywords: ['ribbon', 'bold', 'font colour', 'highlight', 'fill colour', 'row colour', 'currency', 'percent', 'decimals', 'format painter', 'picture', 'image', 'draw', 'arrow', 'blur', 'screenshot'],
+    keywords: ['ribbon', 'bold', 'font', 'calibri', 'arial', 'font colour', 'highlight', 'fill colour', 'row colour', 'currency', 'percent', 'decimals', 'format painter', 'picture', 'image', 'draw', 'arrow', 'blur', 'screenshot'],
     purpose: [
       'The ribbon above the table has the tabs **Start**, **Insert**, **Formulas**, **Data** and **View**. **Start** formats cells: font and size, bold, italic, underline, strikethrough, font and fill colours, alignment, borders, number formats and row colours.',
-      'While you edit a cell, these buttons format only the words you have selected.',
+      'While you edit a cell, these buttons format only the words you have selected, and they show how those words look: with red words selected, the font colour icon is red.',
     ],
     steps: {
       all: [
         { text: 'Select cells, then use the **Start** tab. Choose the active tab again (or [[Fold]]) to fold the ribbon away.', shot: 'ribbon-d' },
+        'The font list has 20 fonts, each shown in its own style, such as Arial, Calibri, Times New Roman, Roboto and a handwriting font. A font applies to whole cells.',
         'For a whole row\'s colour, select it and choose [[Row colour]].',
         'Number formats: **Number format** (General, Number, Percent, Currency, Text), [[Currency]] (AED, USD, EUR, GBP, INR) and [[Fewer decimals]] / [[More decimals]].',
         '[[Format painter]] copies a cell\'s look: choose it, then select the cells to give that look to.',
-        'Add a picture to a cell with [[Picture]] on the [[Insert]] tab, [[Insert picture…]] in the cell menu, or by pasting one. The picture icon in the cell opens it. When the row has more than two pictures, small previews open first: choose one to see it full size, and [[All pictures]] goes back.',
+        'Add a picture to a cell with [[Picture]] on the [[Insert]] tab, [[Insert picture…]] in the cell menu, or by pasting one. The picture icon in the cell opens it. When the row has two or more pictures, small previews open first: choose one to see it full size, and [[All pictures]] goes back.',
         'To mark up a picture, open it and choose [[Draw]]: an arrow, a box, a pen, text or blur, in a colour you pick. [[Save drawing]] puts it in the cell, and {{Ctrl+Z}} brings the old picture back.',
         '[[Clear formats]] removes the formatting from the selection.',
       ],
     },
-    notes: ['On a phone the ribbon starts folded; tap a tab to open it and slide the tabs sideways.', 'A picture can be up to 15 MB.'],
+    notes: ['On a phone, fonts such as Calibri and Arial show as a close match. Fonts chosen here are not carried over to Excel files.', 'On a phone the ribbon starts folded; tap a tab to open it and slide the tabs sideways.', 'A picture can be up to 15 MB.'],
     related: ['highlight-rules', 'tables-editing'],
   },
   {

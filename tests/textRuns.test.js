@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allRun, applyRun, pieces, rebaseRuns, runsOf, toggleRun, withRuns } from '../src/utils/textRuns';
+import { allRun, applyRun, pieces, rebaseRuns, runsOf, toggleRun, withRuns, lookOf } from '../src/utils/textRuns';
 
 const text = 'Done by krishna priya\n\nIf date available';
 
@@ -42,5 +42,20 @@ describe('styles on part of a cell', () => {
     expect(runsOf(row, 'c', 'abc')).toEqual([{ from: 0, to: 1, b: true }]);
     expect(runsOf(row, 'c', 'abcd')).toBeNull();
     expect(withRuns(row, 'c', 'abc', []).runs).toBeUndefined();
+  });
+});
+
+describe('what the selected words look like', () => {
+  const red = [{ from: 4, to: 10, color: 'red', b: true }];
+  it('gives a colour only when all the selected words have it', () => {
+    expect(lookOf(red, 12, 5, 9)).toEqual({ color: 'red', b: true });
+    expect(lookOf(red, 12, 2, 9)).toEqual({});
+    expect(lookOf(red, 12, 0, 3)).toEqual({});
+  });
+  it('goes by the character before the caret, and by the cell for the rest', () => {
+    expect(lookOf(red, 12, 6, 6).color).toBe('red');
+    expect(lookOf(red, 12, 4, 4)).toEqual({});
+    expect(lookOf(red, 12, 1, 2, { color: 'blue' })).toEqual({ color: 'blue' });
+    expect(lookOf([], 0, 0, 0, { fill: 'yellow' })).toEqual({ fill: 'yellow' });
   });
 });

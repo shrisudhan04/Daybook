@@ -58,6 +58,22 @@ export function allRun(spans, length, from, to, key) {
   return true;
 }
 
+/**
+ * What the characters from..to look like, on top of the cell's own style `base`: a key only when all of them share its
+ * value. With nothing selected (from === to) it is the character before the caret, which typing goes on with.
+ */
+export function lookOf(spans, length, from, to, base = {}) {
+  const chars = perChar(spans, length);
+  const some = to > from ? chars.slice(from, to) : chars.slice(Math.max(0, from - 1), Math.max(1, from));
+  const out = {};
+  for (const k of RUN_KEYS) {
+    if (k === 'link') continue;
+    const first = some.length ? some[0][k] || base[k] : base[k];
+    if (first && some.every((c) => (c[k] || base[k]) === first)) out[k] = first;
+  }
+  return out;
+}
+
 export const toggleRun = (spans, length, from, to, key) => applyRun(spans, length, from, to, { [key]: allRun(spans, length, from, to, key) ? null : true });
 
 /**

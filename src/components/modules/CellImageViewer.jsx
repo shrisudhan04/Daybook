@@ -45,11 +45,11 @@ function Thumb({ tableId, image, number, count, onOpen }) {
 }
 
 /**
- * Pictures of a table in a pop-up. More than two open as small previews; choosing one shows it large. One or two open
+ * Pictures of a table in a pop-up. Two or more open as small previews; choosing one shows it large. One opens
  * large straight away. In the large view, the arrows (or ← →) go through them. `images` may name their `column`.
  */
 export function CellImageViewer({ tableId, images, title, onRemove, onDraw, onClose }) {
-  const [index, setIndex] = useState(images.length > 2 ? null : 0); // null: the previews
+  const [index, setIndex] = useState(images.length > 1 ? null : 0); // null: the previews
   const [drawing, setDrawing] = useState(false);
   const previews = index === null;
   const at = previews ? 0 : Math.min(index, images.length - 1);
@@ -103,7 +103,7 @@ export function CellImageViewer({ tableId, images, title, onRemove, onDraw, onCl
       className="img-viewer"
       footer={
         <>
-          {images.length > 2 && (
+          {images.length > 1 && (
             <Button variant="ghost" icon={LayoutGrid} onClick={() => setIndex(null)}>
               All pictures
             </Button>

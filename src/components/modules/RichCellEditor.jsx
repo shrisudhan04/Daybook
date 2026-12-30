@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { applyRun, pieces, RUN_KEYS, toggleRun } from '../../utils/textRuns';
 import { FILL_COLORS, TEXT_COLORS } from '../../utils/cellStyle';
 import { linkedSpans, safeHref, settleLinks } from '../../utils/textLinks';
@@ -11,6 +11,21 @@ import { cx } from '../../utils/cx';
  * open editor here; with nothing selected in it, the ribbon styles whole cells as before.
  */
 export const richEditing = { current: null };
+
+/** Where the selection is in the cell being typed in, with its styles: { spans, length, from, to }, or null. */
+let selected = null;
+const watchers = new Set();
+const tell = (next) => {
+  if (JSON.stringify(next) === JSON.stringify(selected)) return;
+  selected = next;
+  watchers.forEach((w) => w());
+};
+const watch = (w) => {
+  watchers.add(w);
+  return () => watchers.delete(w);
+};
+/** The selected words of the open editor, for the ribbon to show their colours. */
+export const useSelectedText = () => useSyncExternalStore(watch, () => selected);
 
 /** The CSS of a styled piece of text. */
 export function runCss(style) {
@@ -218,6 +233,7 @@ export function RichCellEditor({ value, spans, label, className, cell, at, onSav
   const finish = (save, enter = false) => {
     if (done.current) return;
     done.current = true;
+    tell(null);
     richEditing.current = null;
     if (save) {
       const { text, spans: next } = sync();
@@ -244,6 +260,8 @@ export function RichCellEditor({ value, spans, label, className, cell, at, onSav
       const a = offsetOf(el, r.startContainer, r.startOffset);
       const b = offsetOf(el, r.endContainer, r.endOffset);
       range.current = { from: Math.min(a, b), to: Math.max(a, b) };
+      const { text, spans: now } = read(el);
+      tell({ spans: now, length: text.length, ...range.current });
     };
     // Styling the selection, for the ribbon (and Ctrl+B/I/U).
     const style = (change) => {
@@ -252,6 +270,7 @@ export function RichCellEditor({ value, spans, label, className, cell, at, onSav
       const { text, spans: now } = read(el);
       render(text, change(now, text.length, sel.from, sel.to), sel);
       el.focus();
+      remember();
       return true;
     };
     richEditing.current = {
@@ -276,12 +295,16 @@ export function RichCellEditor({ value, spans, label, className, cell, at, onSav
       if (el.contains(e.target) || e.target.closest?.('.ribbon, [data-popup], .popup')) return;
       finish(true);
     };
+    remember();
     document.addEventListener('selectionchange', remember);
     document.addEventListener('pointerdown', outside, true);
     return () => {
       document.removeEventListener('selectionchange', remember);
       document.removeEventListener('pointerdown', outside, true);
-      if (richEditing.current?.hasRange && !done.current) richEditing.current = null;
+      if (richEditing.current?.hasRange && !done.current) {
+        richEditing.current = null;
+        tell(null);
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

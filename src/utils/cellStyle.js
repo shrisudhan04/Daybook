@@ -30,11 +30,51 @@ export const FILL_COLORS = {
 };
 export const FONTS = {
   '': 'Onest (Onedesk)',
+  arial: 'Arial',
+  calibri: 'Calibri',
+  comic: 'Comic Sans',
+  courier: 'Courier New',
+  georgia: 'Georgia',
+  handwriting: 'Handwriting',
+  inter: 'Inter',
+  code: 'JetBrains Mono',
+  lato: 'Lato',
+  merriweather: 'Merriweather',
+  montserrat: 'Montserrat',
+  nunito: 'Nunito',
+  opensans: 'Open Sans',
+  poppins: 'Poppins',
+  roboto: 'Roboto',
+  times: 'Times New Roman',
   serif: 'Serif',
   mono: 'Monospace',
   system: 'System',
 };
-const FONT_FAMILY = { serif: 'var(--font-display, Georgia, serif)', mono: 'ui-monospace, Consolas, monospace', system: 'system-ui, sans-serif' };
+/**
+ * The fonts behind the names. Those that come with Windows and can't be shipped have a free twin of the same widths
+ * after them (Carlito for Calibri, say), which comes with Onedesk (styles/tableFonts.css) for phones.
+ */
+export const FONT_FAMILY = {
+  arial: 'Arial, Arimo, sans-serif',
+  calibri: 'Calibri, Carlito, sans-serif',
+  comic: "'Comic Sans MS', 'Comic Neue', cursive",
+  courier: "'Courier New', Cousine, monospace",
+  georgia: 'Georgia, Gelasio, serif',
+  handwriting: 'Caveat, cursive',
+  inter: 'Inter, sans-serif',
+  code: "'JetBrains Mono', monospace",
+  lato: 'Lato, sans-serif',
+  merriweather: 'Merriweather, serif',
+  montserrat: 'Montserrat, sans-serif',
+  nunito: 'Nunito, sans-serif',
+  opensans: "'Open Sans', sans-serif",
+  poppins: 'Poppins, sans-serif',
+  roboto: 'Roboto, sans-serif',
+  times: "'Times New Roman', Tinos, serif",
+  serif: 'var(--font-display, Georgia, serif)',
+  mono: 'ui-monospace, Consolas, monospace',
+  system: 'system-ui, sans-serif',
+};
 export const SIZES = [10, 11, 12, 13, 14, 16, 18, 20, 24, 28];
 export const DEFAULT_SIZE = 13;
 export const FORMATS = { '': 'General', number: 'Number', percent: 'Percent', currency: 'Currency', text: 'Text' };

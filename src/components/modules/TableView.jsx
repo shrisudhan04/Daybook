@@ -1124,9 +1124,9 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
       {viewing && (() => {
         const row = table.rows.find((x) => x.id === viewing.rowId);
         const column = table.columns.find((x) => x.id === viewing.colId);
-        // More than two in the row: all of them, the ones of the chosen cell first.
+        // Two or more in the row: all of them, the ones of the chosen cell first.
         const byColumn = [column, ...table.columns.filter((x) => x !== column)].flatMap((x) => (row?.images?.[x?.id] || []).map((image) => ({ ...image, colId: x.id, column: x.name })));
-        const across = byColumn.length > 2 && new Set(byColumn.map((x) => x.colId)).size > 1;
+        const across = byColumn.length > 1 && new Set(byColumn.map((x) => x.colId)).size > 1;
         const images = across ? byColumn : byColumn.filter((x) => x.colId === viewing.colId).map((x) => ({ ...x, column: null }));
         return (
           <CellImageViewer

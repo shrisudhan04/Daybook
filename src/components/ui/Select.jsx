@@ -22,15 +22,15 @@ function Options({ id, options, value, active, onActive, onPick }) {
       onClick={() => !o.disabled && onPick(o)}
     >
       {o.dot && <span className={cx('status-dot', `status--${o.dot}`)} aria-hidden />}
-      <span className="option__label">{o.label}</span>
+      <span className="option__label" style={o.font ? { fontFamily: o.font } : undefined}>{o.label}</span>
       {o.value === value && <Check size={14} aria-hidden />}
     </div>
   ));
 }
 
 /**
- * A dropdown in Onedesk's own style. `options` are { value, label, disabled, dot }, where `dot`
- * is the colour of a status; `onChange` gets the value. With `placeholder`, it can show a prompt while nothing is chosen.
+ * A dropdown in Onedesk's own style. `options` are { value, label, disabled, dot, font }, where `dot`
+ * is the colour of a status and `font` the font the label shows in; `onChange` gets the value. With `placeholder`, it can show a prompt while nothing is chosen.
  */
 export function Select({ value, options, onChange, placeholder = '', className, disabled, ...rest }) {
   const id = useId();
@@ -100,7 +100,7 @@ export function Select({ value, options, onChange, placeholder = '', className, 
         }}
       >
         {options[selected]?.dot && <span className={cx('status-dot', `status--${options[selected].dot}`)} aria-hidden />}
-        <span className="select__value">{options[selected]?.label ?? placeholder}</span>
+        <span className="select__value" style={options[selected]?.font ? { fontFamily: options[selected].font } : undefined}>{options[selected]?.label ?? placeholder}</span>
       </button>
       {open && (
         <Popup anchor={ref} matchWidth onClose={() => setOpen(false)} onKey={onKey} className="popup--list" role="listbox" id={`${id}-list`}>

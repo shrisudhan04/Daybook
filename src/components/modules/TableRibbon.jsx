@@ -11,7 +11,7 @@ import { Popup } from '../ui/Popup';
 import { Select } from '../ui/Select';
 import { cx } from '../../utils/cx';
 import {
-  allHave, clearStyles, CURRENCIES, decimalsOf, DEFAULT_SIZE, FILL_COLORS, fillRows, FONTS, FORMATS, SIZES, styleCells, styleOf, TEXT_COLORS,
+  allHave, clearStyles, CURRENCIES, decimalsOf, DEFAULT_SIZE, FILL_COLORS, fillRows, FONT_FAMILY, FONTS, FORMATS, SIZES, styleCells, styleOf, TEXT_COLORS,
 } from '../../utils/cellStyle';
 import { addColumns, addRows } from '../../utils/tableEdits';
 import { isSection, liveRows } from '../../utils/tables';
@@ -19,8 +19,8 @@ import { cellName, columnLetter, FUNCTION_HELP, isFormula, valueOfText } from '.
 import { newRule, RULE_OPS, withRules } from '../../utils/highlightRules';
 import { formulaInput, formulaPick } from './formulaInput';
 import { ManageRules, RULE_MENU, RuleDialog } from './HighlightRules';
-import { richEditing } from './RichCellEditor';
-import { RUN_KEYS } from '../../utils/textRuns';
+import { richEditing, useSelectedText } from './RichCellEditor';
+import { lookOf, RUN_KEYS, runsOf } from '../../utils/textRuns';
 
 const PHONE = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches;
 
@@ -100,7 +100,8 @@ const Stack = ({ children }) => <div className="rb-stack">{children}</div>;
 const Line = ({ children }) => <div className="rb-line">{children}</div>;
 
 /** A tool that opens a palette of colours; the bar under its icon shows the colour of the active cell. */
-function ColorTool({ icon: Icon, label, colors, value, disabled, onPick, tile, tone }) {
+/** `tint` colours the icon itself too, for colours strong enough to read. */
+function ColorTool({ icon: Icon, label, colors, value, disabled, onPick, tile, tone, tint }) {
   const ref = useRef(null);
   const [open, setOpen] = useState(false);
   const swatch = value ? colors[value] : null;
@@ -110,7 +111,7 @@ function ColorTool({ icon: Icon, label, colors, value, disabled, onPick, tile, t
         <Tile btnRef={ref} icon={Icon} label={label} tone={tone} disabled={disabled} onClick={() => setOpen(!open)} />
       ) : (
         <button ref={ref} type="button" className="rb-tool rb-tool--color" title={label} aria-label={label} disabled={disabled} onMouseDown={keep} onClick={() => setOpen(!open)}>
-          <Icon size={16} aria-hidden />
+          <Icon size={16} aria-hidden style={tint && swatch ? { color: swatch } : undefined} />
           <span className={cx('rb-swatch', !swatch && 'is-none')} style={{ background: swatch || 'var(--text-3)' }} />
         </button>
       )}
@@ -429,6 +430,11 @@ export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, f
   const style = activeRow && activeCol ? styleOf(activeRow, activeCol.id) : {};
   const text = activeRow && activeCol && !isSection(activeRow) ? String(activeRow.cells[activeCol.id] ?? '') : '';
   const has = (key, value = true) => !!sel && allHave(table, sel, key, value);
+  // What the buttons show: the words selected in the open cell, or all the text of the selected cell.
+  const words = useSelectedText();
+  const shows = words ? lookOf(words.spans, words.length, words.from, words.to, style) : lookOf(activeRow && activeCol ? runsOf(activeRow, activeCol.id, text) || [] : [], text.length, 0, text.length, style);
+  const noText = none && !(words && words.to > words.from); // selected words can be styled whatever the table has selected
+  const isOn = (key) => (words ? !!shows[key] : has(key) || !!shows[key]);
 
   // While a cell is being typed in with part of its text selected, these style only that part.
   const runOnly = (keys) => keys.every((k) => RUN_KEYS.includes(k)) && richEditing.current?.hasRange();
@@ -558,7 +564,7 @@ export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, f
                       className="rb-select rb-select--font"
                       aria-label="Font"
                       value={style.font || ''}
-                      options={Object.entries(FONTS).map(([value, label]) => ({ value, label }))}
+                      options={Object.entries(FONTS).map(([value, label]) => ({ value, label, font: FONT_FAMILY[value] }))}
                       onChange={(v) => {
                         set({ font: v || null });
                         pick.focusGrid();
@@ -578,12 +584,12 @@ export function TableRibbon({ entry, pick, rows, look, onLook, sorted, onSort, f
                     />
                   </Line>
                   <Line>
-                    <Tool icon={Bold} label="Bold (Ctrl+B)" on={has('b')} disabled={none} onClick={() => toggle('b')} />
-                    <Tool icon={Italic} label="Italic (Ctrl+I)" on={has('i')} disabled={none} onClick={() => toggle('i')} />
-                    <Tool icon={Underline} label="Underline (Ctrl+U)" on={has('u')} disabled={none} onClick={() => toggle('u')} />
-                    <Tool icon={Strikethrough} label="Strikethrough" on={has('s')} disabled={none} onClick={() => toggle('s')} />
-                    <ColorTool icon={Baseline} label="Font colour" colors={TEXT_COLORS} value={style.color} disabled={none} onPick={(v) => set({ color: v })} />
-                    <ColorTool icon={PaintBucket} label="Highlight (fill colour)" colors={FILL_COLORS} value={style.fill} disabled={none} onPick={(v) => set({ fill: v })} />
+                    <Tool icon={Bold} label="Bold (Ctrl+B)" on={isOn('b')} disabled={noText} onClick={() => toggle('b')} />
+                    <Tool icon={Italic} label="Italic (Ctrl+I)" on={isOn('i')} disabled={noText} onClick={() => toggle('i')} />
+                    <Tool icon={Underline} label="Underline (Ctrl+U)" on={isOn('u')} disabled={noText} onClick={() => toggle('u')} />
+                    <Tool icon={Strikethrough} label="Strikethrough" on={isOn('s')} disabled={noText} onClick={() => toggle('s')} />
+                    <ColorTool icon={Baseline} label="Font colour" colors={TEXT_COLORS} tint value={shows.color} disabled={noText} onPick={(v) => set({ color: v })} />
+                    <ColorTool icon={PaintBucket} label="Highlight (fill colour)" colors={FILL_COLORS} value={shows.fill} disabled={noText} onPick={(v) => set({ fill: v })} />
                   </Line>
                 </Stack>
               </Group>
