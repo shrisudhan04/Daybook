@@ -7,8 +7,8 @@ import { useClock } from '../../context/ClockContext';
 import { useToast } from '../../context/ToastContext';
 import { saveReminder, validateReminder } from '../../services/reminderService';
 import { restoreTask, softDeleteTask } from '../../services/taskService';
-import { addDaysKey, formatTime, isDayKey, isTimeString, relativeDayInline, toLocalInput } from '../../utils/date';
-import { dayFor, firstRing, REPEAT_OPTIONS, repeats, ringsAt, timeUntil, WEEKDAYS } from '../../utils/reminders';
+import { addDaysKey, isDayKey, isTimeString, relativeDayInline, toDayKey, toLocalInput } from '../../utils/date';
+import { BEFORE_CHOICES, BEFORE_UNITS, dayFor, firstRing, leadMinutes, REPEAT_OPTIONS, repeats, ringsAt, splitLead, timeUntil, WEEKDAYS } from '../../utils/reminders';
 import { isOpen } from '../../utils/taskLogic';
 import { cx } from '../../utils/cx';
 import { LIMITS } from '../../utils/validation';
@@ -30,9 +30,9 @@ const QUICK = [
   { label: 'Tomorrow 9:00 AM', when: (todayKey) => ({ dueDate: addDaysKey(todayKey, 1), dueTime: '09:00' }) },
 ];
 
-/** The day to start from when changing one: a monthly one keeps the day it was set for, and one that has rung starts anew. */
+/** The day to start from when changing one: a monthly or yearly one keeps the day it was set for, and one that has rung starts anew. */
 function startDay(row) {
-  if (row.recurrence === 'monthly') return row.repeatFrom || row.dueDate;
+  if (row.recurrence === 'monthly' || row.recurrence === 'yearly') return row.repeatFrom || row.dueDate;
   return isOpen(row) || repeats(row) ? row.dueDate : dayFor(row.dueTime);
 }
 
@@ -74,6 +74,24 @@ export function DayPicker({ days, onChange, error }) {
   );
 }
 
+/** How long before its time to be reminded, in your own number of minutes, hours, days or weeks. */
+function OwnBefore({ minutes, onChange, error }) {
+  const [own, setOwn] = useState(() => {
+    const { count, unit } = splitLead(minutes || 15);
+    return { count: String(count), unit };
+  });
+  const change = (patch) => {
+    const next = { ...own, ...patch };
+    setOwn(next);
+    onChange(next.count.trim() ? Number(next.count) * Number(next.unit) : NaN);
+  };
+  return (
+    <Field label="How long before" error={error} addon={<Select value={own.unit} onChange={(unit) => change({ unit })} options={BEFORE_UNITS} aria-label="Minutes, hours, days or weeks" />}>
+      <input className="input" type="number" inputMode="numeric" min={1} step={1} value={own.count} onChange={(e) => change({ count: e.target.value })} />
+    </Field>
+  );
+}
+
 /** Sets a reminder, or changes one. A new one can `start` with values and keep `extra` (the table row it is about). */
 export function ReminderEditor({ reminder, start, extra, onClose }) {
   const navigate = useNavigate();
@@ -82,11 +100,12 @@ export function ReminderEditor({ reminder, start, extra, onClose }) {
   const toast = useToast();
   const [draft, setDraft] = useState(() =>
     reminder
-      ? { title: reminder.title, dueDate: startDay(reminder), dueTime: reminder.dueTime, recurrence: reminder.recurrence, repeatDays: reminder.repeatDays || [], alarm: !!reminder.reminder?.alarm }
-      : { title: '', ...inMinutes(60), recurrence: 'none', repeatDays: [], alarm: !start, ...start },
+      ? { title: reminder.title, dueDate: startDay(reminder), dueTime: reminder.dueTime, recurrence: reminder.recurrence, repeatDays: reminder.repeatDays || [], alarm: !!reminder.reminder?.alarm, offsetMin: leadMinutes(reminder) }
+      : { title: '', ...inMinutes(60), recurrence: 'none', repeatDays: [], alarm: !start, offsetMin: 0, ...start },
   );
   // Until you pick a day, it follows the time, like a phone's alarm clock: today, or tomorrow once the time has passed.
   const [dayPicked, setDayPicked] = useState(reminder ? isOpen(reminder) : !!start);
+  const [ownBefore, setOwnBefore] = useState(() => !BEFORE_CHOICES.some((c) => c.value === String(draft.offsetMin)));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const set = (patch) => {
@@ -94,7 +113,7 @@ export function ReminderEditor({ reminder, start, extra, onClose }) {
     setErrors({});
   };
 
-  const complete = isDayKey(draft.dueDate) && isTimeString(draft.dueTime);
+  const complete = isDayKey(draft.dueDate) && isTimeString(draft.dueTime) && Number.isInteger(draft.offsetMin);
   const day = complete && firstRing(draft, now);
   const at = day && ringsAt({ ...draft, dueDate: day });
 
@@ -160,7 +179,10 @@ export function ReminderEditor({ reminder, start, extra, onClose }) {
         </Field>
         <div className="reminder-quick">
           {QUICK.map((q) => (
-            <Button key={q.label} size="sm" onClick={() => set(q.when(todayKey))}>
+            <Button key={q.label} size="sm" onClick={() => {
+                set({ ...q.when(todayKey), offsetMin: 0 });
+                setOwnBefore(false);
+              }}>
               {q.label}
             </Button>
           ))}
@@ -178,6 +200,17 @@ export function ReminderEditor({ reminder, start, extra, onClose }) {
           <Field label="Repeat">
             <Select value={draft.recurrence} onChange={(recurrence) => set({ recurrence, ...(recurrence === 'days' && !draft.repeatDays.length ? { repeatDays: WEEKDAYS } : {}) })} options={REPEAT_OPTIONS} />
           </Field>
+          <Field label="Remind me" error={!ownBefore && errors.offsetMin}>
+            <Select
+              value={ownBefore ? 'own' : String(draft.offsetMin)}
+              onChange={(value) => {
+                setOwnBefore(value === 'own');
+                set({ offsetMin: value === 'own' ? draft.offsetMin || 15 : Number(value) });
+              }}
+              options={BEFORE_CHOICES}
+            />
+          </Field>
+          {ownBefore && <OwnBefore minutes={draft.offsetMin} onChange={(offsetMin) => set({ offsetMin })} error={errors.offsetMin} />}
         </div>
         {draft.recurrence === 'days' && <DayPicker days={draft.repeatDays} onChange={(repeatDays) => set({ repeatDays })} error={errors.repeatDays} />}
         {table && (
@@ -189,7 +222,7 @@ export function ReminderEditor({ reminder, start, extra, onClose }) {
         {at && (
           <p className="reminder-preview">
             <BellRing size={14} aria-hidden />
-            {draft.alarm ? 'The alarm will ring' : "You'll be reminded"} {relativeDayInline(day, todayKey)} at {formatTime(draft.dueTime)}, in {timeUntil(at, now)}.
+            {draft.alarm ? 'The alarm will ring' : "You'll be reminded"} {relativeDayInline(toDayKey(at), todayKey)} at {format(at, 'h:mm a')}, in {timeUntil(at, now)}.
           </p>
         )}
       </form>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlarmClock, AlarmClockOff, Bell, BellOff, BellRing, Plus, Route, Trash2 } from 'lucide-react';
+import { AlarmClock, AlarmClockOff, Bell, BellOff, BellRing, CalendarSync, Plus, Route, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/database';
@@ -11,13 +11,15 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { AlarmNotice } from '../components/reminders/AlarmNotice';
 import { ReminderButtons } from '../components/reminders/ReminderActions';
 import { deleteReminder } from '../components/reminders/ReminderEditor';
+import { RENEWAL_ICONS, RenewalDialog, deleteRenewalWithUndo } from '../components/reminders/RenewalDialog';
 import { Button, IconButton } from '../components/ui/Button';
 import { EmptyState, Panel } from '../components/ui/misc';
 import { setReminderOn } from '../services/reminderService';
 import { formatMoment, formatTime, relativeDay, relativeDayInline, toDayKey } from '../utils/date';
-import { repeatLabel, repeats, ringsAt, timeUntil } from '../utils/reminders';
+import { leadLabel, leadMinutes, repeatLabel, repeats, ringsAt, timeUntil } from '../utils/reminders';
 import { isOpen, nextReminderAt } from '../utils/taskLogic';
 import { cx } from '../utils/cx';
+import { daysLeft, leftLabel, leftTone, renewalKind, renewalTitle, shortDate } from '../utils/renewals';
 import { remindAt, tripOver } from '../utils/tickets';
 import { deleteTicketReminder, undoTicketReminderDelete } from '../services/ticketService';
 
@@ -97,6 +99,7 @@ function ReminderRow({ row }) {
   let when = 'Off';
   if (ringing) when = `Went off ${formatMoment(at, todayKey)}`;
   else if (on) when = row.reminder.snoozedUntil ? `Snoozed until ${formatMoment(at, todayKey)}` : `${relativeDay(toDayKey(at), todayKey)}, in ${timeUntil(at, now)}`;
+  if (leadMinutes(row)) when = on && !ringing ? `${relativeDay(row.dueDate, todayKey)} · reminder ${formatMoment(at, todayKey)}` : `${when} · ${leadLabel(leadMinutes(row))} before`;
   if (repeats(row)) when += ` · ${repeatLabel(row)}`;
 
   return (
@@ -187,27 +190,66 @@ function TripRow({ note, reminder }) {
   );
 }
 
+/** Something that expires: its date, what it is, the next reminder, and how long is left. */
+function RenewalRow({ note, next, onOpen }) {
+  const { now, todayKey } = useClock();
+  const toast = useToast();
+  const hold = useHoldToShow();
+  const r = note.renewal;
+  const left = daysLeft(r, todayKey);
+  const Icon = RENEWAL_ICONS[r.kind] || RENEWAL_ICONS.other;
+  const at = next && nextReminderAt(next);
+  return (
+    <li className={cx('alarm-row', hold.shown && 'is-holding')} {...hold.rowProps}>
+      <button type="button" className="alarm-row__open" onClick={onOpen}>
+        <span className={cx('renewal-icon', `status--${renewalKind(r.kind).tone}`)} aria-hidden>
+          <Icon size={18} />
+        </span>
+        <span className="alarm-row__text">
+          <span className="alarm-row__title">{renewalTitle(r)}</span>
+          <span className="alarm-row__when">
+            {[r.name && renewalKind(r.kind).label, shortDate(r.date), at && (at <= now ? 'reminder went off' : `reminder ${relativeDayInline(toDayKey(at), todayKey)}`)].filter(Boolean).join(' · ')}
+          </span>
+        </span>
+      </button>
+      <span className={cx('renewal-left', `status--${leftTone(left)}`)}>{leftLabel(left)}</span>
+      {hold.shown && <IconButton icon={Trash2} label={`Delete "${renewalTitle(r)}"`} tone="danger" className="alarm-row__delete" onClick={() => deleteRenewalWithUndo(note, toast)} />}
+    </li>
+  );
+}
+
 /** Reminders of their own, like the alarms in a clock app. Those of tasks stay with their tasks. */
 export default function Reminders() {
   const { reminders: all, loading, openReminder } = usePlanner();
   useNewKey(() => openReminder());
   const { now, todayKey } = useClock();
   const tickets = useLiveQuery(() => db.notes.filter((n) => n.kind === 'ticket' && !n.deletedAt).toArray(), []);
-  if (loading || !tickets) return <div className="page page--loading" aria-busy="true" />;
+  const renewals = useLiveQuery(() => db.notes.filter((n) => n.kind === 'renewal' && !n.deletedAt).toArray(), []);
+  const [renewal, setRenewal] = useState(null); // 'new', or the renewal being changed
+  if (loading || !tickets || !renewals) return <div className="page page--loading" aria-busy="true" />;
 
   // Tickets show under Trips, with the switch of their reminder; their reminders aren't listed again below.
   const trips = tickets
     .filter((n) => n.ticket?.date && !tripOver(n.ticket, now))
     .sort((a, b) => `${a.ticket.date}T${a.ticket.time}`.localeCompare(`${b.ticket.date}T${b.ticket.time}`));
   const ofTicket = new Set(tickets.map((n) => n.reminderId).filter(Boolean));
-  const reminders = all.filter((r) => !ofTicket.has(r.id));
+  // A renewal's reminders show with it, not again below.
+  const reminders = all.filter((r) => !ofTicket.has(r.id) && !r.renewal);
+  const expiring = renewals.filter((n) => n.renewal?.date).sort((a, b) => a.renewal.date.localeCompare(b.renewal.date));
+  const nextOf = (id) => all.filter((r) => r.renewal === id && isOpen(r)).sort((a, b) => nextReminderAt(a) - nextReminderAt(b))[0];
+  const any = reminders.length > 0 || trips.length > 0 || expiring.length > 0;
   const on = reminders.filter(isOpen).sort((a, b) => nextReminderAt(a) - nextReminderAt(b));
   const off = reminders.filter((r) => !isOpen(r)).sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
   const next = on.find((r) => nextReminderAt(r) > now);
   const add = (
-    <Button variant="primary" icon={Plus} onClick={() => openReminder()}>
-      New reminder
-    </Button>
+    <>
+      <Button icon={CalendarSync} onClick={() => setRenewal('new')}>
+        New renewal
+      </Button>
+      <Button variant="primary" icon={Plus} onClick={() => openReminder()}>
+        New reminder
+      </Button>
+    </>
   );
   const list = (rows) => (
     <ul className="alarm-list">
@@ -222,7 +264,7 @@ export default function Reminders() {
       <PageHeader
         title="Reminders"
         subtitle={next ? `Next one in ${timeUntil(nextReminderAt(next), now)}` : 'Set an alarm for anything you want to remember'}
-        actions={(reminders.length > 0 || trips.length > 0) && add}
+        actions={any && add}
       />
       <div className="reminders">
         <AlarmNotice />
@@ -235,8 +277,17 @@ export default function Reminders() {
             </ul>
           </Panel>
         )}
-        {!reminders.length && !trips.length && (
-          <EmptyState icon={AlarmClock} title="No reminders yet" action={add}>
+        {expiring.length > 0 && (
+          <Panel id="reminders-renewals" title="Renewals" icon={CalendarSync} tone={3}>
+            <ul className="alarm-list">
+              {expiring.map((n) => (
+                <RenewalRow key={n.id} note={n} next={nextOf(n.id)} onOpen={() => setRenewal(n)} />
+              ))}
+            </ul>
+          </Panel>
+        )}
+        {!any && (
+          <EmptyState icon={AlarmClock} title="No reminders yet" action={<div className="empty__actions">{add}</div>}>
             Pick a time and Onedesk rings like an alarm clock.
           </EmptyState>
         )}
@@ -251,6 +302,7 @@ export default function Reminders() {
           </Panel>
         )}
       </div>
+      {renewal && <RenewalDialog item={renewal === 'new' ? null : renewal} onClose={() => setRenewal(null)} />}
     </div>
   );
 }

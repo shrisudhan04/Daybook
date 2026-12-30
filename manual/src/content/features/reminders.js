@@ -5,11 +5,11 @@ export const REMINDERS = [
     title: 'Set a reminder or alarm',
     summary: 'Reminders for anything, once or repeating, that ring like an alarm clock or show as a notification.',
     platforms: ['desktop', 'phone'],
-    updated: '2026-12-17',
+    updated: '2026-12-30',
     video: 'v-reminders',
-    keywords: ['new reminder', 'alarm', 'repeat', 'every day', 'select days', 'medicine', 'wake up'],
+    keywords: ['new reminder', 'alarm', 'repeat', 'every day', 'every year', 'birthday', 'select days', 'medicine', 'wake up'],
     purpose: [
-      'Reminders on the Reminders page are on their own, not part of a task. Each one has a switch to turn it on and off, and can repeat every day, on chosen days, every week or every month.',
+      'Reminders on the Reminders page are on their own, not part of a task. Each one has a switch to turn it on and off, and can repeat every day, on chosen days, every week, every month or every year.',
       'With [[Ring as an alarm]] on, the Android and Windows apps ring until you stop or snooze it.',
     ],
     steps: {
@@ -17,7 +17,8 @@ export const REMINDERS = [
         { text: 'Open [[Reminders]] ({{R}}) and choose [[New reminder]].', shot: 'reminder-new-d' },
         'Type what to remind you of in **Remind me to**, for example "Take the medicine".',
         'Use [[In 10 minutes]], [[In 30 minutes]], [[In 1 hour]] or [[Tomorrow 9:00 AM]], or pick a **Time** and **Date**.',
-        'Choose **Repeat**: Once, Every day, Select days (then tick the **Days**), Every week or Every month.',
+        'Choose **Repeat**: Once, Every day, Select days (then tick the **Days**), Every week, Every month or Every year.',
+        'In **Remind me**, choose [[At the time]] or how long before it to be reminded: 5 minutes to 1 week, or [[Choose how long]] for your own number of minutes, hours, days or weeks.',
         'Leave [[Ring as an alarm]] on for an alarm, or switch it off for a quiet notification.',
         'Choose [[Set reminder]]. The message says how long until it rings.',
       ],
@@ -26,7 +27,7 @@ export const REMINDERS = [
       {
         heading: 'On the Reminders page',
         list: [
-          'Reminders are listed under **On** (soonest first) and **Off**. Upcoming trips from your tickets are under **Trips**.',
+          'Reminders are listed under **On** (soonest first) and **Off**. Upcoming trips from your tickets are under **Trips**, and things that expire under **Renewals**.',
           'Flip a reminder\'s switch to turn it on or off; choose it to edit it.',
           'To delete one, right-click it (hold it on a phone) and choose the bin. The message has [[Undo]].',
         ],
@@ -45,7 +46,37 @@ export const REMINDERS = [
         fix: ['Tick at least one day under **Days**, or choose another **Repeat**.'],
       },
     ],
-    related: ['reminder-buttons', 'task-reminders', 'notifications-settings', 'android-alarms', 'windows-cards'],
+    related: ['renewals', 'calendar-reminders', 'reminder-buttons', 'task-reminders', 'notifications-settings', 'android-alarms', 'windows-cards'],
+  },
+  {
+    id: 'renewals',
+    module: 'reminders',
+    title: 'Renewals: passports, visas, insurance and subscriptions',
+    summary: 'One list of everything that expires, with reminders 60, 30 and 7 days before.',
+    platforms: ['desktop', 'phone'],
+    updated: '2026-12-30',
+    keywords: ['renewal', 'expiry', 'expires', 'passport', 'visa', 'insurance', 'subscription', 'licence', '60 days'],
+    purpose: ['Renewals keeps the dates your documents and subscriptions run out in one list on the Reminders page, the soonest first, and reminds you in good time.'],
+    steps: {
+      all: [
+        'Open [[Reminders]] ({{R}}) and choose [[New renewal]].',
+        'Choose **What** it is and the date in **Expires on** (**Renews on** for a subscription). Add a **Name** to tell two apart, for example "Car insurance".',
+        'Under **Remind me**, keep [[60 days before]], [[30 days before]] and [[7 days before]], or switch off the ones you don\'t need. For another day, type its number in **Other days before** and choose [[Add]]. **Time** is when the reminders come; the line below says the exact days.',
+        'Choose [[Save renewal]].',
+        'Once you have renewed it, choose it in the list and change the date. Its reminders are set again.',
+      ],
+    },
+    extra: [
+      {
+        heading: 'Good to know',
+        list: [
+          'The badge shows how long is left: green, blue in the last 60 days, amber in the last 30, and red in the last 7 and once expired.',
+          'The reminders come as notifications, at 9:00 AM unless you change the time, and show in the Calendar. Choosing one opens the renewal.',
+          'To delete one, right-click it (hold it on a phone) and choose the bin. Its reminders go with it, and [[Undo]] brings both back.',
+        ],
+      },
+    ],
+    related: ['reminders-page', 'reminder-buttons', 'calendar-views'],
   },
   {
     id: 'task-reminders',

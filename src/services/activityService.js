@@ -40,6 +40,10 @@ export const ACTIVITY_LABELS = {
   ticket_updated: 'Edited ticket',
   ticket_deleted: 'Moved ticket to trash',
   ticket_restored: 'Restored ticket',
+  renewal_created: 'Added renewal',
+  renewal_updated: 'Edited renewal',
+  renewal_deleted: 'Moved renewal to trash',
+  renewal_restored: 'Restored renewal',
 };
 
 /** Appends to the history log. Call inside a transaction that includes db.activity. */

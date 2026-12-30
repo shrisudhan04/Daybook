@@ -175,3 +175,42 @@
 .alarm-row.is-holding { background: var(--surface-2); border-radius: var(--radius); }
 .alarm-row__delete { animation: alarm-delete-in 140ms var(--ease, ease-out); }
 @keyframes alarm-delete-in { from { opacity: 0; transform: scale(0.8); } }
+
+/* Renewals: things that expire, with how long is left as a badge. */
+.renewal-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--tone);
+}
+.alarm-row__open:has(.renewal-icon) {
+  gap: var(--space-3);
+}
+.renewal-left {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--tone);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.renewal-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.renewal-days {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}

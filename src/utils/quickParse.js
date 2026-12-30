@@ -16,6 +16,7 @@ const RECURRENCE = {
   daily: 'daily', 'every day': 'daily',
   weekly: 'weekly', 'every week': 'weekly',
   monthly: 'monthly', 'every month': 'monthly',
+  yearly: 'yearly', 'every year': 'yearly',
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -32,7 +33,7 @@ function weekdayKey(todayKey, weekday) {
  * Dates: today, tomorrow (tmr), weekday names (abbreviations need "on " or "@"), yyyy-mm-dd.
  * Times: 3pm, 3:30pm, 15:00, optionally after "at".
  * Priority: !high !medium !low (or !h !m !l, !1 !2 !3). Category: #name of an existing category.
- * Repeat: daily, weekly, monthly, every day/week/month.
+ * Repeat: daily, weekly, monthly, yearly, every day/week/month/year.
  */
 export function parseQuickTask(input, { todayKey, categories = [] }) {
   const result = { title: '', dueDate: null, dueTime: null, priority: null, category: null, recurrence: null };
@@ -50,7 +51,7 @@ export function parseQuickTask(input, { todayKey, categories = [] }) {
     return ' ';
   });
 
-  text = text.replace(/\s(every\s+day|every\s+week|every\s+month|daily|weekly|monthly)(?=\s)/i, (_, r) => {
+  text = text.replace(/\s(every\s+day|every\s+week|every\s+month|every\s+year|daily|weekly|monthly|yearly)(?=\s)/i, (_, r) => {
     result.recurrence = RECURRENCE[r.toLowerCase().replace(/\s+/, ' ')];
     return ' ';
   });

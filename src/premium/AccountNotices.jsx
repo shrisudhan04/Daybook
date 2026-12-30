@@ -58,7 +58,7 @@ export function AnnouncementBar() {
               </>
             )}
           </p>
-          <button type="button" className="announce__close" aria-label="Close this announcement" onClick={() => close(a.id)}>
+          <button type="button" className="announce__close close-x" aria-label="Close this announcement" onClick={() => close(a.id)}>
             <X size={15} aria-hidden />
           </button>
         </div>
@@ -128,7 +128,7 @@ export function PremiumReminderBar() {
             </button>
           )}
         </p>
-        <button type="button" className="announce__close" aria-label="Close this reminder for today" onClick={close}>
+        <button type="button" className="announce__close close-x" aria-label="Close this reminder for today" onClick={close}>
           <X size={15} aria-hidden />
         </button>
       </div>

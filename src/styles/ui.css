@@ -1272,3 +1272,39 @@ input[type='datetime-local'].input {
   border: 0;
   border-top: 1px solid var(--border);
 }
+
+/* Every button that closes something is red: the crosses softly filled, the word Close outlined. */
+button.icon-btn--close,
+button.close-x {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+button.icon-btn--close:hover:not(:disabled),
+button.close-x:hover {
+  background: color-mix(in srgb, var(--danger) 24%, var(--surface));
+  color: var(--danger);
+}
+.btn--close {
+  background: var(--surface);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.btn--close:hover:not(:disabled) {
+  background: var(--danger-soft);
+}
+/* Messages have a dark strip in the light theme and a light one in the dark theme. */
+.toast__close {
+  color: #f2766d;
+  opacity: 1;
+}
+:root[data-theme='dark'] .toast__close {
+  color: #c4372f;
+}
+:is(.toast--error, .toast--warning) .toast__close,
+:root[data-theme='dark'] :is(.toast--error, .toast--warning) .toast__close {
+  background: #fff;
+  color: #c4372f;
+}
+.toast .toast__close svg {
+  color: inherit;
+}

@@ -49,6 +49,31 @@ export const CALENDAR = [
       phone: ['Tap a day, then [[Add]] in its list to add a task for that day.', 'To move a task, open it and change its **Due date**.'],
     },
     notes: ['Completed tasks can\'t be dragged.'],
-    related: ['calendar-views', 'task-editor'],
+    related: ['calendar-views', 'calendar-reminders', 'task-editor'],
+  },
+  {
+    id: 'calendar-reminders',
+    module: 'calendar',
+    title: 'Repeating reminders in the Calendar',
+    summary: 'Set a reminder on a day and let it come back every day, week, month or year.',
+    platforms: ['desktop', 'phone'],
+    updated: '2026-12-30',
+    keywords: ['calendar reminder', 'every year', 'birthday', 'anniversary', 'every week', 'every day', 'repeat'],
+    purpose: ['A reminder made in the Calendar is the same as one on the Reminders page. A repeating one shows on every day it rings, however far ahead you look.'],
+    steps: {
+      all: [
+        'In the Calendar, choose a day and then [[New reminder]].',
+        'Type what to remind you of and set the **Time**. The date is the day you chose.',
+        'Choose **Repeat**: Every day, Select days, Every week, Every month or Every year.',
+        'In **Remind me**, choose how long before that time to be reminded. The Calendar shows it at its own time.',
+        'Choose [[Set reminder]].',
+      ],
+    },
+    notes: [
+      'For a birthday you can give the real date of birth with **Every year**: it starts with the next birthday.',
+      'Changing or deleting a repeating reminder changes all its days.',
+      'Tasks can repeat every year too: choose it under **Repeat**, or type "every year" in quick add.',
+    ],
+    related: ['reminders-page', 'calendar-plan', 'renewals'],
   },
 ];

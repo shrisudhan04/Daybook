@@ -88,7 +88,7 @@ export function CellImageViewer({ tableId, images, title, start, onRemove, onDra
     );
   if (previews)
     return (
-      <Modal title={title} size="lg" onRequestClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
+      <Modal title={title} size="lg" onRequestClose={onClose} footer={<Button variant="close" onClick={onClose}>Close</Button>}>
         <div className="img-thumbs">
           {images.map((x, i) => (
             <Thumb key={x.id} tableId={tableId} image={x} number={i + 1} count={images.length} onOpen={() => setIndex(i)} />

@@ -29,7 +29,7 @@ export function GroupDialog({ options, value, status, preview, onPick, onClose }
               Stop grouping
             </Button>
           )}
-          <Button onClick={onClose}>Close</Button>
+          <Button variant="close" onClick={onClose}>Close</Button>
         </>
       }
     >

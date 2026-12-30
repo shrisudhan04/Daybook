@@ -81,7 +81,7 @@ export function TableChartsDialog({ table, rows, filtered, text, hours = false, 
   const split = groups.find((g) => g.value === by)?.label;
   const empty = !chart || (chart.kind === 'bars' ? !chart.items.length : !chart.series.length);
   return (
-    <Modal title="Charts" size="lg" onRequestClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
+    <Modal title="Charts" size="lg" onRequestClose={onClose} footer={<Button variant="close" onClick={onClose}>Close</Button>}>
       {groups.length === 0 ? (
         <p className="hint">Charts need a status or a date column. Add one under Columns and statuses.</p>
       ) : (
@@ -120,7 +120,7 @@ export const ChartsIcon = ChartColumn;
 export function ExcelNewsDialog({ name, news, onRow, onClose }) {
   const { todayKey } = useClock();
   return (
-    <Modal title="What changed in Excel" size="lg" onRequestClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
+    <Modal title="What changed in Excel" size="lg" onRequestClose={onClose} footer={<Button variant="close" onClick={onClose}>Close</Button>}>
       {news.length === 0 ? (
         <p className="hint">Nothing yet. When someone changes {name}, the rows that changed show here with their old and new values.</p>
       ) : (

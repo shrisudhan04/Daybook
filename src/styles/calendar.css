@@ -564,7 +564,7 @@
 
 @media (max-width: 1080px) {
   .cal-month-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .agenda {
     position: static;
@@ -793,4 +793,9 @@
   .month__items .cal-trip.is-compact .cal-task__time {
     display: none;
   }
+}
+
+/* The month's narrow days keep the room for a repeating reminder's words; the lists show that it repeats. */
+.month__items .cal-reminder > .lucide-repeat {
+  display: none;
 }

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { addDays, addMonths, addWeeks, endOfWeek, format, startOfWeek } from 'date-fns';
+import { addDays, addMonths, addWeeks, endOfMonth, endOfWeek, format, startOfMonth, startOfWeek } from 'date-fns';
 import { Bell, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useNewKey } from '../hooks/useNewKey';
@@ -58,7 +58,14 @@ export default function Calendar() {
   const weekStartsOn = settings.weekStartsOn;
 
   const tickets = useLiveQuery(() => db.notes.filter((n) => n.kind === 'ticket' && !n.deletedAt).toArray(), []);
-  const index = useMemo(() => indexByDay(tasks, reminders, tickets || []), [tasks, reminders, tickets]);
+  // Repeating reminders show on every day they ring in the weeks on screen, and on the day whose list is open.
+  const range = useMemo(() => {
+    const day = fromDayKey(cursor);
+    const from = toDayKey(startOfWeek(startOfMonth(day), { weekStartsOn }));
+    const to = toDayKey(addDays(endOfWeek(endOfMonth(day), { weekStartsOn }), 7));
+    return { from: selected < from ? selected : from, to: selected > to ? selected : to };
+  }, [cursor, selected, weekStartsOn]);
+  const index = useMemo(() => indexByDay(tasks, reminders, tickets || [], range), [tasks, reminders, tickets, range]);
 
   const setView = (v) => {
     setViewState(v);
@@ -86,6 +93,9 @@ export default function Calendar() {
   };
 
   const create = (dueDate, dueTime = null) => openTaskEditor(null, { dueDate, dueTime });
+
+  // A reminder for a day starts at 9 AM; later today, an hour from now.
+  const remind = (day) => openReminder(null, day === todayKey && now.getHours() >= 9 ? {} : { dueDate: day, dueTime: '09:00' });
 
   useNewKey(() => create(view === 'month' ? selected : cursor));
 
@@ -126,9 +136,14 @@ export default function Calendar() {
         title="Calendar"
         subtitle="Drag a task to another day to reschedule it. Double-click a day to add one."
         actions={
-          <Button variant="primary" icon={Plus} onClick={() => create(view === 'month' ? selected : cursor)}>
-            New task
-          </Button>
+          <>
+            <Button icon={Bell} onClick={() => remind(view === 'month' ? selected : cursor)}>
+              New reminder
+            </Button>
+            <Button variant="primary" icon={Plus} onClick={() => create(view === 'month' ? selected : cursor)}>
+              New task
+            </Button>
+          </>
         }
       />
       <div className="cal-toolbar">

@@ -1,13 +1,13 @@
 import { db } from '../db/database';
 import { newId } from '../utils/cx';
-import { isDayKey, isTimeString } from '../utils/date';
-import { dayFor, firstRing, isReminder, missedUntil, nextRing, repeats, ringsAt } from '../utils/reminders';
+import { addDaysKey, atTime, isDayKey, isTimeString } from '../utils/date';
+import { dayFor, firstRing, isReminder, leadMinutes, MAX_LEAD, missedUntil, nextRing, repeats, ringOn, ringsAt } from '../utils/reminders';
 import { LIMITS, ValidationError } from '../utils/validation';
 
 const nowIso = () => new Date().toISOString();
 
 // Snoozing and "already shown" belong to one time it rang, so every new time starts clean.
-const ring = (alarm) => ({ mode: 'offset', offsetMin: 0, ...(alarm ? { alarm: true } : {}) });
+const ring = (alarm, offsetMin = 0) => ({ mode: 'offset', offsetMin, ...(alarm ? { alarm: true } : {}) });
 
 export function validateReminder(draft, now = new Date()) {
   const errors = {};
@@ -17,11 +17,16 @@ export function validateReminder(draft, now = new Date()) {
   if (!isTimeString(draft.dueTime)) errors.dueTime = 'Pick a time.';
   if (!isDayKey(draft.dueDate)) errors.dueDate = 'Pick a date.';
   if (draft.recurrence === 'days' && !draft.repeatDays?.length) errors.repeatDays = 'Pick at least one day.';
-  else if (!errors.dueTime && !errors.dueDate && !firstRing(draft, now)) errors.dueTime = 'This time has already passed.';
+  const lead = Number(draft.offsetMin ?? 0);
+  if (!Number.isInteger(lead) || lead < 0 || lead > MAX_LEAD) errors.offsetMin = 'Pick a whole number, up to a year.';
+  else if (!Object.keys(errors).some((k) => k !== 'title') && !firstRing(draft, now)) {
+    if (atTime(draft.dueDate, draft.dueTime) > now) errors.offsetMin = 'That long before has already passed.';
+    else errors.dueTime = 'This time has already passed.';
+  }
   return errors;
 }
 
-/** Adds a reminder (no id) or changes one. draft is { title, dueDate, dueTime, recurrence, repeatDays, alarm }. Saving also switches it on. `extra` is kept with a new one: what it is about, as { tableRow: { table, row } }. */
+/** Adds a reminder (no id) or changes one. draft is { title, dueDate, dueTime, recurrence, repeatDays, alarm, offsetMin }: offsetMin is how many minutes before its time it rings. Saving also switches it on. `extra` is kept with a new one: what it is about, as { tableRow: { table, row } }. */
 export async function saveReminder(id, draft, extra = {}) {
   const errors = validateReminder(draft);
   if (Object.keys(errors).length) throw new ValidationError(errors);
@@ -33,7 +38,7 @@ export async function saveReminder(id, draft, extra = {}) {
     repeatDays: draft.recurrence === 'days' ? draft.repeatDays : [],
     repeatFrom: draft.dueDate,
     dueDate: firstRing({ ...draft, repeatFrom: draft.dueDate }),
-    reminder: ring(draft.alarm),
+    reminder: ring(draft.alarm, leadMinutes(draft)),
     status: 'open',
     completedAt: null,
     updatedAt: now,
@@ -67,7 +72,7 @@ export async function saveReminder(id, draft, extra = {}) {
 }
 
 const goTo = (row, dueDate) =>
-  db.tasks.update(row.id, { dueDate, reminder: ring(row.reminder?.alarm), status: 'open', completedAt: null, updatedAt: nowIso() });
+  db.tasks.update(row.id, { dueDate, reminder: ring(row.reminder?.alarm, leadMinutes(row)), status: 'open', completedAt: null, updatedAt: nowIso() });
 
 const switchOff = (id) => {
   const now = nowIso();
@@ -94,7 +99,8 @@ export async function setReminderOn(id, on, day = null) {
       return row;
     }
     const now = new Date();
-    const dueDate = day || firstRing(row, now) || dayFor(row.dueTime, now);
+    let dueDate = day || firstRing(row, now) || dayFor(row.dueTime, now);
+    while (!day && ringOn(row, dueDate) <= now) dueDate = addDaysKey(dueDate, 1);
     await goTo(row, dueDate);
     return { ...row, dueDate, status: 'open' };
   });

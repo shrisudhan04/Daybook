@@ -41,7 +41,7 @@ export function WeekReportDialog({ title, table, text, onClose }) {
       onRequestClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Close</Button>
+          <Button variant="close" onClick={onClose}>Close</Button>
           <Button icon={FileType2} disabled={!report.count || saving} onClick={() => save('docx')}>
             Word
           </Button>

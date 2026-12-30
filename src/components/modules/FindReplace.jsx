@@ -80,7 +80,7 @@ export function FindReplace({ id, table, rows, current, onShow, onSearch, focusK
     >
       <header className="find-panel__head">
         <h3>Find and replace</h3>
-        <IconButton icon={X} label="Close find and replace" onClick={onClose} />
+        <IconButton tone="close" icon={X} label="Close find and replace" onClick={onClose} />
       </header>
       <form
         className="find-panel__form"

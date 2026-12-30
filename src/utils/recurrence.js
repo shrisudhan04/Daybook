@@ -1,4 +1,4 @@
-import { addDays, addMonths, addWeeks } from 'date-fns';
+import { addDays, addMonths, addWeeks, addYears } from 'date-fns';
 import { fromDayKey, toDayKey } from './date';
 
 export const RECURRENCE_OPTIONS = [
@@ -6,9 +6,10 @@ export const RECURRENCE_OPTIONS = [
   { value: 'daily', label: 'Every day' },
   { value: 'weekly', label: 'Every week' },
   { value: 'monthly', label: 'Every month' },
+  { value: 'yearly', label: 'Every year' },
 ];
 
-const STEP = { daily: addDays, weekly: addWeeks, monthly: addMonths };
+const STEP = { daily: addDays, weekly: addWeeks, monthly: addMonths, yearly: addYears };
 
 /**
  * The next due date of a repeating task after it is completed: one interval after

@@ -26,6 +26,7 @@ import { MENU_SHORTCUTS, menuKeys } from '../utils/shortcuts';
 import { TaskEditorModal } from '../components/tasks/TaskEditorModal';
 import { QuickAddPalette } from '../components/tasks/QuickAddPalette';
 import { ReminderEditor } from '../components/reminders/ReminderEditor';
+import { RenewalDialog } from '../components/reminders/RenewalDialog';
 import { ReminderTray } from '../components/reminders/ReminderTray';
 import { ShareSheet } from '../components/share/ShareSheet';
 import { UpdateDialog } from '../components/update/UpdateDialog';
@@ -116,7 +117,7 @@ export function PlannerProvider({ children }) {
     setQuickAdd(null);
     setEditor({ taskId, defaults, key: Date.now() });
   }, []);
-  const openReminder = useCallback((id = null) => setEditor({ taskId: id, isReminder: true, key: Date.now() }), []);
+  const openReminder = useCallback((id = null, start) => setEditor({ taskId: id, isReminder: true, start, key: Date.now() }), []);
   const closeTaskEditor = useCallback(() => setEditor(null), []);
   const openQuickAdd = useCallback((mode = 'task') => setQuickAdd(mode), []);
 
@@ -166,14 +167,18 @@ export function PlannerProvider({ children }) {
 
   // A card or notification only knows an id, so what it belongs to decides which editor opens.
   const editing = editor?.taskId ? (rows || []).find((t) => t.id === editor.taskId) : null;
+  // One of a renewal's reminders opens the renewal: its date is what there is to change.
+  const renewal = editing?.renewal && (allNotes || []).find((n) => n.id === editing.renewal);
   const forReminder = editing ? isReminder(editing) : editor?.isReminder;
 
   return (
     <PlannerContext.Provider value={value}>
       {children}
       {editor && (editor.taskId === null || editing) &&
-        (forReminder ? (
-          <ReminderEditor key={editor.key} reminder={editing} onClose={closeTaskEditor} />
+        (renewal ? (
+          <RenewalDialog key={editor.key} item={renewal} onClose={closeTaskEditor} />
+        ) : forReminder ? (
+          <ReminderEditor key={editor.key} reminder={editing} start={editor.start} onClose={closeTaskEditor} />
         ) : (
           <TaskEditorModal key={editor.key} task={editing} defaults={editor.defaults} onClose={closeTaskEditor} />
         ))}

@@ -892,7 +892,7 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
           <IconButton tip size={18} icon={ExternalLink} label="Open in another app" className="file-viewer__wide" onClick={() => onOpenElsewhere(doc)} />
           <IconButton tip size={18} icon={Download} label="Save a copy" className="file-viewer__wide" onClick={() => onSave(doc)} />
           {onShare && <IconButton tip size={18} icon={Share2} label="Share" className="file-viewer__wide" onClick={() => onShare(doc)} />}
-          <IconButton tip size={18} icon={X} label="Close" onClick={close} />
+          <IconButton tip tone="close" size={18} icon={X} label="Close" onClick={close} />
         </div>
       </header>
       {editing && (
@@ -938,7 +938,7 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
           </span>
           <IconButton size={16} icon={ChevronUp} label="Previous match" disabled={!found.count} onClick={() => go(-1)} />
           <IconButton size={16} icon={ChevronDown} label="Next match" disabled={!found.count} onClick={() => go(1)} />
-          <IconButton size={16} icon={X} label="Close find" onClick={closeFind} />
+          <IconButton tone="close" size={16} icon={X} label="Close find" onClick={closeFind} />
         </div>
       )}
       <div className="file-viewer__frame">

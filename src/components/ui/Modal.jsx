@@ -71,7 +71,7 @@ export function Modal({ title, onRequestClose, children, footer, size = 'md', cl
         {!hideHeader && (
           <header className="modal__header">
             <h2 id={titleId}>{title}</h2>
-            <IconButton icon={X} label="Close" onClick={() => closeRef.current?.()} />
+            <IconButton tone="close" icon={X} label="Close" onClick={() => closeRef.current?.()} />
           </header>
         )}
         <div className="modal__body">{children}</div>

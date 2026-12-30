@@ -41,7 +41,7 @@ export function CommentDialog({ name, comments, onAdd, onRemove, onClose }) {
       onRequestClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Close</Button>
+          <Button variant="close" onClick={onClose}>Close</Button>
           <Button variant="primary" disabled={!text.trim() || saving} onClick={add}>
             Add comment
           </Button>

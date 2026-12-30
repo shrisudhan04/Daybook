@@ -1334,7 +1334,7 @@ export function WordTools({ root, api, onChange }) {
           <aside className="word-panel" aria-label="Comments" onMouseDown={noBlur}>
             <header>
               <h3>Comments</h3>
-              <button type="button" aria-label="Close comments" onClick={() => setPanel(false)}>
+              <button type="button" className="close-x" aria-label="Close comments" onClick={() => setPanel(false)}>
                 <X size={16} aria-hidden />
               </button>
             </header>

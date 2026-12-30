@@ -1,16 +1,17 @@
 import { Bell, Bus, Plane, Repeat, Ticket, TrainFront } from 'lucide-react';
-import { formatTime, toDayKey } from '../../utils/date';
+import { atTime, formatTime, toDayKey } from '../../utils/date';
 import { isOpen, isOverdue, nextReminderAt, reminderTarget } from '../../utils/taskLogic';
-import { ringsAt } from '../../utils/reminders';
+import { leadMinutes, repeatDaysIn, repeats, ringsAt } from '../../utils/reminders';
 import { cx } from '../../utils/cx';
 
 export const DRAG_TYPE = 'application/x-daybook-task';
 
 /**
  * Indexes tasks by due day, and reminders by the day they go off when that differs from the due day. Reminders of
- * their own (the Reminders page, tickets) show as reminders only: on the day they ring next, or rang.
+ * their own (the Reminders page, tickets) show as reminders only: on the day they ring next, or rang,
+ * and a repeating one on every later day it rings between the days of `range` ({ from, to }).
  */
-export function indexByDay(tasks, ownReminders = [], tickets = []) {
+export function indexByDay(tasks, ownReminders = [], tickets = [], range = null) {
   const byDay = new Map();
   const reminders = new Map();
   // Tickets show as plain text on the day they leave; their own reminder rings but isn't shown twice.
@@ -39,10 +40,17 @@ export function indexByDay(tasks, ownReminders = [], tickets = []) {
   }
   for (const r of ownReminders) {
     if (r.deletedAt || !r.dueDate || !r.dueTime || ticketReminders.has(r.id)) continue;
-    const at = nextReminderAt(r) || ringsAt(r);
+    // One that rings before its time shows at its time, not at the ring.
+    const at = leadMinutes(r) ? atTime(r.dueDate, r.dueTime) : nextReminderAt(r) || ringsAt(r);
     const day = toDayKey(at);
     if (!reminders.has(day)) reminders.set(day, []);
     reminders.get(day).push({ task: r, at });
+    if (!range || !isOpen(r) || !repeats(r)) continue;
+    for (const later of repeatDaysIn(r, range.from, range.to)) {
+      if (later === day) continue; // snoozed onto a day it rings anyway
+      if (!reminders.has(later)) reminders.set(later, []);
+      reminders.get(later).push({ task: r, at: atTime(later, r.dueTime) });
+    }
   }
   for (const list of reminders.values()) list.sort((a, b) => a.at - b.at);
   for (const list of byDay.values()) {
@@ -90,6 +98,7 @@ export function CalendarReminder({ item, onOpen }) {
       <Bell size={11} aria-hidden />
       <span className="cal-task__time">{formatTime(`${String(item.at.getHours()).padStart(2, '0')}:${String(item.at.getMinutes()).padStart(2, '0')}`).replace(':00', '')}</span>
       <span className="cal-task__title">{item.task.title}</span>
+      {repeats(item.task) && <Repeat size={11} aria-label="Repeats" />}
     </button>
   );
 }

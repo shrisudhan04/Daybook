@@ -27,7 +27,7 @@ export function QuickAddPalette({ mode, onModeChange, onClose }) {
             <div><dt>Times</dt><dd>3pm, 9:30am, at 17:00</dd></div>
             <div><dt>Priority</dt><dd>!high, !medium, !low</dd></div>
             <div><dt>Category</dt><dd>#work, #personal</dd></div>
-            <div><dt>Repeat</dt><dd>daily, weekly, monthly</dd></div>
+            <div><dt>Repeat</dt><dd>daily, weekly, monthly, yearly</dd></div>
           </dl>
         </>
       ) : (

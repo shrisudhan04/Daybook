@@ -69,7 +69,7 @@ export function LogSettingsDialog({ entry, start, onClose }) {
   const repeats = entry.repeats || [];
   const fail = (err) => toast.error(err.message);
   return (
-    <Modal title="Daily log" onRequestClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
+    <Modal title="Daily log" onRequestClose={onClose} footer={<Button variant="close" onClick={onClose}>Close</Button>}>
       <div className="log-settings">
         {canFill && (
           <section>

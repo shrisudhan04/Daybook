@@ -48,7 +48,7 @@ export function RowLog({ row, column, about }) {
 /** When a row's status changed. `about` is the row's own text; `column` the status column. */
 export function RowHistoryDialog({ row, column, about, onClose }) {
   return (
-    <Modal title={`${column.name} history`} size="sm" onRequestClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
+    <Modal title={`${column.name} history`} size="sm" onRequestClose={onClose} footer={<Button variant="close" onClick={onClose}>Close</Button>}>
       <RowLog row={row} column={column} about={about} />
     </Modal>
   );

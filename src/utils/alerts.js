@@ -1,6 +1,6 @@
 import { dueAt, isOpen, nextReminderAt } from './taskLogic';
-import { atTime, formatTime } from './date';
-import { isReminder, laterRings, repeats, ringLine } from './reminders';
+import { formatTime } from './date';
+import { isReminder, laterRings, repeats, ringLine, ringOn } from './reminders';
 
 /** How far ahead alerts are handed to the OS. iPhone holds at most 64, so the list is also capped. */
 export const ALERT_HORIZON_MS = 14 * 24 * 60 * 60 * 1000;
@@ -32,7 +32,7 @@ function reminderAlerts(row, now, until) {
   const times = [];
   const next = nextReminderAt(row);
   if (next && next > now && next.getTime() <= until && row.reminder.firedFor !== next.toISOString()) times.push([row.dueDate, next]);
-  if (repeats(row)) for (const day of laterRings(row, now, until)) times.push([day, atTime(day, row.dueTime)]);
+  if (repeats(row)) for (const day of laterRings(row, now, until)) times.push([day, ringOn(row, day)]);
   return times.map(([day, at]) => {
     const key = repeats(row) ? `r:${row.id}@${day}` : `r:${row.id}`;
     return {
