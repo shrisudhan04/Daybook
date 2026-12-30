@@ -21,8 +21,8 @@ export function validateReminder(draft, now = new Date()) {
   return errors;
 }
 
-/** Adds a reminder (no id) or changes one. draft is { title, dueDate, dueTime, recurrence, repeatDays, alarm }. Saving also switches it on. */
-export async function saveReminder(id, draft) {
+/** Adds a reminder (no id) or changes one. draft is { title, dueDate, dueTime, recurrence, repeatDays, alarm }. Saving also switches it on. `extra` is kept with a new one: what it is about, as { tableRow: { table, row } }. */
+export async function saveReminder(id, draft, extra = {}) {
   const errors = validateReminder(draft);
   if (Object.keys(errors).length) throw new ValidationError(errors);
   const now = nowIso();
@@ -53,6 +53,7 @@ export async function saveReminder(id, draft) {
         spawnedNextId: null,
         carriedOver: false,
         deadlineNotifiedFor: null,
+        ...extra,
         ...fields,
       };
       await db.tasks.add(row);
@@ -97,6 +98,17 @@ export async function setReminderOn(id, on, day = null) {
     await goTo(row, dueDate);
     return { ...row, dueDate, status: 'open' };
   });
+}
+
+/**
+ * The reminders of table rows go to the trash with their row or table, and come back with it. `goneWith` remembers what
+ * took them there, so one you deleted yourself stays deleted.
+ */
+export async function followRemoved(goneWith, isIts) {
+  await db.tasks.filter((t) => !!t.tableRow && !t.deletedAt && isIts(t.tableRow)).modify({ deletedAt: nowIso(), goneWith });
+}
+export async function followRestored(goneWith) {
+  await db.tasks.filter((t) => !!t.deletedAt && t.goneWith === goneWith).modify({ deletedAt: null, goneWith: null });
 }
 
 /** A repeating reminder nobody answered moves on when its next time comes, so it keeps ringing. */

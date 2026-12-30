@@ -102,12 +102,14 @@ export const usableFilters = (table, filters = {}) =>
   });
 
 /** The rows to show. Headings stay where they are, with the matching rows under each in the order you sort by. */
-export function viewRows(table, { query, status, filters, sort } = {}) {
+export function viewRows(table, { query, status, filters, sort, day } = {}) {
   let rows = visibleRows(table, { query, status });
   const active = usableFilters(table, filters).map(({ column, filter }) => {
     const values = filter.values && new Set(filter.values);
     return (row) => (values ? values.has(cellKey(column, row.cells[column.id])) : meets(column, cellText(column, row.cells[column.id]), filter));
   });
+  // `day` is { column, value }: only the rows of that day.
+  if (day) active.push((row) => row.cells[day.column] === day.value);
   if (active.length) {
     const kept = rows.filter((r) => isSection(r) || active.every((test) => test(r)));
     rows = kept.filter((r, i) => !isSection(r) || (kept[i + 1] && !isSection(kept[i + 1])));

@@ -2,6 +2,7 @@ import { db } from '../db/database';
 import { newId } from '../utils/cx';
 import { toDayKey } from '../utils/date';
 import { isEmptyNote } from '../utils/notes';
+import { withStatusLog } from '../utils/rowTools';
 import { ValidationError, validateNote } from '../utils/validation';
 import { logActivity } from './activityService';
 import { recordTombstone } from '../sync/tracking';
@@ -56,6 +57,8 @@ export async function updateNote(id, patch) {
     const errors = validateNote(next);
     if (Object.keys(errors).length) throw new ValidationError(errors);
     next.updatedAt = nowIso();
+    // Every change to a table passes here (typing, pasting, undo, Excel), so this is where its rows' history is kept.
+    if (patch.table && existing.kind === 'table') next.table = withStatusLog(existing.table, patch.table, next.updatedAt);
     await db.notes.put(next);
     const today = toDayKey();
     const loggedToday = await db.activity

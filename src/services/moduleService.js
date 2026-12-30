@@ -8,6 +8,9 @@ import { importRows } from '../utils/importRows';
 import { replaceText } from '../utils/tableView';
 import { createNote, purgeNote, restoreNote, softDeleteNote, updateNote } from './noteService';
 import { cleanLink, linkFileType } from './documentService';
+import { followRemoved, followRestored } from './reminderService';
+import { filledCells, fillsRows, firstLog } from '../utils/rowTools';
+import { toDayKey } from '../utils/date';
 
 /*
  * Modules and their tables are stored as notes (kinds 'module' and 'table'), so they sync, back up and go to
@@ -68,15 +71,31 @@ export async function renameEntry(id, { title, subtitle, link }) {
 }
 
 /** Reads the table fresh and writes back a changed copy, so quick edits to different cells never undo each other. */
-function changeTable(id, change) {
-  return db.transaction('rw', db.notes, db.activity, async () => {
+async function changeTable(id, change) {
+  let before;
+  const saved = await db.transaction('rw', db.notes, db.activity, async () => {
     const note = await db.notes.get(id);
     if (note?.kind !== 'table') throw new Error('This table no longer exists.');
-    const changed = change(note.table);
+    before = note.table;
+    const changed = change(note.table, note);
     // Rows or columns added, deleted or moved: formulas keep naming the same cells, as in Excel.
     const table = changed === note.table ? changed : reanchorFormulas(note.table, changed, new Date().toISOString());
     return table === note.table ? note : updateNote(id, { table });
   });
+  if (saved.table !== before) await moveRowReminders(id, before, saved.table);
+  return saved;
+}
+
+/** Rows deleted or brought back take their reminders along. */
+async function moveRowReminders(id, before, after) {
+  const was = new Map(before.rows.map((r) => [r.id, r]));
+  const now = new Map(after.rows.map((r) => [r.id, r]));
+  for (const row of after.rows) {
+    const old = was.get(row.id);
+    if (old && !old.deletedAt && row.deletedAt) await followRemoved(row.id, (r) => r.table === id && r.row === row.id);
+    else if (old?.deletedAt && !row.deletedAt) await followRestored(row.id);
+  }
+  for (const row of before.rows) if (!now.has(row.id)) await followRemoved(row.id, (r) => r.table === id && r.row === row.id);
 }
 
 const changeRow = (id, rowId, change) =>
@@ -198,11 +217,15 @@ function startingCells(table) {
 /** Adds a row, or a heading with `section`, after a row (null for the top, left out for the end). */
 export async function addRow(id, { afterId, section } = {}) {
   const row = { id: newId() };
-  await changeTable(id, (t) => {
+  await changeTable(id, (t, entry) => {
     if (liveRows(t).length >= TABLE_LIMITS.rows) throw new Error(`A table can have up to ${TABLE_LIMITS.rows} rows.`);
     Object.assign(row, { order: placeRow(t.rows, row, afterId), updatedAt: new Date().toISOString() });
     if (section !== undefined) row.section = section;
-    else row.cells = startingCells(t);
+    else {
+      row.cells = { ...startingCells(t), ...(fillsRows(entry) ? filledCells(t, toDayKey(), afterId) : {}) };
+      const log = firstLog(t, row.cells, row.updatedAt);
+      if (log) row.log = log;
+    }
     return { ...t, rows: [...t.rows, row] };
   });
   return row;
@@ -268,7 +291,15 @@ export const undoImport = (id, before) =>
     };
   });
 
-export const deleteEntry = softDeleteNote;
+/** Moves a module or table to the trash, with the reminders of its rows. */
+export async function deleteEntry(id) {
+  const tables = new Set([id, ...(await db.notes.filter((n) => n.kind === 'table' && n.moduleId === id && !n.deletedAt).primaryKeys())]);
+  await softDeleteNote(id);
+  await followRemoved(id, (r) => tables.has(r.table));
+}
+
+/** Whether new rows of this table fill themselves in (utils/rowTools.js). */
+export const setFillRows = (id, on) => updateNote(id, { fillRows: !!on });
 
 /** Brings a module or table back from the trash; a table brings its module with it. */
 export async function restoreEntry(id) {
@@ -276,9 +307,13 @@ export async function restoreEntry(id) {
   if (note?.kind === 'table') {
     const module = await db.notes.get(note.moduleId);
     if (!module) throw new Error('The module of this table was deleted permanently.');
-    if (module.deletedAt) await restoreNote(module.id);
+    if (module.deletedAt) {
+      await restoreNote(module.id);
+      await followRestored(module.id);
+    }
   }
-  return restoreNote(id);
+  await restoreNote(id);
+  await followRestored(id);
 }
 
 /** Deletes a module or table for good; a module takes its tables with it. */

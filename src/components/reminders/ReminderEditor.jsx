@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { addMinutes, format, startOfMinute } from 'date-fns';
-import { BellRing, Trash2 } from 'lucide-react';
+import { BellRing, Table2, Trash2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useClock } from '../../context/ClockContext';
 import { useToast } from '../../context/ToastContext';
@@ -73,17 +74,19 @@ function DayPicker({ days, onChange, error }) {
   );
 }
 
-/** Sets a reminder, or changes one. */
-export function ReminderEditor({ reminder, onClose }) {
+/** Sets a reminder, or changes one. A new one can `start` with values and keep `extra` (the table row it is about). */
+export function ReminderEditor({ reminder, start, extra, onClose }) {
+  const navigate = useNavigate();
+  const { tables } = usePlanner();
   const { todayKey, now } = useClock();
   const toast = useToast();
   const [draft, setDraft] = useState(() =>
     reminder
       ? { title: reminder.title, dueDate: startDay(reminder), dueTime: reminder.dueTime, recurrence: reminder.recurrence, repeatDays: reminder.repeatDays || [], alarm: !!reminder.reminder?.alarm }
-      : { title: '', ...inMinutes(60), recurrence: 'none', repeatDays: [], alarm: true },
+      : { title: '', ...inMinutes(60), recurrence: 'none', repeatDays: [], alarm: !start, ...start },
   );
   // Until you pick a day, it follows the time, like a phone's alarm clock: today, or tomorrow once the time has passed.
-  const [dayPicked, setDayPicked] = useState(!!reminder && isOpen(reminder));
+  const [dayPicked, setDayPicked] = useState(reminder ? isOpen(reminder) : !!start);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const set = (patch) => {
@@ -102,7 +105,7 @@ export function ReminderEditor({ reminder, onClose }) {
     if (Object.keys(found).length) return;
     setSaving(true);
     try {
-      const saved = await saveReminder(reminder?.id, draft);
+      const saved = await saveReminder(reminder?.id, draft, extra);
       toast.success(`${draft.alarm ? 'Rings' : 'Reminds you'} in ${timeUntil(ringsAt(saved), new Date())}.`);
       onClose();
     } catch (err) {
@@ -110,6 +113,13 @@ export function ReminderEditor({ reminder, onClose }) {
       else toast.error(err.message);
       setSaving(false);
     }
+  };
+
+  // Opened from the Reminders page or a notification: the row it is about is one click away.
+  const table = !extra && reminder?.tableRow && tables.find((t) => t.id === reminder.tableRow.table);
+  const openRow = () => {
+    onClose();
+    navigate(`/modules?${new URLSearchParams({ id: table.moduleId, table: table.id, row: reminder.tableRow.row })}`);
   };
 
   const remove = () => {
@@ -170,6 +180,11 @@ export function ReminderEditor({ reminder, onClose }) {
           </Field>
         </div>
         {draft.recurrence === 'days' && <DayPicker days={draft.repeatDays} onChange={(repeatDays) => set({ repeatDays })} error={errors.repeatDays} />}
+        {table && (
+          <Button size="sm" variant="ghost" icon={Table2} className="reminder-row" onClick={openRow}>
+            Open the row in {table.title}
+          </Button>
+        )}
         <AlarmToggle on={draft.alarm} onChange={(alarm) => set({ alarm })} />
         {at && (
           <p className="reminder-preview">

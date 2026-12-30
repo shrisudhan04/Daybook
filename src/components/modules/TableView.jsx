@@ -1,15 +1,26 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUp, Check, Image as ImageIcon, Columns3, Eye, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Rows3, Search, SearchX, Share2, Sheet, Table2, TableProperties, Trash2, X, ChevronsDown, ChevronsUp } from 'lucide-react';
+  ArrowDown, ArrowUp, Bell, CalendarCheck, Check, ClipboardCopy, History, ListPlus, Image as ImageIcon, Columns3, Eye, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Rows3, Search, SearchX, Share2, Sheet, Table2, TableProperties, Trash2, X, ChevronsDown, ChevronsUp } from 'lucide-react';
+import { format } from 'date-fns';
+import { usePlanner } from '../../context/plannerContextObject';
+import { useClock } from '../../context/ClockContext';
 import { useToast } from '../../context/ToastContext';
+import { useNewKey } from '../../hooks/useNewKey';
+import { ReminderEditor } from '../reminders/ReminderEditor';
+import { RowHistoryDialog } from './RowHistoryDialog';
+import { copyText } from '../../platform/vault';
+import { dayColumn, fillsRows, numberColumn, rowsOfDay, subjectColumn, updateText } from '../../utils/rowTools';
+import { addDaysKey, formatMoment, fromDayKey } from '../../utils/date';
+import { isOpen, nextReminderAt } from '../../utils/taskLogic';
+import { LIMITS } from '../../utils/validation';
 import { useColumnResize } from '../../hooks/useColumnResize';
 import { moveColumn, useColumnDrag } from '../../hooks/useColumnDrag';
 import { useRowMotion } from '../../hooks/useRowMotion';
 import {
-  addRow, bringBackRow, deleteEntry, moveRow, removeRow, restoreEntry, setCell, setColumns, setColumnWidths, setSection,
+  addRow, bringBackRow, deleteEntry, moveRow, removeRow, restoreEntry, setCell, setColumns, setColumnWidths, setFillRows, setSection,
   editTable,
 } from '../../services/moduleService';
-import { cellText, columnWidths, isSection, isWorkingStatus, liveRows, mainColumn, progress } from '../../utils/tables';
+import { cellText, columnWidths, isSection, isWorkingStatus, liveRows, mainColumn, progress, tidy } from '../../utils/tables';
 import { allRowCount, rowCount, SORT_LABELS, splitMatches, usableFilters, viewRows } from '../../utils/tableView';
 import { cx, plural } from '../../utils/cx';
 import { afterAnimation, justCompletedTable, reducedMotion } from '../../utils/motion';
@@ -233,6 +244,11 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
   const { id, table } = entry;
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState(null);
+  const [onlyToday, setOnlyToday] = useState(false);
+  const [remind, setRemind] = useState(null); // the row to set a reminder for
+  const [history, setHistory] = useState(null); // the id of the row whose status history shows
+  const { reminders } = usePlanner();
+  const { todayKey } = useClock();
   const [view, setView] = useSavedView(id);
   const [finding, setFinding] = useState(null); // a new number each time Find is asked for
   const [foundCell, setFoundCell] = useState(null); // { rowId, columnId }
@@ -254,16 +270,24 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
   const all = liveRows(table);
   // Once the status you filter by is gone, show everything again.
   const filter = status === 'none' ? (summary.none ? 'none' : null) : summary.counts.some((c) => c.option.id === status) ? status : null;
-  const shown = useMemo(() => viewRows(table, { query, status: filter, ...view }), [table, query, filter, view]);
+  const dateColumn = dayColumn(table);
+  const todayCount = rowsOfDay(table, todayKey);
+  const byDay = onlyToday && !!dateColumn;
+  const dateId = dateColumn?.id;
+  const shown = useMemo(
+    () => viewRows(table, { query, status: filter, ...view, day: byDay ? { column: dateId, value: todayKey } : null }),
+    [table, query, filter, view, byDay, dateId, todayKey],
+  );
   const motion = useRowMotion(shown, { slideIn: !goTo?.id });
   const filters = usableFilters(table, view.filters);
   const sorted = view.sort && table.columns.find((c) => c.id === view.sort.column);
-  const filtered = !!query.trim() || !!filter || filters.length > 0;
+  const filtered = !!query.trim() || !!filter || byDay || filters.length > 0;
   // Export and Share as Excel: only the rows the filter or search shows, when one is on; otherwise every row.
   const toExport = filtered ? { ...entry, table: withResults(table, shown) } : entry;
-  const showAll = () => {
+  const showAll = ({ keepToday = false } = {}) => {
     setQuery('');
     setStatus(null);
+    if (!keepToday) setOnlyToday(false);
     if (view.filters) setView({ ...view, filters: {} });
   };
   const clearFilter = (columnId) => setView({ ...view, filters: Object.fromEntries(Object.entries(view.filters).filter(([k]) => k !== columnId)) });
@@ -472,12 +496,43 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
     motion.expect('add');
     return run(
       addRow(id, options).then((row) => {
-        showAll();
+        showAll({ keepToday: !!row.cells && !!dateId && row.cells[dateId] === todayKey });
         if (!options?.afterId && options?.afterId !== null) setLimit((n) => Math.max(n, all.length + 1));
         setAdded(row.id);
       }),
     );
   };
+  // Ctrl+N adds a row while a table is open.
+  useNewKey(asSheet ? null : () => add());
+
+  // A row's reminder is one of the Reminders page's own; the one still to come shows as a bell.
+  const rowReminders = useMemo(
+    () => new Map(reminders.filter((r) => r.tableRow?.table === id && isOpen(r)).map((r) => [r.tableRow.row, r])),
+    [reminders, id],
+  );
+  const subject = subjectColumn(table);
+  const fills = fillsRows(entry);
+  const textOf = (row, c) => {
+    const value = row.cells[c.id];
+    if (isFormula(value)) return calc.get(row.id, c.id)?.text ?? '';
+    if (c.type === 'date' && value) return format(fromDayKey(value), 'd MMM yyyy');
+    return cellText(c, value);
+  };
+  const aboutRow = (row) => tidy((subject && textOf(row, subject)) || table.columns.map((c) => textOf(row, c)).find(Boolean));
+  const copyUpdate = () => {
+    const { text, count } = updateText({ title: entry.title, day: format(fromDayKey(todayKey), 'd MMM yyyy'), table, rows: shown, columns: shownCols, text: textOf, skip: byDay ? [dateId] : [] });
+    if (!count) {
+      toast.push({ message: byDay ? 'No rows of today to copy yet.' : 'No rows to copy.' });
+      return undefined;
+    }
+    return copyText(text).then(
+      () => toast.success(`Copied ${plural(count, 'row')}. Paste it in a message.`),
+      () => toast.error("Couldn't copy. Click the page and try again."),
+    );
+  };
+  const switchFills = () =>
+    run(setFillRows(id, !fills).then(() => toast.push({ message: fills ? 'New rows start empty again.' : 'New rows now start with the next number, today, and the choices of the row before.' })));
+
   const move = (row, by) => {
     motion.expect('move');
     run(moveRow(id, row.id, by));
@@ -523,6 +578,12 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
       isSection(row)
         ? { icon: Rows3, label: 'Turn back into a row', onClick: () => pick.perform((t, now) => headingsToRows(t, [row.id], now), 'Turned back into a row.') }
         : { icon: Heading, label: 'Turn into heading', onClick: () => pick.perform((t, now) => rowsToHeadings(t, [row.id], now), 'Row turned into a heading.') },
+      ...(isSection(row)
+        ? []
+        : [
+            { icon: Bell, label: rowReminders.has(row.id) ? 'Change reminder' : 'Remind me', onClick: () => setRemind(row) },
+            ...(main ? [{ icon: History, label: `${main.name} history`, onClick: () => setHistory(row.id) }] : []),
+          ]),
       { icon: ArrowUp, label: 'Move up', disabled: !!sorted || i === 0, onClick: () => move(row, -1) },
       { icon: ArrowDown, label: 'Move down', disabled: !!sorted || i === all.length - 1, onClick: () => move(row, 1) },
       { icon: Trash2, label: isSection(row) ? 'Delete heading' : 'Delete row', danger: true, onClick: () => remove(row) },
@@ -530,7 +591,8 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
   };
 
   // The first column you type into, for a row that was just added.
-  const typed = table.columns.filter((c) => c.type === 'text' || c.type === 'number');
+  const numbers = numberColumn(table); // fills itself in, so it isn't where typing starts
+  const typed = table.columns.filter((c) => (c.type === 'text' && c.id !== numbers?.id) || c.type === 'number');
   const firstTyped = (typed.find((c) => c.type === 'text') || typed[0])?.id;
 
   // Columns with long texts get more room.
@@ -609,6 +671,12 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
     localStorage.setItem('table-top-folded', v ? '1' : '0');
   };
 
+  const todayChip = dateColumn && (
+    <button type="button" className={cx('status-chip', byDay && 'is-active')} aria-pressed={byDay} title={`Rows with today in ${dateColumn.name}`} onClick={() => setOnlyToday(!byDay)}>
+      <CalendarCheck size={14} aria-hidden /> Today <CountUp value={todayCount} />
+    </button>
+  );
+
   return (
     <section className={cx('module-table', full && topFolded && 'is-top-folded')} aria-label={entry.title} data-table={id}>
       <header className="module-table__head">
@@ -638,6 +706,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
               { icon: Columns3, label: 'Columns and statuses', onClick: () => setDialog('columns') },
               { icon: Replace, label: 'Find and replace (Ctrl+H)', hidden: !all.length, onClick: () => setFinding((n) => (n || 0) + 1) },
               { icon: Heading, label: 'Add heading', onClick: () => add({ section: '' }) },
+              { icon: ListPlus, label: fills ? 'Stop filling in new rows' : 'Fill in new rows', tone: 'teal', hidden: asSheet || (!dateColumn && !numbers), onClick: switchFills },
               '-',
               { icon: FileUp, label: 'Import Excel', onClick: () => setDialog('import') },
               { icon: FileDown, label: filtered ? 'Export the filtered rows to Excel' : 'Export to Excel', onClick: () => excel.exportTables([toExport], entry.title, filtered ? `Exported the ${plural(toExport.table.rows.filter((r) => !isSection(r)).length, 'row')} shown by the filter.` : null) },
@@ -650,13 +719,25 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
         </div>
       </header>
 
+      {/* A table without a status in use still has All and Today, once it has dates. */}
+      {!(summary.used && summary.total > 0) && dateColumn && all.length > 0 && !asSheet && (
+        <div className="module-table__progress">
+          <div className="status-filter" role="group" aria-label="Show by day">
+            <button type="button" className={cx('status-chip', !byDay && 'is-active')} aria-pressed={!byDay} onClick={() => setOnlyToday(false)}>
+              All <CountUp value={summary.total} />
+            </button>
+            {todayChip}
+          </div>
+        </div>
+      )}
+
       {summary.used && summary.total > 0 && (
         <div className="module-table__progress">
           <StatusBar counts={summary.counts} total={summary.total} />
           {/* In the spreadsheet, Data → Filter does this; the chips only filter the classic table. */}
           {!asSheet && (
           <div className="status-filter" role="group" aria-label={`Show by ${main.name}`}>
-            <button type="button" className={cx('status-chip', !filter && 'is-active')} aria-pressed={!filter} onClick={() => setStatus(null)}>
+            <button type="button" className={cx('status-chip', !filter && !byDay && 'is-active')} aria-pressed={!filter && !byDay} onClick={() => { setStatus(null); setOnlyToday(false); }}>
               All <CountUp value={summary.total} />
             </button>
             {summary.counts.map(({ option, count }) => (
@@ -675,6 +756,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
                 Not set <CountUp value={summary.none} />
               </button>
             )}
+            {todayChip}
           </div>
           )}
         </div>
@@ -728,6 +810,9 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
         {all.length > 0 && (
           <>
             <IconButton tip size={18} icon={ListFilter} className="module-table__view" label="Sort and filter" onClick={() => setDialog('view')} />
+            <Button icon={ClipboardCopy} title="Copy the rows showing as a list, to paste in a message" onClick={copyUpdate}>
+              Copy update
+            </Button>
           </>
         )}
         <Button variant="primary" icon={Plus} onClick={() => add()}>
@@ -889,6 +974,22 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
                             {row.images[c.id].length > 1 && <span>{row.images[c.id].length}</span>}
                           </button>
                         )}
+                        {c === (subject || table.columns[0]) && rowReminders.has(row.id) && (
+                          <button
+                            type="button"
+                            className={cx('cell-img cell-bell', row.images?.[c.id]?.length > 0 && 'is-beside')}
+                            title={`Reminder: ${formatMoment(nextReminderAt(rowReminders.get(row.id)), todayKey)}`}
+                            aria-label={`Reminder ${formatMoment(nextReminderAt(rowReminders.get(row.id)), todayKey)}`}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onDoubleClick={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setRemind(row);
+                            }}
+                          >
+                            <Bell size={13} aria-hidden />
+                          </button>
+                        )}
                         {pick.corner(r, ci)}
                         {c.type !== 'status' && saved?.cell === `${row.id} ${c.id}` && <Check key={saved.n} size={14} strokeWidth={3} className="saved-tick" aria-hidden />}
                       </td>
@@ -955,6 +1056,17 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
             setFoundCell(null);
           }}
         />
+      )}
+      {remind && (
+        <ReminderEditor
+          reminder={rowReminders.get(remind.id)}
+          start={{ title: aboutRow(remind).slice(0, LIMITS.taskTitle), dueDate: addDaysKey(todayKey, 1), dueTime: '09:00' }}
+          extra={{ tableRow: { table: id, row: remind.id } }}
+          onClose={() => setRemind(null)}
+        />
+      )}
+      {history && main && all.some((r) => r.id === history) && (
+        <RowHistoryDialog row={all.find((r) => r.id === history)} column={main} about={aboutRow(all.find((r) => r.id === history))} onClose={() => setHistory(null)} />
       )}
       {dialog === 'import' && <ImportDialog entry={entry} onImport={() => motion.expect('import')} onClose={() => setDialog(null)} />}
       {dialog === 'replace' && <ReplaceDialog moduleId={entry.moduleId} tables={[entry]} single onClose={() => setDialog(null)} onReplaced={(added) => onReplaced?.(added[0])} />}
