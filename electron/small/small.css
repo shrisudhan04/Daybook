@@ -1,0 +1,242 @@
+/* The small window. Colours are Onedesk's own (src/styles/tokens.css); the fonts come with the reminder cards. */
+@font-face {
+  font-family: 'Onest';
+  font-weight: 100 900;
+  src: url('/reminder-cards/font/onest-latin-ext') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0;
+}
+@font-face {
+  font-family: 'Onest';
+  font-weight: 100 900;
+  src: url('/reminder-cards/font/onest-latin') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02DC, U+2000-206F, U+20AC, U+2122;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-weight: 100 900;
+  src: url('/reminder-cards/font/fraunces-latin') format('woff2');
+}
+
+:root {
+  --surface: #ffffff;
+  --hover: #f0f3f8;
+  --border: #e1e6ee;
+  --text: #182034;
+  --text-2: #4a5468;
+  --text-3: #6f788b;
+  --accent: #2f55d4;
+  --accent-soft: #e6ebfc;
+  --on-accent: #ffffff;
+  --high: #d4402f;
+  --medium: #d08a00;
+  --low: #6f88a8;
+  --danger: #c4372f;
+  --danger-soft: #fbe6e4;
+}
+:root[data-theme='dark'] {
+  --surface: #141a2a;
+  --hover: #1f2840;
+  --border: #2a3450;
+  --text: #e5e9f3;
+  --text-2: #a8b1c5;
+  --text-3: #8089a0;
+  --accent: #7f97f8;
+  --accent-soft: #222c4c;
+  --on-accent: #0d1220;
+  --high: #f2766d;
+  --medium: #f0b43c;
+  --low: #8ea3c2;
+  --danger: #f2766d;
+  --danger-soft: #3a2230;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--text);
+  font: 13px/1.4 'Onest', 'Segoe UI', sans-serif;
+  user-select: none;
+}
+button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[hidden] {
+  display: none !important;
+}
+
+/* The window is moved by its header. */
+header {
+  -webkit-app-region: drag;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 8px 8px 14px;
+}
+h1 {
+  margin: 0 8px 0 0;
+  font: 600 17px/1.2 'Fraunces', Georgia, serif;
+  white-space: nowrap;
+}
+#left {
+  flex: 1;
+  color: var(--text-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+header button {
+  -webkit-app-region: no-drag;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  color: var(--text-2);
+}
+header button:hover {
+  background: var(--hover);
+}
+#close {
+  color: var(--danger);
+}
+#close:hover {
+  background: var(--danger-soft);
+}
+
+#next {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 10px 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+#next svg {
+  color: var(--accent);
+}
+#next-title,
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#next-title {
+  font-weight: 500;
+}
+#next-when,
+.when {
+  flex: none;
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+#tasks {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px 8px;
+  overflow: hidden auto;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+#tasks li {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+#tasks li:hover {
+  background: var(--hover);
+}
+.tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+.tick i {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 2px solid var(--medium);
+  border-radius: 50%;
+  color: transparent;
+}
+[data-priority='high'] .tick i {
+  border-color: var(--high);
+}
+[data-priority='low'] .tick i {
+  border-color: var(--low);
+}
+.tick svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 3.5;
+}
+.tick:hover i {
+  color: var(--text-3);
+}
+.is-done .tick i {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.task {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 7px 2px;
+}
+.is-done .title {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.is-late .when {
+  color: var(--danger);
+  font-weight: 600;
+}
+#empty {
+  margin: auto;
+  padding: 0 16px 24px;
+  color: var(--text-3);
+  text-align: center;
+}

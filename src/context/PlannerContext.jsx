@@ -14,6 +14,7 @@ import { useAlertScheduler } from '../hooks/useAlertScheduler';
 import { startExcelLinks } from '../services/excelLinkService';
 import { startOnlineExcel } from '../services/onlineExcelService';
 import { useHomeScreen } from '../hooks/useHomeScreen';
+import { useSmallWindow } from '../hooks/useSmallWindow';
 import { useOpenOnNewNote } from '../hooks/useOpenOnNewNote';
 import { useBrowserFill } from '../hooks/useBrowserFill';
 import { useBackButton } from '../hooks/useBackButton';
@@ -27,6 +28,7 @@ import { TaskEditorModal } from '../components/tasks/TaskEditorModal';
 import { QuickAddPalette } from '../components/tasks/QuickAddPalette';
 import { ReminderEditor } from '../components/reminders/ReminderEditor';
 import { RenewalDialog } from '../components/reminders/RenewalDialog';
+import { BillDialog } from '../components/reminders/BillDialog';
 import { ReminderTray } from '../components/reminders/ReminderTray';
 import { ShareSheet } from '../components/share/ShareSheet';
 import { UpdateDialog } from '../components/update/UpdateDialog';
@@ -50,7 +52,7 @@ export function PlannerProvider({ children }) {
     () => (allNotes ? [undefined, 'meeting', 'module', 'table', 'folder', 'document'].map((kind) => allNotes.filter((n) => (n.kind || undefined) === kind)) : []),
     [allNotes],
   );
-  const { todayKey } = useClock();
+  const { now, todayKey } = useClock();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -124,12 +126,13 @@ export function PlannerProvider({ children }) {
   const activeReminders = useReminderEngine(rows, settings, { onOpenTask: openTaskEditor, toast });
   const voice = useVoiceAssistant(tasks, settings, todayKey, toast);
   useAlertScheduler(rows, settings, { onOpenTask: openTaskEditor, toast });
+  useSmallWindow(tasks, reminders, settings, todayKey, now);
   // The widget's + starts fresh: whatever editor was left open closes first.
   const quickAddFromWidget = useCallback(() => {
     setEditor(null);
     setQuickAdd('task');
   }, []);
-  const [shared, clearShared] = useHomeScreen(tasks, settings, todayKey, { openQuickAdd: quickAddFromWidget, toast });
+  const [shared, clearShared] = useHomeScreen(tasks, settings, todayKey, { rows, notes: allNotes, openQuickAdd: quickAddFromWidget, openPage: navigate, toast });
 
   useNewKeyListener(() => openTaskEditor());
   const keys = menuKeys(settings.shortcuts);
@@ -167,8 +170,9 @@ export function PlannerProvider({ children }) {
 
   // A card or notification only knows an id, so what it belongs to decides which editor opens.
   const editing = editor?.taskId ? (rows || []).find((t) => t.id === editor.taskId) : null;
-  // One of a renewal's reminders opens the renewal: its date is what there is to change.
+  // One of a renewal's reminders opens the renewal, a bill's the bill: its date is what there is to change.
   const renewal = editing?.renewal && (allNotes || []).find((n) => n.id === editing.renewal);
+  const bill = editing?.bill && (allNotes || []).find((n) => n.id === editing.bill);
   const forReminder = editing ? isReminder(editing) : editor?.isReminder;
 
   return (
@@ -177,6 +181,8 @@ export function PlannerProvider({ children }) {
       {editor && (editor.taskId === null || editing) &&
         (renewal ? (
           <RenewalDialog key={editor.key} item={renewal} onClose={closeTaskEditor} />
+        ) : bill ? (
+          <BillDialog key={editor.key} item={bill} onClose={closeTaskEditor} />
         ) : forReminder ? (
           <ReminderEditor key={editor.key} reminder={editing} start={editor.start} onClose={closeTaskEditor} />
         ) : (

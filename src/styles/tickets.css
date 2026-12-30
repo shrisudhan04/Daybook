@@ -506,3 +506,45 @@
   .tickets__who { flex: 1; }
   .tickets__who .select { min-width: 0; max-width: none; }
 }
+
+/* Trip pages: everything of one trip on a page */
+.ticket-row__icon.is-trip { background: #0f766e; color: #fff; }
+.trip-pages { margin: var(--space-2) 0 var(--space-4); }
+.trip-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.trip-grid__side { display: grid; gap: var(--space-4); min-width: 0; }
+.trip-list, .trip-files, .trip-packing { list-style: none; margin: 0; padding: 0; }
+.trip-actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+.trip-count { color: var(--text-2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+
+.trip-hotel { display: grid; gap: var(--space-2); justify-items: start; }
+.trip-hotel__name { margin: 0; font-weight: 600; }
+.trip-hotel__line { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.trip-hotel__line svg { flex: none; }
+.trip-hotel__facts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: 0; }
+.trip-hotel__facts dt { color: var(--text-3); font-size: var(--text-xs); }
+.trip-hotel__facts dd { margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.trip-hotel__booking { user-select: all; }
+
+.trip-files li, .trip-packing li { display: flex; align-items: center; gap: var(--space-2); min-height: 38px; }
+.trip-files li + li, .trip-packing li + li { border-top: 1px solid var(--border); }
+.trip-files__open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-2); padding: 7px 4px; border-radius: var(--radius-sm); text-align: left; }
+.trip-files__open:hover { background: var(--surface-2); }
+.trip-files__open svg { flex: none; color: var(--accent-text); }
+.trip-files__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-files__kind { margin-left: auto; color: var(--text-3); font-size: var(--text-xs); }
+
+.trip-packing__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.trip-packing li.is-done .trip-packing__text { color: var(--text-3); text-decoration: line-through; }
+.trip-packing__add { display: flex; gap: var(--space-2); }
+.trip-packing__add .input { flex: 1; min-width: 0; }
+.trip-packing__start { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.trip-notes { width: 100%; }
+
+@media (max-width: 900px) {
+  .trip-grid { grid-template-columns: minmax(0, 1fr); }
+}

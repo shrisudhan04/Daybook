@@ -702,9 +702,13 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
     gap: var(--space-3);
-    height: calc(100dvh - var(--cal-top, 180px) - 52px); /* less the page's own bottom space */
-    min-height: 360px;
+    /* The window less the page's own bottom space. In a short window the page scrolls instead of cutting off a day's one item. */
+    --weeks: 5;
+    height: max(calc(100dvh - var(--cal-top, 180px) - 52px), calc(var(--weeks) * 62px + 48px + 26dvh));
     align-items: stretch;
+  }
+  .cal-month-layout:has(.month__cell:nth-child(36)) {
+    --weeks: 6;
   }
   .cal-month-layout > .cal-swipe {
     min-height: 0;
@@ -726,7 +730,21 @@
     padding: 4px 6px;
   }
   .cal-month-layout .month__cell-head {
-    min-height: 22px;
+    flex: none;
+    height: 26px;
+  }
+  /* 20px and a gap of 2: MonthView counts how many of these fit whole. */
+  .cal-month-layout .month__items {
+    gap: 2px;
+  }
+  .cal-month-layout .month__items :is(.cal-task, .cal-reminder, .cal-trip) {
+    flex: none;
+    height: 20px;
+    min-height: 0;
+    padding-block: 0;
+  }
+  .cal-month-layout .month__more {
+    align-self: center;
   }
   /* The day's list: a short band, the date and buttons on the left, what's on that day beside them. */
   .cal-month-layout .agenda {

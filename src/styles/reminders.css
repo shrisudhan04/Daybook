@@ -208,6 +208,94 @@
 .renewal-days {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+/* Bills: what to pay and when, this month's total above them. */
+.bill-total {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-5);
+  margin: 0 0 var(--space-2);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.bill-total strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.bill-due {
+  flex: none;
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+}
+.bill-due__amount {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bill-pay {
+  flex: none;
+  margin-right: 4px;
+}
+.bill-currency {
+  flex: none;
+  width: 92px;
+}
+.bill-paid-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-2);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.bill-paid {
+  display: grid;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+.bill-paid li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 34px;
+  color: var(--text-2);
+}
+.bill-paid li + li {
+  border-top: 1px solid var(--border);
+}
+.bill-paid__amount {
+  margin-left: auto;
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 560px) {
+  .bill-row {
+    flex-wrap: nowrap;
+  }
+  .bill-row .alarm-row__open {
+    flex-basis: 0;
+  }
+  .bill-pay {
+    margin-right: 0;
+  }
+  .bill-pay > span {
+    display: none;
+  }
+  /* Three buttons beside each other, on narrow phones too. */
+  .page--reminders .page-header__actions {
+    flex-wrap: wrap;
+  }
+  .page--reminders .page-header__actions .btn {
+    padding-inline: var(--space-3);
+  }
+  .page--reminders .page-header__actions .btn svg {
+    display: none;
+  }
+}
 .empty__actions {
   display: flex;
   flex-wrap: wrap;

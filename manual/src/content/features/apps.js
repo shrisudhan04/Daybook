@@ -15,12 +15,33 @@ export const APPS = [
     steps: {
       desktop: [
         'Click the Onedesk icon in the tray to open the window.',
-        'Right-click it for [[Open Onedesk]], **Start with Windows**, **Open with D on the desktop** and [[Quit Onedesk]].',
+        'Right-click it for [[Open Onedesk]], **Small window on top**, **Start with Windows**, **Open with D on the desktop** and [[Quit Onedesk]].',
         'With **Open with D on the desktop** on, press {{D}} on the empty desktop to bring Onedesk up.',
       ],
     },
     notes: ['Quit Onedesk from the tray and reminders stop on this computer until it runs again.'],
-    related: ['windows-cards', 'notifications-settings'],
+    related: ['small-window', 'windows-cards', 'notifications-settings'],
+  },
+  {
+    id: 'small-window',
+    module: 'apps',
+    title: 'Small window on top',
+    summary: "Today's tasks and your next reminder in a corner of the screen while you work in other programs.",
+    platforms: ['desktop'],
+    desktopLabel: 'Windows app',
+    updated: '2026-12-30',
+    keywords: ['small window', 'always on top', 'pin', 'corner', 'mini', 'floating', 'today'],
+    purpose: ['The small window stays above your other programs. It shows the tasks of today and what is overdue, and the next reminder.'],
+    steps: {
+      desktop: [
+        "On the Dashboard, choose the small window button at the top of today's tasks. You can also switch it on in [[Settings]] › **Small window**, or right-click the Onedesk icon in the tray and choose **Small window on top**.",
+        'Drag it by its top to where you want it, and pull its edges to change its size.',
+        'Tick a task to mark it done, or choose a task or the reminder to open it in Onedesk.',
+        'Choose the red cross to close it.',
+      ],
+    },
+    notes: ['It remembers its place and size, and comes back when Onedesk starts if it was open.'],
+    related: ['windows-tray', 'windows-cards', 'dashboard-today'],
   },
   {
     id: 'windows-cards',
@@ -73,21 +94,29 @@ export const APPS = [
   {
     id: 'android-widget',
     module: 'apps',
-    title: 'Today widget',
-    summary: "See today's tasks on your home screen, tick them off and add new ones.",
+    title: 'Home screen widgets',
+    summary: "Today's tasks, your next reminder, renewals and today's Logbook rows on your home screen.",
     platforms: ['phone'],
     phoneLabel: 'Android app',
-    updated: '2026-12-15',
-    keywords: ['widget', 'home screen', 'today widget'],
-    purpose: ['The Today widget lists today\'s and overdue tasks with tick boxes, says how many are left, and has a [[+]] to add a task.'],
+    updated: '2026-12-30',
+    keywords: ['widget', 'widgets', 'home screen', 'today widget', 'next reminder', 'renewals widget', 'logbook widget', 'days left'],
+    purpose: [
+      'The Today widget lists today\'s and overdue tasks with tick boxes, says how many are left, and has a [[+]] to add a task.',
+      '**Next reminder** shows the reminder to come and the ones after it, **Renewals** the days left on what expires, and **Logbook** the rows you wrote today with their status.',
+    ],
     steps: {
       phone: [
-        'Open [[Settings]] › **Home screen** and choose [[Add to home screen]]. (Or long-press your home screen, tap **Widgets** and find Onedesk.)',
+        'Open [[Settings]] › **Home screen** and choose [[Add]] beside a widget. (Or long-press your home screen, tap **Widgets** and find Onedesk.)',
         'Tick a task on the widget to mark it done.',
         'Tap [[+]] to add a task, a task to open it, or the header to open Onedesk.',
+        'On the other widgets, tap a reminder to open it, or anywhere else to open its page.',
+        'Hold a widget and pull its edge to make it taller: it shows more rows.',
       ],
     },
-    notes: ['Ticks made on the widget are saved into Onedesk the next time it runs.'],
+    notes: [
+      'Ticks made on the widget are saved into Onedesk the next time it runs.',
+      'Days left and the next reminder stay right while Onedesk is closed. Changes made on another device show once Onedesk has been opened on the phone.',
+    ],
     related: ['quick-add'],
   },
   {

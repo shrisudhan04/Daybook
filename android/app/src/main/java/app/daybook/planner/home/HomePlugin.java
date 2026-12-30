@@ -14,8 +14,8 @@ import java.lang.ref.WeakReference;
 import java.time.LocalDate;
 
 /**
- * OnedeskHome: Onedesk's home-screen widget and "Share to Onedesk".
- * Events to the web app: launchAction ({action: 'quickAdd'}), shared ({text, subject}) and
+ * OnedeskHome: Onedesk's home-screen widgets and "Share to Onedesk".
+ * Events to the web app: launchAction ({action: 'quickAdd' | 'open:/page'}), shared ({text, subject}) and
  * widgetTicked (ticks are waiting: call takeWidgetTicks).
  */
 @CapacitorPlugin(name = "DaybookHome")
@@ -37,10 +37,11 @@ public class HomePlugin extends Plugin {
     @Override
     protected void handleOnNewIntent(Intent intent) {
         if (intent == null) return;
-        if ("quickAdd".equals(intent.getStringExtra(TodayWidget.EXTRA_ACTION))) {
+        String action = intent.getStringExtra(TodayWidget.EXTRA_ACTION);
+        if (action != null) {
             intent.removeExtra(TodayWidget.EXTRA_ACTION);
             JSObject data = new JSObject();
-            data.put("action", "quickAdd");
+            data.put("action", action);
             notifyListeners("launchAction", data, true);
             return;
         }
@@ -75,12 +76,31 @@ public class HomePlugin extends Plugin {
         call.resolve();
     }
 
-    /** Asks the launcher to put the Today widget on the home screen (it shows its own prompt). */
+    /** What the other widgets show: reminders, renewals, log (the Logbook's name) and logRows. */
+    @PluginMethod
+    public void setWidgetLists(PluginCall call) {
+        for (String name : new String[] { "reminders", "renewals", "log", "logRows" }) {
+            WidgetStore.saveList(getContext(), name, call.getArray(name, new JSArray()));
+        }
+        ListWidget.refreshAll(getContext());
+        call.resolve();
+    }
+
+    private static Class<?> widget(String name) {
+        switch (name) {
+            case "reminders": return RemindersWidget.class;
+            case "renewals": return RenewalsWidget.class;
+            case "log": return LogWidget.class;
+            default: return TodayWidget.class;
+        }
+    }
+
+    /** Asks the launcher to put a widget on the home screen (it shows its own prompt). */
     @PluginMethod
     public void pinWidget(PluginCall call) {
         AppWidgetManager manager = AppWidgetManager.getInstance(getContext());
         boolean asked = manager.isRequestPinAppWidgetSupported()
-            && manager.requestPinAppWidget(new ComponentName(getContext(), TodayWidget.class), null, null);
+            && manager.requestPinAppWidget(new ComponentName(getContext(), widget(call.getString("widget", "today"))), null, null);
         JSObject result = new JSObject();
         result.put("asked", asked);
         call.resolve(result);

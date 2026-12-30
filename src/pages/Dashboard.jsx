@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bell, BellRing, CalendarClock, Flag, Inbox, NotebookPen, Pin, StickyNote } from 'lucide-react';
+import { Bell, BellRing, CalendarClock, Flag, Inbox, NotebookPen, PictureInPicture2, Pin, StickyNote } from 'lucide-react';
 import { usePlanner } from '../context/plannerContextObject';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
@@ -11,7 +11,8 @@ import { TaskRow } from '../components/tasks/TaskRow';
 import { QuickNote } from '../components/notes/QuickNote';
 import { ReminderButtons } from '../components/reminders/ReminderActions';
 import { EmptyState, Panel } from '../components/ui/misc';
-import { Button } from '../components/ui/Button';
+import { Button, IconButton } from '../components/ui/Button';
+import { hasSmallWindow, useSmallWindowOpen } from '../hooks/useSmallWindow';
 import { addDaysKey, formatMoment, relativeDayInline, toDayKey } from '../utils/date';
 import { compareTasks, isOpen, nextReminderAt, summarize, todaysPlan } from '../utils/taskLogic';
 import { cx } from '../utils/cx';
@@ -28,6 +29,7 @@ export default function Dashboard() {
   const toast = useToast();
   const navigate = useNavigate();
   const [showDone, setShowDone] = useState(false);
+  const [smallOpen, setSmallOpen] = useSmallWindowOpen();
 
   const plan = useMemo(() => todaysPlan(tasks, todayKey), [tasks, todayKey]);
   const summary = summarize(plan, now);
@@ -86,11 +88,22 @@ export default function Dashboard() {
           icon={Flag}
           className="dash-grid__main"
           action={
-            openPlan.length > PRIORITY_LIMIT ? (
-              <Link className="link" to="/tasks?view=today">
-                See all {openPlan.length}
-              </Link>
-            ) : null
+            <span className="panel-actions">
+              {openPlan.length > PRIORITY_LIMIT && (
+                <Link className="link" to="/tasks?view=today">
+                  See all {openPlan.length}
+                </Link>
+              )}
+              {hasSmallWindow && (
+                <IconButton
+                  icon={PictureInPicture2}
+                  active={smallOpen}
+                  aria-pressed={smallOpen}
+                  label={smallOpen ? 'Close the small window' : 'Keep today on top of other programs'}
+                  onClick={() => setSmallOpen(!smallOpen)}
+                />
+              )}
+            </span>
           }
         >
           {openPlan.length ? (

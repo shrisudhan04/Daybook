@@ -54,6 +54,31 @@ export const TICKETS = [
         'Choose a ticket\'s Edit button to change it, attach another file, or [[Delete]] it. Deleting has [[Undo]].',
       ],
     },
-    related: ['add-ticket', 'calendar-views'],
+    related: ['add-ticket', 'trip-page', 'calendar-views'],
+  },
+  {
+    id: 'trip-page',
+    module: 'tickets',
+    title: 'Trip pages',
+    summary: 'Tickets, hotel, documents, packing list and notes of one trip on a single page.',
+    platforms: ['desktop', 'phone'],
+    updated: '2026-12-30',
+    keywords: ['trip', 'trip page', 'hotel', 'packing', 'packing list', 'travel documents', 'itinerary', 'booking number'],
+    purpose: ['A trip page puts everything for one journey together. Tickets that leave between its first and last day are on it by themselves.'],
+    steps: {
+      all: [
+        'Open [[Tickets]] ({{I}}) and choose [[New trip]]. Give it a name and its first and last day, then choose [[Create trip]].',
+        '**Tickets**: choose [[Choose]] to add a ticket from other dates, or leave one out.',
+        '**Hotel**: fill in the name, address, check-in, check-out and booking number. Choosing the address opens it on a map.',
+        '**Documents**: choose [[Add files]] for a visa, insurance or booking, or [[Choose]] to pick files already in Documents.',
+        '**Packing list**: type something to pack and choose [[Add]], or start with [[Add the basics]]. Tick things off as you pack.',
+        '**Notes**: just write. It saves by itself.',
+      ],
+    },
+    notes: [
+      'Your trip pages are listed on the Tickets page: the ones to come first, then past ones.',
+      'Deleting a trip page keeps its tickets and documents.',
+    ],
+    related: ['tickets-list', 'add-ticket'],
   },
 ];

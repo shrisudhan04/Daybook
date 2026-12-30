@@ -1,86 +1,26 @@
 import { useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowDownWideNarrow, ArrowRight, ArrowUpNarrowWide, CalendarClock, ChevronDown, CircleCheck, Pencil, Plus, Ticket, Users } from 'lucide-react';
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, CalendarClock, ChevronDown, CircleCheck, Luggage, Plus, Ticket, Users } from 'lucide-react';
 import { db } from '../db/database';
 import { useClock } from '../context/ClockContext';
 import { useNewKey } from '../hooks/useNewKey';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
-import { FileViewer, viewKind } from '../components/documents/FileViewer';
+import { useOpenFile } from '../components/documents/useOpenFile';
 import { MODE_ICONS, TICKET_ACCEPT, TicketDialog } from '../components/tickets/TicketDialog';
-import { Button, IconButton } from '../components/ui/Button';
+import { SOON, TicketRow } from '../components/tickets/TicketRow';
+import { TripDialog } from '../components/trips/TripDialogs';
+import { TripPage } from '../components/trips/TripPage';
+import { Button } from '../components/ui/Button';
 import { EmptyState, SectionBadge } from '../components/ui/misc';
 import { Segmented } from '../components/ui/Segmented';
-import { fileOf } from '../services/documentService';
 import { deleteTicket, readTicketFile, restoreTicketWithReminder } from '../services/ticketService';
-import { cloudFiles, getSyncState } from '../sync/syncService';
-import { openFile as openInApp, saveFile, safeFileName } from '../platform/files';
 import { TICKET_MODES, journeyDay, shortDay, ticketTitle, ticketsByMonth, travellersOf } from '../utils/tickets';
 import { Select } from '../components/ui/Select';
-import { formatTime } from '../utils/date';
-import { differenceInCalendarDays, format } from 'date-fns';
+import { howFar, packed, sortTrips, tripDates, tripWhen } from '../utils/trips';
+import { format } from 'date-fns';
 import { cx } from '../utils/cx';
-
-// The viewer names a file by its title; a ticket's title is its route, so it is shown under the file's own name.
-const asFile = (n) => ({ ...n, title: n.fileName || 'Ticket' });
-
-const SOON = { today: 'Today', tomorrow: 'Tomorrow' };
-
-function TicketRow({ note, day, onOpen, onEdit }) {
-  const t = note.ticket || {};
-  const Icon = MODE_ICONS[t.mode] || Ticket;
-  const mode = TICKET_MODES.find((m) => m.value === t.mode)?.label || 'Ticket';
-  const twoDays = t.endDate && t.endDate !== t.date;
-  const times = [t.time, t.endTime].filter(Boolean).map(formatTime).join(' – ');
-  const soon = SOON[day] && <span className={cx('trip-soon', `is-${day}`)}>{SOON[day]}</span>;
-  const facts = [t.travellers?.length && t.travellers.join(', '), t.seat, t.pnr && `PNR ${t.pnr}`].filter(Boolean).join(' · ');
-  return (
-    <li className={cx('ticket-row', day === 'done' && 'is-past', SOON[day] && `is-${day}`)}>
-      <button type="button" className="ticket-row__open" onClick={() => onOpen(note)}>
-        <span className={cx('ticket-row__icon', `is-${t.mode || 'other'}`)} role="img" aria-label={mode}>
-          <Icon size={20} aria-hidden />
-        </span>
-        <span className="ticket-row__text">
-          <span className="ticket-row__route">
-            {t.from || '…'}
-            <ArrowRight size={14} aria-label="to" />
-            {t.to || '…'}
-          </span>
-          {(soon || facts) && (
-            <span className="ticket-row__second">
-              {soon}
-              {facts && <span className="ticket-row__facts">{facts}</span>}
-            </span>
-          )}
-        </span>
-        <span className="ticket-row__when">
-          {/* On a phone the label stands here: the second line is this one. */}
-          {soon && <span className="ticket-row__soon">{soon}</span>}
-          <span className="ticket-row__day">
-            {shortDay(t.date)}
-            {twoDays && (
-              <>
-                <ArrowRight size={12} aria-label="to" />
-                {shortDay(t.endDate)}
-              </>
-            )}
-          </span>
-          {times && <span className="ticket-row__time">{times}</span>}
-        </span>
-      </button>
-      <IconButton icon={Pencil} label={`Edit ${ticketTitle(t)}`} onClick={() => onEdit(note)} />
-    </li>
-  );
-}
-
-/** How far a day is from today: "today", "in 14 days", "3 days ago". */
-function howFar(key, todayKey) {
-  const n = differenceInCalendarDays(new Date(`${key}T12:00:00`), new Date(`${todayKey}T12:00:00`));
-  if (n === 0) return 'today';
-  if (n === 1) return 'tomorrow';
-  if (n === -1) return 'yesterday';
-  return n > 0 ? `in ${n} days` : `${-n} days ago`;
-}
 
 /** The trips in date order down a line, with today marked among them: dots, dates and routes only. */
 function TripFlow({ tickets, now, todayKey, onOpen }) {
@@ -151,14 +91,63 @@ function Journeys({ kind, tickets, order, now, folded, onFold, onOpen, onEdit })
   );
 }
 
+/** The trips with a page of their own: name, dates and how the packing goes. */
+function TripPages({ trips, todayKey, onOpen }) {
+  return (
+    <section className="journeys" aria-label="Trip pages">
+      <div className="group-head">
+        <h2 className="task-group__label group-head__label">
+          <SectionBadge small icon={Luggage} tone={2} />
+          Trip pages
+          <span className="group-head__count">{trips.length}</span>
+        </h2>
+      </div>
+      <ul className="ticket-list trip-pages">
+        {trips.map((n) => {
+          const { done, all } = packed(n.trip);
+          const past = n.trip.to < todayKey;
+          return (
+            <li key={n.id} className={cx('ticket-row', past && 'is-past')}>
+              <button type="button" className="ticket-row__open" onClick={() => onOpen(n.id)}>
+                <span className="ticket-row__icon is-trip" aria-hidden>
+                  <Luggage size={20} />
+                </span>
+                <span className="ticket-row__text">
+                  <span className="ticket-row__route">{n.trip.name}</span>
+                  <span className="ticket-row__facts">{[tripWhen(n.trip, todayKey), !past && all > 0 && `${done} of ${all} packed`].filter(Boolean).join(' · ')}</span>
+                </span>
+                <span className="ticket-row__when">
+                  <span className="ticket-row__day">{tripDates(n.trip)}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** Bus and train tickets: added from the ticket's file, journeys to come before completed ones, by the month they travel in. */
 const ORDER_KEY = 'onedesk-tickets-order';
 const FOLD_KEY = 'onedesk-tickets-folded';
 
-export default function Tickets() {
+/** The page of one trip, or all tickets. */
+export default function TicketsPage() {
+  const [params, setParams] = useSearchParams();
+  const trip = params.get('trip');
+  if (trip) return <TripPage key={trip} id={trip} onBack={() => setParams({})} />;
+  return <Tickets openTrip={(id) => setParams({ trip: id })} />;
+}
+
+function Tickets({ openTrip }) {
   const toast = useToast();
   const { now, todayKey } = useClock();
   const tickets = useLiveQuery(() => db.notes.filter((n) => n.kind === 'ticket' && !n.deletedAt).toArray(), []);
+  const trips = useLiveQuery(() => db.notes.filter((n) => n.kind === 'trip' && !n.deletedAt && !!n.trip?.from).toArray(), []);
+  const [newTrip, setNewTrip] = useState(false);
+  const files = useOpenFile();
+  const { open } = files;
   const [mode, setMode] = useState('all');
   // Latest or earliest trip first, kept for next time.
   const [order, setOrder] = useState(() => (globalThis.localStorage?.getItem(ORDER_KEY) === 'asc' ? 'asc' : 'desc'));
@@ -175,11 +164,10 @@ export default function Tickets() {
     globalThis.localStorage?.setItem(FOLD_KEY, next.join(' '));
   };
   const [dialog, setDialog] = useState(null); // { item } or { file, read }
-  const [viewing, setViewing] = useState(null);
   const [reading, setReading] = useState(false);
   const [over, setOver] = useState(false);
   const input = useRef(null);
-  useNewKey(dialog || viewing || reading ? null : () => input.current?.click());
+  useNewKey(dialog || files.viewing || newTrip || reading ? null : () => input.current?.click());
 
   const [who, setWho] = useState(''); // '' for everyone, or one traveller's name
   const people = useMemo(() => travellersOf(tickets || []), [tickets]);
@@ -189,7 +177,7 @@ export default function Tickets() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tickets, mode, who],
   );
-  if (!tickets) return <div className="page page--loading" aria-busy="true" />;
+  if (!tickets || !trips) return <div className="page page--loading" aria-busy="true" />;
 
   const used = TICKET_MODES.filter((m) => tickets.some((n) => (n.ticket?.mode || 'other') === m.value));
   const filters = [{ value: 'all', label: 'All', count: tickets.length }, ...TICKET_MODES.filter((m) => m.value === 'bus' || m.value === 'train' || used.includes(m)).map((m) => ({ ...m, icon: MODE_ICONS[m.value] }))];
@@ -213,39 +201,6 @@ export default function Tickets() {
     }
   };
 
-  const getFile = async (doc) => {
-    const blob = await fileOf(doc, cloudFiles());
-    if (blob) return blob;
-    const { status } = getSyncState();
-    toast.push({
-      message: status === 'off' || status === 'signed-out' ? 'This ticket was added on another device. Sign in to sync in Settings to get it here too.' : "This ticket isn't in the cloud yet. Open Onedesk on the device it was added on.",
-      duration: 6000,
-    });
-    return null;
-  };
-  const openElsewhere = async (doc) => {
-    try {
-      const blob = await getFile(doc);
-      if (!blob) return;
-      if (await openInApp(blob, safeFileName(doc.title))) return;
-      if (await saveFile(blob, safeFileName(doc.title))) toast.success('Saved a copy.');
-    } catch (err) {
-      toast.error(err.message);
-    }
-  };
-  const saveCopy = async (doc) => {
-    try {
-      const blob = await getFile(doc);
-      if (blob && (await saveFile(blob, safeFileName(doc.title)))) toast.success('Saved a copy.');
-    } catch (err) {
-      toast.error(err.message);
-    }
-  };
-  const open = (note) => {
-    const doc = asFile(note);
-    if (viewKind(doc)) setViewing(doc);
-    else openElsewhere(doc);
-  };
   const remove = async (note) => {
     setDialog(null);
     try {
@@ -281,7 +236,14 @@ export default function Tickets() {
       <PageHeader
         title="Tickets"
         subtitle={next ? `Next: ${ticketTitle(next.ticket)}, ${shortDay(next.ticket.date)}` : 'Keep your bus and train tickets in one place'}
-        actions={add}
+        actions={
+          <>
+            <Button icon={Luggage} onClick={() => setNewTrip(true)}>
+              New trip
+            </Button>
+            {add}
+          </>
+        }
       />
       <input
         ref={input}
@@ -293,6 +255,7 @@ export default function Tickets() {
           e.target.value = '';
         }}
       />
+      {!tickets.length && trips.length > 0 && <TripPages trips={sortTrips(trips, todayKey)} todayKey={todayKey} onOpen={openTrip} />}
       {!tickets.length ? (
         <EmptyState icon={Ticket} title="Add your first ticket" action={add}>
           Upload the ticket file, a PDF or a picture. Onedesk reads the details and adds a reminder to your Calendar.
@@ -301,6 +264,7 @@ export default function Tickets() {
         <div className="tickets-layout">
         <TripFlow tickets={tickets.filter((n) => n.ticket?.date && travelling(n))} now={now} todayKey={todayKey} onOpen={open} />
         <div className="tickets">
+          {trips.length > 0 && <TripPages trips={sortTrips(trips, todayKey)} todayKey={todayKey} onOpen={openTrip} />}
           <div className="tickets__bar">
             <Segmented label="Show" value={mode} onChange={setMode} options={filters} size="sm" />
             <span className="tickets__tools">
@@ -331,16 +295,8 @@ export default function Tickets() {
         </div>
       )}
       {dialog && <TicketDialog key={dialog.item?.id || 'new'} item={dialog.item} file={dialog.file} read={dialog.read} people={people} onClose={() => setDialog(null)} onDelete={remove} />}
-      {viewing && (
-        <FileViewer
-          doc={viewing}
-          docs={shown.map(asFile)}
-          getFile={getFile}
-          onOpenElsewhere={openElsewhere}
-          onSave={saveCopy}
-          onClose={() => setViewing(null)}
-        />
-      )}
+      {files.viewer(shown)}
+      {newTrip && <TripDialog onClose={() => setNewTrip(false)} onSaved={(n) => openTrip(n.id)} />}
     </div>
   );
 }

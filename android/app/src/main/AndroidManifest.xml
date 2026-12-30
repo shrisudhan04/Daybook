@@ -62,6 +62,25 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_widget" />
         </receiver>
 
+        <receiver android:name=".home.RemindersWidget" android:exported="false" android:label="@string/widget_reminders_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/reminders_widget" />
+        </receiver>
+        <receiver android:name=".home.RenewalsWidget" android:exported="false" android:label="@string/widget_renewals_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/renewals_widget" />
+        </receiver>
+        <receiver android:name=".home.LogWidget" android:exported="false" android:label="@string/widget_log_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/log_widget" />
+        </receiver>
+
         <!-- Reminders that ring like an alarm clock (alarm/AlarmPlugin.java) -->
         <activity
             android:name=".alarm.AlarmActivity"

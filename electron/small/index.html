@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'" />
+    <title>Onedesk today</title>
+    <link rel="stylesheet" href="small.css" />
+  </head>
+  <body>
+    <header>
+      <h1 id="day">Today</h1>
+      <span id="left"></span>
+      <button type="button" id="open" aria-label="Open Onedesk" title="Open Onedesk">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
+      </button>
+      <button type="button" id="close" aria-label="Close" title="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+      </button>
+    </header>
+    <button type="button" id="next" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 21a2 2 0 0 0 3.4 0M3.3 15.3A1 1 0 0 0 4 17h16a1 1 0 0 0 .7-1.7C19.4 14 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.4 6-2.7 7.3" /></svg>
+      <span id="next-title"></span>
+      <span id="next-when"></span>
+    </button>
+    <ul id="tasks" aria-label="Today's tasks"></ul>
+    <p id="empty" hidden></p>
+    <script src="small.js"></script>
+  </body>
+</html>

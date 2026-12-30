@@ -4,5 +4,11 @@
     <string name="widget_today_description">Today\'s tasks. Tick them off or add a new one.</string>
     <string name="widget_add">Add a task</string>
     <string name="widget_empty">Nothing left for today.\nTap + to add a task.</string>
+    <string name="widget_reminders_label">Next reminder</string>
+    <string name="widget_reminders_description">Your next reminder, and the ones after it.</string>
+    <string name="widget_renewals_label">Renewals</string>
+    <string name="widget_renewals_description">Days left on passports, visas, insurance and subscriptions.</string>
+    <string name="widget_log_label">Logbook</string>
+    <string name="widget_log_description">Today\'s rows of your Logbook, with their status.</string>
     <string name="share_label">Add to Onedesk</string>
 </resources>

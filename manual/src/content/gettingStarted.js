@@ -252,7 +252,7 @@ export const GETTING_STARTED = [
       {
         heading: 'Only on the phone',
         list: [
-          'A (Today widget)(/features/apps/android-widget) for your home screen.',
+          '(Widgets)(/features/apps/android-widget) for your home screen.',
           'Alarms that ring over the lock screen: (Alarms on Android)(/features/apps/android-alarms).',
           'Share text from any app into Onedesk: (Share to Onedesk)(/features/apps/share-to-onedesk).',
           'Fill logins in Chrome and other apps: (Fill logins on your phone)(/features/passwords/phone-autofill).',

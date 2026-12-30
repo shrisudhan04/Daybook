@@ -67,6 +67,17 @@ contextBridge.exposeInMainWorld('daybookDesktop', {
       return () => ipcRenderer.removeListener('fill:paired', handler);
     },
   },
+  /** The small window on top of other programs (electron/small.cjs): what it shows, and whether it is open. */
+  small: {
+    update: (data) => ipcRenderer.send('small:update', data),
+    set: (open) => ipcRenderer.send('small:set', open === true),
+    isOpen: () => ipcRenderer.invoke('small:is-open'),
+    onChange(callback) {
+      const handler = (_event, open) => callback(open);
+      ipcRenderer.on('small:open', handler);
+      return () => ipcRenderer.removeListener('small:open', handler);
+    },
+  },
   /** Calls back when Onedesk is opened from the tray, the desktop or its icon after its window was closed. */
   onOpened(callback) {
     const handler = () => callback();

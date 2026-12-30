@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import { AlarmClock, AlarmClockOff, Bell, BellOff, BellRing, CalendarSync, Plus, Route, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { AlarmClock, AlarmClockOff, Bell, BellOff, BellRing, CalendarSync, Plus, ReceiptText, Route, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/database';
 import { usePlanner } from '../context/plannerContextObject';
 import { useNewKey } from '../hooks/useNewKey';
+import { useHoldToShow } from '../hooks/useHoldToShow';
 import { useClock } from '../context/ClockContext';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -12,6 +13,8 @@ import { AlarmNotice } from '../components/reminders/AlarmNotice';
 import { ReminderButtons } from '../components/reminders/ReminderActions';
 import { deleteReminder } from '../components/reminders/ReminderEditor';
 import { RENEWAL_ICONS, RenewalDialog, deleteRenewalWithUndo } from '../components/reminders/RenewalDialog';
+import { BillDialog } from '../components/reminders/BillDialog';
+import { BillsPanel } from '../components/reminders/BillsPanel';
 import { Button, IconButton } from '../components/ui/Button';
 import { EmptyState, Panel } from '../components/ui/misc';
 import { setReminderOn } from '../services/reminderService';
@@ -22,59 +25,6 @@ import { cx } from '../utils/cx';
 import { daysLeft, leftLabel, leftTone, renewalKind, renewalTitle, shortDate } from '../utils/renewals';
 import { remindAt, tripOver } from '../utils/tickets';
 import { deleteTicketReminder, undoTicketReminderDelete } from '../services/ticketService';
-
-/**
- * Delete shows on a long press (phone) or a right click (computer), and hides again on a tap anywhere else.
- * The tap that ends a long press doesn't open the reminder.
- */
-function useHoldToShow() {
-  const [shown, setShown] = useState(false);
-  const row = useRef(null);
-  const timer = useRef(null);
-  const held = useRef(false);
-  useEffect(() => {
-    if (!shown) return undefined;
-    const away = (e) => !row.current?.contains(e.target) && setShown(false);
-    const esc = (e) => e.key === 'Escape' && setShown(false);
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [shown]);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const stop = () => clearTimeout(timer.current);
-  return {
-    shown,
-    rowProps: {
-      ref: row,
-      onContextMenu: (e) => {
-        e.preventDefault();
-        setShown(true);
-      },
-      onPointerDown: (e) => {
-        if (e.pointerType === 'mouse') return;
-        held.current = false;
-        stop();
-        timer.current = setTimeout(() => {
-          held.current = true;
-          setShown(true);
-          navigator.vibrate?.(15);
-        }, 500);
-      },
-      onPointerUp: stop,
-      onPointerMove: stop,
-      onPointerCancel: stop,
-      onClickCapture: (e) => {
-        if (!held.current) return;
-        held.current = false;
-        e.preventDefault();
-        e.stopPropagation();
-      },
-    },
-  };
-}
 
 function ReminderRow({ row }) {
   const { openReminder } = usePlanner();
@@ -225,24 +175,29 @@ export default function Reminders() {
   const { now, todayKey } = useClock();
   const tickets = useLiveQuery(() => db.notes.filter((n) => n.kind === 'ticket' && !n.deletedAt).toArray(), []);
   const renewals = useLiveQuery(() => db.notes.filter((n) => n.kind === 'renewal' && !n.deletedAt).toArray(), []);
+  const bills = useLiveQuery(() => db.notes.filter((n) => n.kind === 'bill' && !n.deletedAt && !!n.bill?.date).toArray(), []);
+  const [bill, setBill] = useState(null); // 'new', or the bill being changed
   const [renewal, setRenewal] = useState(null); // 'new', or the renewal being changed
-  if (loading || !tickets || !renewals) return <div className="page page--loading" aria-busy="true" />;
+  if (loading || !tickets || !renewals || !bills) return <div className="page page--loading" aria-busy="true" />;
 
   // Tickets show under Trips, with the switch of their reminder; their reminders aren't listed again below.
   const trips = tickets
     .filter((n) => n.ticket?.date && !tripOver(n.ticket, now))
     .sort((a, b) => `${a.ticket.date}T${a.ticket.time}`.localeCompare(`${b.ticket.date}T${b.ticket.time}`));
   const ofTicket = new Set(tickets.map((n) => n.reminderId).filter(Boolean));
-  // A renewal's reminders show with it, not again below.
-  const reminders = all.filter((r) => !ofTicket.has(r.id) && !r.renewal);
+  // The reminders of renewals and bills show with them, not again below.
+  const reminders = all.filter((r) => !ofTicket.has(r.id) && !r.renewal && !r.bill);
   const expiring = renewals.filter((n) => n.renewal?.date).sort((a, b) => a.renewal.date.localeCompare(b.renewal.date));
   const nextOf = (id) => all.filter((r) => r.renewal === id && isOpen(r)).sort((a, b) => nextReminderAt(a) - nextReminderAt(b))[0];
-  const any = reminders.length > 0 || trips.length > 0 || expiring.length > 0;
+  const any = reminders.length > 0 || trips.length > 0 || expiring.length > 0 || bills.length > 0;
   const on = reminders.filter(isOpen).sort((a, b) => nextReminderAt(a) - nextReminderAt(b));
   const off = reminders.filter((r) => !isOpen(r)).sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
   const next = on.find((r) => nextReminderAt(r) > now);
   const add = (
     <>
+      <Button icon={ReceiptText} onClick={() => setBill('new')}>
+        New bill
+      </Button>
       <Button icon={CalendarSync} onClick={() => setRenewal('new')}>
         New renewal
       </Button>
@@ -277,6 +232,7 @@ export default function Reminders() {
             </ul>
           </Panel>
         )}
+        {bills.length > 0 && <BillsPanel notes={bills} reminders={all.filter((r) => r.bill && isOpen(r))} onOpen={setBill} />}
         {expiring.length > 0 && (
           <Panel id="reminders-renewals" title="Renewals" icon={CalendarSync} tone={3}>
             <ul className="alarm-list">
@@ -302,6 +258,7 @@ export default function Reminders() {
           </Panel>
         )}
       </div>
+      {bill && <BillDialog item={bill === 'new' ? null : bill} onClose={() => setBill(null)} />}
       {renewal && <RenewalDialog item={renewal === 'new' ? null : renewal} onClose={() => setRenewal(null)} />}
     </div>
   );

@@ -37,7 +37,7 @@ public class TodayWidget extends AppWidgetProvider {
     /** Set on the + button's intent; HomePlugin opens quick add for it. */
     public static final String EXTRA_ACTION = "daybookAction";
     /** The alarm plugin already opens a task for this extra (alarm/AlarmScheduler.EXTRA_TASK_ID). */
-    private static final String EXTRA_OPEN_TASK = "daybookTaskId";
+    static final String EXTRA_OPEN_TASK = "daybookTaskId";
 
     private static final int HEADER_DP = 44 + 8 + 6;
     private static final int ROW_DP = 38;

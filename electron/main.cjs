@@ -15,6 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createCards, cardFile } = require('./cards.cjs');
+const { createSmall, smallFile } = require('./small.cjs');
 const { createDesktopKey } = require('./desktop-key.cjs');
 const { setUpShare } = require('./share.cjs');
 const { setUpExcelFiles } = require('./excel-files.cjs');
@@ -47,6 +48,8 @@ let browserFill = null;
 let tray = null;
 let cards = null;
 let desktopKey = null;
+let small = null;
+let drawTray = () => {};
 let quitting = false;
 
 const stateFile = () => path.join(app.getPath('userData'), 'desktop-state.json');
@@ -60,7 +63,7 @@ const ALARM_SOUNDS = [['Alarm', 'Alarm', 'Alarm'], ['Call', 'Ringtone', 'Ring']]
 );
 const alarmSound = (id) => ALARM_SOUNDS.find((s) => s.id === id) || ALARM_SOUNDS[0];
 
-let state = { alerts: [], fired: {}, toldAboutTray: false, autostartSet: false, alarmSound: 'Alarm', cards: [], theme: 'system', desktopKey: true };
+let state = { alerts: [], fired: {}, toldAboutTray: false, autostartSet: false, alarmSound: 'Alarm', cards: [], theme: 'system', desktopKey: true, small: { open: false } };
 
 function loadState() {
   try {
@@ -193,6 +196,12 @@ function createTray() {
   const menu = () =>
     Menu.buildFromTemplate([
       { label: 'Open Onedesk', click: openOnedesk },
+      {
+        label: 'Small window on top',
+        type: 'checkbox',
+        checked: small.isOpen(),
+        click: (item) => small.set(item.checked),
+      },
       { type: 'separator' },
       {
         label: 'Start with Windows',
@@ -222,13 +231,15 @@ function createTray() {
         },
       },
     ]);
-  tray.setContextMenu(menu());
+  drawTray = () => tray.setContextMenu(menu());
+  drawTray();
   tray.on('click', openOnedesk);
 }
 
 app.on('second-instance', openOnedesk);
 app.on('before-quit', () => {
   quitting = true;
+  small?.quit();
 });
 // Hidden in the tray is not "all windows closed": keep running.
 app.on('window-all-closed', (event) => event.preventDefault());
@@ -246,6 +257,10 @@ app.whenReady().then(() => {
       const part = cardFile(pathname.slice('/reminder-cards/'.length), { root: ROOT, dist: DIST });
       return part ? net.fetch(pathToFileURL(part).toString()) : new Response(null, { status: 404 });
     }
+    if (pathname.startsWith('/small-window/')) {
+      const part = smallFile(pathname.slice('/small-window/'.length));
+      return part ? net.fetch(pathToFileURL(part).toString()) : new Response(null, { status: 404 });
+    }
     let file = path.normalize(path.join(DIST, decodeURIComponent(pathname)));
     // Unknown paths get index.html, so client-side routes like /tasks work on reload.
     if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
@@ -258,6 +273,22 @@ app.whenReady().then(() => {
     onAction: onCardAction,
     alarmSound: () => `app://daybook/alarm-sound/${alarmSound(state.alarmSound).id}`,
   });
+
+  small = createSmall({
+    state,
+    save: saveState,
+    onAction: onCardAction,
+    onChange: (open) => {
+      drawTray();
+      win?.webContents.send('small:open', open);
+    },
+  });
+  ipcMain.on('small:update', (event, data) => {
+    if (!win || event.sender !== win.webContents || !data || typeof data !== 'object') return;
+    small.update(data);
+  });
+  ipcMain.on('small:set', (event, open) => win && event.sender === win.webContents && small.set(open === true));
+  ipcMain.handle('small:is-open', () => small.isOpen());
 
   ipcMain.on('alerts:schedule', (_event, alerts, shown) => {
     if (!Array.isArray(alerts)) return;
@@ -361,6 +392,7 @@ app.whenReady().then(() => {
   createTray();
   createWindow({ hidden: startHidden });
   cards.restore();
+  small.restore();
   checkAlerts();
   setInterval(checkAlerts, CHECK_EVERY_MS);
 });

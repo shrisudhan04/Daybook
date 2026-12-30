@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { hasHomeScreen, onHomeScreen, setWidgetTasks, takeWidgetTicks } from '../platform/home';
+import { hasHomeScreen, onHomeScreen, setWidgetLists, setWidgetTasks, takeWidgetTicks } from '../platform/home';
 import { setTaskDone } from '../services/taskService';
 import { upcomingAlerts } from '../utils/alerts';
-import { widgetTasks } from '../utils/homeScreen';
+import { widgetLists, widgetLog, widgetTasks } from '../utils/homeScreen';
 
 /**
- * Android's home screen: keeps the Today widget up to date, saves the ticks made on it, opens
+ * Android's home screen: keeps the widgets up to date, saves the ticks made on it, opens
  * quick add for its + button, and returns text shared to Onedesk from another app.
  */
-export function useHomeScreen(tasks, settings, todayKey, { openQuickAdd, toast }) {
+export function useHomeScreen(tasks, settings, todayKey, { rows, notes, openQuickAdd, openPage, toast }) {
   const [shared, setShared] = useState(null);
   const applying = useRef(Promise.resolve());
 
@@ -32,12 +32,12 @@ export function useHomeScreen(tasks, settings, todayKey, { openQuickAdd, toast }
     applyTicks();
     const visible = () => document.visibilityState === 'visible' && applyTicks();
     document.addEventListener('visibilitychange', visible);
-    const stop = onHomeScreen({ onTicks: applyTicks, onQuickAdd: openQuickAdd, onShared: setShared });
+    const stop = onHomeScreen({ onTicks: applyTicks, onQuickAdd: openQuickAdd, onOpenPage: openPage, onShared: setShared });
     return () => {
       document.removeEventListener('visibilitychange', visible);
       stop();
     };
-  }, [applyTicks, openQuickAdd]);
+  }, [applyTicks, openQuickAdd, openPage]);
 
   useEffect(() => {
     if (!hasHomeScreen || !tasks || !settings.loaded) return undefined;
@@ -47,6 +47,16 @@ export function useHomeScreen(tasks, settings, todayKey, { openQuickAdd, toast }
     }, 300);
     return () => clearTimeout(timer);
   }, [tasks, settings, todayKey]);
+
+  useEffect(() => {
+    if (!hasHomeScreen || !rows || !notes || !settings.loaded) return undefined;
+    const timer = setTimeout(() => {
+      const kind = (k) => notes.filter((n) => n.kind === k);
+      const log = widgetLog(kind('table'), kind('module'), localStorage.getItem('daybook-task-log'));
+      setWidgetLists(widgetLists({ rows, settings, renewals: kind('renewal'), log, todayKey, now: new Date() })).catch(() => {});
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [rows, notes, settings, todayKey]);
 
   return [shared, useCallback(() => setShared(null), [])];
 }

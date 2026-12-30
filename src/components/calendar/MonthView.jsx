@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { addDays, eachDayOfInterval, endOfMonth, endOfWeek, format, startOfMonth, startOfWeek } from 'date-fns';
 import { Plus } from 'lucide-react';
 import { fromDayKey, toDayKey } from '../../utils/date';
@@ -7,6 +7,31 @@ import { cx } from '../../utils/cx';
 import { CalendarReminder, CalendarTrip, CalendarTask, dropTarget } from './CalendarItems';
 
 const MAX_VISIBLE = 3;
+const ITEM = 22; // an item and the gap under it, where the month fills the window (calendar.css)
+
+/**
+ * How many whole items a day has room for where the month fills the window (its rows share the height, so what
+ * doesn't fit would be cut off); null where rows grow with what is in them.
+ */
+function useRoom(rows) {
+  const grid = useRef(null);
+  const [room, setRoom] = useState(null);
+  useLayoutEffect(() => {
+    const el = grid.current;
+    const measure = () => {
+      const cell = el.querySelector('.month__cell');
+      if (!cell || getComputedStyle(cell).overflow !== 'hidden') return setRoom(null);
+      const { paddingTop, paddingBottom } = getComputedStyle(cell);
+      const free = el.clientHeight / rows - 1 - parseFloat(paddingTop) - parseFloat(paddingBottom) - 26 - 4;
+      return setRoom(Math.max(1, Math.floor((free + 2) / ITEM)));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [rows]);
+  return [grid, room];
+}
 
 export function MonthView({ cursor, index, now, todayKey, weekStartsOn, selected, onSelect, onCreate, onOpen, onDropTask }) {
   const [over, setOver] = useState(null);
@@ -15,6 +40,8 @@ export function MonthView({ cursor, index, now, todayKey, weekStartsOn, selected
     start: startOfWeek(startOfMonth(month), { weekStartsOn }),
     end: endOfWeek(endOfMonth(month), { weekStartsOn }),
   });
+  const [grid, fits] = useRoom(days.length / 7);
+  const most = fits ?? MAX_VISIBLE;
   const weekdays = Array.from({ length: 7 }, (_, i) => format(addDays(startOfWeek(month, { weekStartsOn }), i), 'EEE'));
 
   return (
@@ -26,16 +53,28 @@ export function MonthView({ cursor, index, now, todayKey, weekStartsOn, selected
           </span>
         ))}
       </div>
-      <div className="month__grid">
+      <div className="month__grid" ref={grid}>
         {days.map((date) => {
           const key = toDayKey(date);
           const tasks = index.byDay.get(key) || [];
           const reminders = index.reminders.get(key) || [];
           const trips = index.trips?.get(key) || [];
           const items = trips.length + tasks.length + reminders.length;
-          const room = Math.max(0, MAX_VISIBLE - trips.length);
+          const room = Math.max(0, most - trips.length);
           const hasOverdue = tasks.some((t) => isOverdue(t, now));
           const hasHigh = tasks.some((t) => t.priority === 'high' && t.status !== 'done');
+          const more = items > most && (
+            <button
+              type="button"
+              className="month__more"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect(key);
+              }}
+            >
+              {items - most} more
+            </button>
+          );
           return (
             <div
               key={key}
@@ -61,6 +100,7 @@ export function MonthView({ cursor, index, now, todayKey, weekStartsOn, selected
               <div className="month__cell-head">
                 <span className="month__date">{date.getDate()}</span>
                 {hasHigh && <span className="deadline-mark" title="High-priority deadline" />}
+                {fits !== null && more}
                 <button
                   type="button"
                   className="month__add"
@@ -74,7 +114,7 @@ export function MonthView({ cursor, index, now, todayKey, weekStartsOn, selected
                 </button>
               </div>
               <div className="month__items">
-                {trips.slice(0, MAX_VISIBLE).map((n) => (
+                {trips.slice(0, most).map((n) => (
                   <CalendarTrip key={`t-${n.id}`} note={n} compact />
                 ))}
                 {tasks.slice(0, room).map((t) => (
@@ -82,18 +122,7 @@ export function MonthView({ cursor, index, now, todayKey, weekStartsOn, selected
                 ))}
                 {tasks.length < room &&
                   reminders.slice(0, room - tasks.length).map((r) => <CalendarReminder key={`r-${r.task.id}`} item={r} onOpen={onOpen} />)}
-                {items > MAX_VISIBLE && (
-                  <button
-                    type="button"
-                    className="month__more"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelect(key);
-                    }}
-                  >
-                    {items - MAX_VISIBLE} more
-                  </button>
-                )}
+                {fits === null && more}
               </div>
             </div>
           );

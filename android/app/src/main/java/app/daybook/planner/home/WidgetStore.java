@@ -9,7 +9,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * What the Today widget shows, and the ticks made on it that Onedesk has not applied yet.
+ * What the widgets show, and the ticks made on it that Onedesk has not applied yet.
  * The app sends the tasks (src/hooks/useHomeScreen.js); ticks wait here until it next runs.
  */
 final class WidgetStore {
@@ -17,6 +17,7 @@ final class WidgetStore {
     private static final String PREFS = "daybook_widget";
     private static final String TASKS = "tasks";
     private static final String PENDING = "pending";
+    private static final String LIST = "list_";
 
     private WidgetStore() {}
 
@@ -33,7 +34,19 @@ final class WidgetStore {
     }
 
     static synchronized List<JSONObject> tasks(Context context) {
-        JSONArray array = read(context, TASKS);
+        return objects(read(context, TASKS));
+    }
+
+    /** What a list widget shows: "reminders", "renewals", "log" or "logRows". */
+    static synchronized List<JSONObject> list(Context context, String name) {
+        return objects(read(context, LIST + name));
+    }
+
+    static synchronized void saveList(Context context, String name, JSONArray rows) {
+        prefs(context).edit().putString(LIST + name, rows.toString()).apply();
+    }
+
+    private static List<JSONObject> objects(JSONArray array) {
         List<JSONObject> list = new ArrayList<>();
         for (int i = 0; i < array.length(); i++) {
             JSONObject o = array.optJSONObject(i);

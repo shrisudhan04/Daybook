@@ -8,9 +8,11 @@
  *  - notes keep the losing text as a "(conflicted copy)" note, so no writing is lost;
  *  - meetings merge their questions one by one (each keeps its latest edit);
  *  - module tables merge their rows the same way;
+ *  - a bill marked as paid on either side counts as paid;
  *  - settings are merged field by field, and device-only fields never leave the device.
  */
 import { mergeMeeting } from '../utils/meetings';
+import { mergeBill } from '../utils/bills';
 import { mergeTable } from '../utils/tables';
 import { SYNCED_TABLES } from './tracking';
 
@@ -132,9 +134,9 @@ export function resolveConflict(table, local, remote, { makeId, now = new Date()
     const winner = localWins ? strip(local) : remoteRow;
     const loser = localWins ? remoteRow : strip(local);
     const meeting = winner.kind === 'meeting';
-    const module = ['module', 'table', 'folder', 'document', 'ticket', 'renewal'].includes(winner.kind);
+    const module = ['module', 'table', 'folder', 'document', 'ticket', 'renewal', 'bill', 'trip'].includes(winner.kind);
     // A meeting merges its questions; only differing minutes need a copy. A note keeps the losing text as a copy.
-    row = meeting ? mergeMeeting(winner, loser) : winner.kind === 'table' ? mergeTable(winner, loser) : winner;
+    row = meeting ? mergeMeeting(winner, loser) : winner.kind === 'table' ? mergeTable(winner, loser) : winner.kind === 'bill' ? mergeBill(winner, loser) : winner;
     if (!module && (loser.content !== winner.content || (!meeting && loser.title !== winner.title))) {
       extra.push({
         ...loser,

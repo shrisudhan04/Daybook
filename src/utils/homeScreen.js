@@ -1,9 +1,16 @@
 import { addDaysKey, formatTime } from './date';
 import { PRIORITY_RANK, completedDay, dueAt, isOpen, compareTasks } from './taskLogic';
 import { LIMITS } from './validation';
+import { upcomingAlerts } from './alerts';
+import { renewalTitle } from './renewals';
+import { dayColumn, isLog, subjectColumn } from './rowTools';
+import { cellText, isSection, liveRows, mainColumn, tidy } from './tables';
 
 const WIDGET_DAYS = 7;
 const WIDGET_MAX = 80;
+const LIST_MAX = 20;
+const LIST_TEXT_MAX = 120;
+const REMINDERS_AHEAD_MS = 60 * 24 * 60 * 60 * 1000;
 const SHARED_TITLE_MAX = 120;
 
 /**
@@ -32,6 +39,40 @@ export function widgetTasks(tasks, todayKey, alerts = []) {
       completedDay: completedDay(t),
       alertIds: alertIds.get(t.id) || [],
     }));
+}
+
+/** The daily log on the widget: the one written in last (`last` is its id), else the one changed last. */
+export function widgetLog(tables, modules, last) {
+  const live = new Set(modules.map((m) => m.id));
+  return tables
+    .filter((t) => t.table && live.has(t.moduleId) && isLog(t) && dayColumn(t.table) && subjectColumn(t.table))
+    .sort((a, b) => (b.id === last) - (a.id === last) || (b.updatedAt || '').localeCompare(a.updatedAt || ''))[0];
+}
+
+/**
+ * What the other widgets are given: the reminders to come (enough to go on while Onedesk is closed), the renewals, and
+ * today's rows of the log. `log` holds the log itself, or nothing.
+ */
+export function widgetLists({ rows, settings, renewals, log, todayKey, now }) {
+  const day = log && dayColumn(log.table);
+  const subject = log && subjectColumn(log.table);
+  const status = log && mainColumn(log.table);
+  const today = log ? liveRows(log.table).filter((r) => !isSection(r) && r.cells[day.id] === todayKey) : [];
+  return {
+    reminders: upcomingAlerts(rows, { ...settings, deadlineWarningMin: 0 }, now, REMINDERS_AHEAD_MS)
+      .slice(0, LIST_MAX)
+      .map((a) => ({ at: Date.parse(a.at), title: a.taskTitle, taskId: a.taskId })),
+    renewals: renewals
+      .filter((n) => n.renewal?.date)
+      .sort((a, b) => a.renewal.date.localeCompare(b.renewal.date))
+      .slice(0, LIST_MAX)
+      .map((n) => ({ title: renewalTitle(n.renewal), date: n.renewal.date })),
+    log: log ? [{ title: log.title }] : [],
+    logRows: today.slice(0, LIST_MAX).map((r) => {
+      const option = status?.options.find((o) => o.id === r.cells[status.id]);
+      return { day: todayKey, text: clip(tidy(cellText(subject, r.cells[subject.id])) || 'Empty row', LIST_TEXT_MAX), status: option?.label || '', tone: option?.color || 'grey' };
+    }),
+  };
 }
 
 function clip(text, max) {

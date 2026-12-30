@@ -44,6 +44,14 @@ export const ACTIVITY_LABELS = {
   renewal_updated: 'Edited renewal',
   renewal_deleted: 'Moved renewal to trash',
   renewal_restored: 'Restored renewal',
+  bill_created: 'Added bill',
+  bill_updated: 'Edited bill',
+  bill_deleted: 'Moved bill to trash',
+  bill_restored: 'Restored bill',
+  trip_created: 'Added trip',
+  trip_updated: 'Edited trip',
+  trip_deleted: 'Moved trip to trash',
+  trip_restored: 'Restored trip',
 };
 
 /** Appends to the history log. Call inside a transaction that includes db.activity. */

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  BellRing, BookOpen, Check, ChevronsDownUp, ChevronsUpDown, Database, Download, History, Info, Keyboard, Mic, Monitor, Moon, Palette, Pencil, Plus, RotateCcw, Smartphone, Sun, Tags, Trash2, Upload, User, Volume2, X,
+  BellRing, BookOpen, Check, ChevronsDownUp, ChevronsUpDown, Database, Download, History, Info, Keyboard, Mic, Monitor, Moon, Palette, Pencil, PictureInPicture2, Plus, RotateCcw, Smartphone, Sun, Tags, Trash2, Upload, User, Volume2, X,
 } from 'lucide-react';
 import { db } from '../db/database';
 import { usePlanner } from '../context/plannerContextObject';
@@ -30,6 +30,7 @@ import {
 import { purgeTask, restoreTask } from '../services/taskService';
 import { purgeNote, restoreNote } from '../services/noteService';
 import { restoreRenewal } from '../services/renewalService';
+import { restoreBill } from '../services/billService';
 import { purgeEntry, restoreEntry } from '../services/moduleService';
 import { purgeDocumentPart, restoreDocumentPart } from '../services/documentService';
 import { cloudFiles } from '../sync/syncService';
@@ -39,6 +40,7 @@ import { WAKE_PHRASE } from '../utils/voice';
 import { SyncPanel } from '../components/sync/SyncPanel';
 import { PremiumPanel } from '../premium/PremiumPanel';
 import { syncConfigured } from '../sync/supabase';
+import { hasSmallWindow, useSmallWindowOpen } from '../hooks/useSmallWindow';
 import { PhoneApp } from '../components/settings/PhoneApp';
 import { hasHomeScreen, pinWidget } from '../platform/home';
 import { RELEASES_PAGE } from '../platform/updates';
@@ -61,7 +63,15 @@ import { noteTitle } from '../utils/notes';
 import { meetingTitle } from '../utils/meetings';
 import { plural } from '../utils/cx';
 
-const TRASH_KINDS = { task: 'Task', reminder: 'Reminder', note: 'Note', meeting: 'Meeting', module: 'Module', table: 'Table', folder: 'Folder', document: 'File', ticket: 'Ticket', renewal: 'Renewal' };
+/** The widgets for a phone's home screen: [id, name, what it shows]. */
+const WIDGETS = [
+  ['today', 'Today widget', "See today's tasks on your home screen, tick them off and add new ones without opening Onedesk."],
+  ['reminders', 'Next reminder widget', 'Your next reminder, and the ones after it when you make the widget taller.'],
+  ['renewals', 'Renewals widget', 'What expires or renews, with the days left.'],
+  ['log', 'Logbook widget', "Today's rows of your Logbook, with their status."],
+];
+
+const TRASH_KINDS = { task: 'Task', reminder: 'Reminder', note: 'Note', meeting: 'Meeting', module: 'Module', table: 'Table', folder: 'Folder', document: 'File', ticket: 'Ticket', renewal: 'Renewal', bill: 'Bill', trip: 'Trip' };
 const isDocumentPart = (item) => item.kind === 'folder' || item.kind === 'document' || item.kind === 'ticket';
 const isTaskRow = (item) => item.kind === 'task' || item.kind === 'reminder';
 const isModulePart = (item) => item.kind === 'module' || item.kind === 'table';
@@ -190,7 +200,7 @@ function updateHint(update) {
 }
 
 /** The sections of Settings, in page order: each one opens and closes (an accordion), remembered on this device. */
-const FOLDS = ['profile', 'sync', 'phone-app', 'appearance', 'notifications', 'home-screen', 'voice', 'categories', 'data', 'trash', 'about', 'shortcuts'];
+const FOLDS = ['profile', 'sync', 'phone-app', 'appearance', 'notifications', 'small-window', 'home-screen', 'voice', 'categories', 'data', 'trash', 'about', 'shortcuts'];
 
 export default function Settings() {
   const folds = usePanelFolds(FOLDS, ['profile']);
@@ -199,6 +209,7 @@ export default function Settings() {
   const toast = useToast();
   const navigate = useNavigate();
   const fileRef = useRef(null);
+  const [smallOpen, setSmallOpen] = useSmallWindowOpen();
   const [newCategory, setNewCategory] = useState('');
   const [categoryError, setCategoryError] = useState('');
   const [permission, setPermission] = useState(() => (platform === 'web' ? notificationPermission() : 'default'));
@@ -309,7 +320,7 @@ export default function Settings() {
   };
 
   const restore = (item) =>
-    (isTaskRow(item) ? restoreTask : isModulePart(item) ? restoreEntry : isDocumentPart(item) ? restoreDocumentPart : item.kind === 'renewal' ? restoreRenewal : restoreNote)(item.id)
+    (isTaskRow(item) ? restoreTask : isModulePart(item) ? restoreEntry : isDocumentPart(item) ? restoreDocumentPart : item.kind === 'renewal' ? restoreRenewal : item.kind === 'bill' ? restoreBill : restoreNote)(item.id)
       .then(() => toast.success(`Restored "${item.title}".`))
       .catch((err) => toast.error(err.message));
   const purge = (item) => (isTaskRow(item) ? purgeTask : isModulePart(item) ? purgeEntry : isDocumentPart(item) ? (id) => purgeDocumentPart(id, cloudFiles()) : purgeNote)(item.id).catch((err) => toast.error(err.message));
@@ -462,27 +473,46 @@ export default function Settings() {
           </p>
         </Panel>
 
-        {hasHomeScreen && (
-          <Panel id="home-screen" title="Home screen" icon={Smartphone} tone={1}>
+        {hasSmallWindow && (
+          <Panel id="small-window" title="Small window" icon={PictureInPicture2} tone={1}>
             <div className="settings-row settings-row--split">
               <div>
-                <p className="settings-row__title">Today widget</p>
-                <p className="hint">See today's tasks on your home screen, tick them off and add new ones without opening Onedesk.</p>
+                <p className="settings-row__title">Keep today on top</p>
+                <p className="hint">
+                  Today's tasks and your next reminder in a corner of the screen while you work in other programs. Drag it by its top, and tick tasks off in it.
+                </p>
               </div>
-              <div className="settings-row__actions">
-                <Button
-                  size="sm"
-                  icon={Plus}
-                  onClick={() =>
-                    pinWidget()
-                      .then((asked) => !asked && toast.push({ message: 'Long-press your home screen, tap Widgets, then find Onedesk.', duration: 7000 }))
-                      .catch((err) => toast.error(err.message))
-                  }
-                >
-                  Add to home screen
-                </Button>
-              </div>
+              <button type="button" role="switch" className="switch" aria-checked={smallOpen} aria-label="Small window" onClick={() => setSmallOpen(!smallOpen)}>
+                <span className="switch__thumb" />
+              </button>
             </div>
+          </Panel>
+        )}
+
+        {hasHomeScreen && (
+          <Panel id="home-screen" title="Home screen" icon={Smartphone} tone={1}>
+            {WIDGETS.map(([id, name, about]) => (
+              <div key={id} className="settings-row settings-row--split">
+                <div>
+                  <p className="settings-row__title">{name}</p>
+                  <p className="hint">{about}</p>
+                </div>
+                <div className="settings-row__actions">
+                  <Button
+                    size="sm"
+                    icon={Plus}
+                    aria-label={`Add the ${name} to the home screen`}
+                    onClick={() =>
+                      pinWidget(id)
+                        .then((asked) => !asked && toast.push({ message: 'Long-press your home screen, tap Widgets, then find Onedesk.', duration: 7000 }))
+                        .catch((err) => toast.error(err.message))
+                    }
+                  >
+                    Add
+                  </Button>
+                </div>
+              </div>
+            ))}
             <p className="hint">
               To save something from another app, tap Share there and choose Onedesk. When you select text, Add to Onedesk is in the menu too.
             </p>
