@@ -5,8 +5,8 @@ import { cellText } from '../../utils/tables';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 
-/** When a row's status changed, newest first. `about` is the row's own text; `column` the status column. */
-export function RowHistoryDialog({ row, column, about, onClose }) {
+/** The status changes of a row, newest first. `about` is the row's own text, when it isn't shown elsewhere. */
+export function RowLog({ row, column, about }) {
   const { todayKey } = useClock();
   const tone = (label) => `status--${column.options.find((o) => o.label === label)?.color || 'grey'}`;
   const chip = (label) => (
@@ -16,7 +16,7 @@ export function RowHistoryDialog({ row, column, about, onClose }) {
   );
   const log = [...(row.log || [])].reverse();
   return (
-    <Modal title={`${column.name} history`} size="sm" onRequestClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
+    <>
       <div className="row-log__top">
         {about && <p className="row-log__about">{about}</p>}
         <p className="row-log__now">
@@ -41,6 +41,15 @@ export function RowHistoryDialog({ row, column, about, onClose }) {
           <span>The next time you change the status, it shows here.</span>
         </div>
       )}
+    </>
+  );
+}
+
+/** When a row's status changed. `about` is the row's own text; `column` the status column. */
+export function RowHistoryDialog({ row, column, about, onClose }) {
+  return (
+    <Modal title={`${column.name} history`} size="sm" onRequestClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
+      <RowLog row={row} column={column} about={about} />
     </Modal>
   );
 }

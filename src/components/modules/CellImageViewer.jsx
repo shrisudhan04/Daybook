@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, ImageOff, LayoutGrid, Pencil, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, ImageOff, LayoutGrid, Pencil, ScanText, Trash2 } from 'lucide-react';
 import { Button, IconButton } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { imageBlob } from '../../services/cellImageService';
 import { PictureDraw } from './PictureDraw';
+import { PictureTextDialog } from './PictureText';
 import { cloudFiles } from '../../sync/syncService';
 
 /** A picture's address on this page while it shows: { url, missing }. */
@@ -32,7 +33,7 @@ function usePicture(tableId, image) {
   return shown;
 }
 
-function Thumb({ tableId, image, number, count, onOpen }) {
+export function Thumb({ tableId, image, number, count, onOpen }) {
   const { url, missing } = usePicture(tableId, image);
   return (
     <button type="button" className="img-thumb" onClick={onOpen} aria-label={`Open picture ${number} of ${count}: ${image.name}`}>
@@ -47,9 +48,11 @@ function Thumb({ tableId, image, number, count, onOpen }) {
 /**
  * Pictures of a table in a pop-up. Two or more open as small previews; choosing one shows it large. One opens
  * large straight away. In the large view, the arrows (or ← →) go through them. `images` may name their `column`.
+ * `start` is the picture to open at once; `onText(image, text)` puts the words of a picture in its cell.
  */
-export function CellImageViewer({ tableId, images, title, onRemove, onDraw, onClose }) {
-  const [index, setIndex] = useState(images.length > 1 ? null : 0); // null: the previews
+export function CellImageViewer({ tableId, images, title, start, onRemove, onDraw, onText, onClose }) {
+  const [index, setIndex] = useState(start !== undefined ? Math.max(0, images.findIndex((x) => x.id === start)) : images.length > 1 ? null : 0); // null: the previews
+  const [reading, setReading] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const previews = index === null;
   const at = previews ? 0 : Math.min(index, images.length - 1);
@@ -94,6 +97,9 @@ export function CellImageViewer({ tableId, images, title, onRemove, onDraw, onCl
       </Modal>
     );
 
+  if (reading && shown.url)
+    return <PictureTextDialog url={shown.url} onPut={(text) => onText(image, text).then(onClose)} onClose={() => setReading(false)} />;
+
   const many = images.length > 1;
   return (
     <Modal
@@ -115,6 +121,11 @@ export function CellImageViewer({ tableId, images, title, onRemove, onDraw, onCl
           {onDraw && (
             <Button variant="ghost" icon={Pencil} disabled={!shown.url} onClick={() => setDrawing(true)}>
               Draw
+            </Button>
+          )}
+          {onText && (
+            <Button variant="ghost" icon={ScanText} disabled={!shown.url} onClick={() => setReading(true)}>
+              Read text
             </Button>
           )}
           <Button variant="ghost" icon={Trash2} onClick={() => onRemove(image)}>

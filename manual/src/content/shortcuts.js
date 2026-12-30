@@ -43,6 +43,7 @@ export const SHORTCUTS = [
       ['Arrows, {{Shift}}+arrows, {{Ctrl}}+arrows', 'Move, extend the selection, jump to the edge'],
       ['{{Tab}} / {{Shift+Tab}}', 'Move right / left'],
       ['{{Enter}}, {{F2}} or start typing', 'Edit the cell'],
+      ['{{Shift+F2}}', 'Open the comments of the cell'],
       ['{{Enter}} / {{Shift+Enter}} / {{Esc}} while editing', 'Save and move down / new line / cancel'],
       ['{{Ctrl+F}} or {{Ctrl+H}}', 'Find and replace'],
       ['{{Ctrl+`}}', 'Show formulas instead of results'],

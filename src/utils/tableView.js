@@ -102,7 +102,7 @@ export const usableFilters = (table, filters = {}) =>
   });
 
 /** The rows to show. Headings stay where they are, with the matching rows under each in the order you sort by. */
-export function viewRows(table, { query, status, filters, sort, day } = {}) {
+export function viewRows(table, { query, status, filters, sort, day, only } = {}) {
   let rows = visibleRows(table, { query, status });
   const active = usableFilters(table, filters).map(({ column, filter }) => {
     const values = filter.values && new Set(filter.values);
@@ -110,6 +110,8 @@ export function viewRows(table, { query, status, filters, sort, day } = {}) {
   });
   // `day` is { column, value }: only the rows of that day.
   if (day) active.push((row) => row.cells[day.column] === day.value);
+  // `only` is a map or set of the row ids to keep.
+  if (only) active.push((row) => only.has(row.id));
   if (active.length) {
     const kept = rows.filter((r) => isSection(r) || active.every((test) => test(r)));
     rows = kept.filter((r, i) => !isSection(r) || (kept[i + 1] && !isSection(kept[i + 1])));

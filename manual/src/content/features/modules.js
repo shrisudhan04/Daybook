@@ -76,7 +76,7 @@ export const MODULE_FEATURES = [
     summary: "Log your tasks each day: rows that fill themselves in, today's rows, a text for your update, reminders and status history.",
     platforms: ['desktop', 'phone'],
     updated: '2026-12-30',
-    keywords: ['logbook', 'daily log', 'task log', 'today', 'copy update', 'remind me', 'row reminder', 'status history', 'fill in new rows', 'ctrl n'],
+    keywords: ['logbook', 'daily log', 'task log', 'today', 'copy update', 'remind me', 'row reminder', 'status history', 'fill in new rows', 'ctrl n', 'repeating rows', 'daily call', 'every day', 'waiting too long', 'pending', 'weekly report', 'pdf', 'word'],
     purpose: [
       'A table with a number, a date, a task and a status works as a logbook. New rows start with the next number and today, so you only write the task.',
       'The parts work in other tables too: **Today** in every table with a date column, and the reminders and history in every table.',
@@ -94,8 +94,31 @@ export const MODULE_FEATURES = [
       {
         heading: 'Rows that fill themselves in',
         list: [
-          'This is on by itself for a table with **log** or **logbook** in its name.',
-          "For any other table, choose [[Fill in new rows]] in the table's [[⋯]] menu. [[Stop filling in new rows]] switches it off.",
+          'This is on by itself for a table called **Log** or **Logbook**, with Work view on, or with repeating rows.',
+          "For any table, choose [[Daily log…]] in the table's [[⋯]] menu and switch [[Fill in new rows]] on or off.",
+        ],
+      },
+      {
+        heading: 'Rows that repeat',
+        list: [
+          "In the table's [[⋯]] menu, choose [[Daily log…]] and [[Add a repeating row]]. Write what it says, such as \"Daily call\", choose its days, and choose [[Add]].",
+          "Or start from a row you have: in its [[⋯]] menu, choose [[Repeat this row…]].",
+          'The row is added the first time you open Onedesk on each of its days. If you delete it, it stays away until its next day.',
+        ],
+      },
+      {
+        heading: 'Rows that wait too long',
+        list: [
+          'In [[Daily log…]], set **Waiting too long** to a number of days. It is off until you do.',
+          'Rows that stay Waiting, Pending, On hold or Blocked that long show the number of days under their status. Choose [[Waiting too long]] above the table to see only those rows.',
+          'You get one reminder about them, and another only when a new row has waited too long.',
+        ],
+      },
+      {
+        heading: 'Weekly report',
+        list: [
+          "In the table's [[⋯]] menu, choose [[Weekly report]]. It shows the week's rows as finished, in progress and waiting, with the hours.",
+          'Go to another week with the arrows, then choose [[PDF]] or [[Word]] to save it. The table needs a date column.',
         ],
       },
     ],
@@ -105,7 +128,7 @@ export const MODULE_FEATURES = [
       'Deleting a row takes its reminder along; [[Undo]] brings both back.',
       'Status history starts with Onedesk 1.30.33: earlier changes were not kept.',
     ],
-    related: ['work-view', 'tables-editing', 'columns-statuses', 'sort-filter'],
+    related: ['work-view', 'rows-in-detail', 'columns-statuses', 'sort-filter'],
   },
   {
     id: 'work-view',
@@ -157,6 +180,40 @@ export const MODULE_FEATURES = [
       'The board needs a status column.',
     ],
     related: ['tables-log', 'columns-statuses', 'excel-link'],
+  },
+  {
+    id: 'rows-in-detail',
+    module: 'modules',
+    title: 'Open a row, group rows, comments and text from pictures',
+    summary: 'See one row as a full page, put rows in groups, comment on a cell, and copy the words out of a picture.',
+    platforms: ['desktop', 'phone'],
+    updated: '2026-12-30',
+    keywords: ['open row', 'row page', 'group rows', 'group by', 'comment', 'note on a cell', 'read text', 'text from picture', 'ocr', 'screenshot'],
+    purpose: [
+      'A row with long texts and pictures is easier to read as a page of its own. Groups put the rows under headings, each with its own count and hours.',
+      'A comment says something about a cell without changing its text.',
+    ],
+    steps: {
+      desktop: [
+        "In a row's [[⋯]] menu, choose [[Open row]]. Change any value there; the arrows at the bottom go to the row before or after.",
+        "In the table's [[⋯]] menu, choose [[Group rows…]], pick what to group by, such as the status or the week, and choose [[OK]]. Click a heading to fold its rows.",
+        'Right-click a cell, choose [[Add comment…]], write it and choose [[Add comment]]. A small orange corner marks the cell; click the corner to read, add or delete comments.',
+        'Open a picture in a cell and choose [[Read text]]. Correct the words if needed, then choose [[Copy]] or [[Add to the cell]].',
+      ],
+      phone: [
+        "In a row's [[⋯]] menu, tap [[Open row]]. Change any value there; the arrows at the bottom go to the row before or after.",
+        "In the table's [[⋯]] menu, tap [[Group rows…]], pick what to group by, and tap [[OK]]. Tap a heading to fold its rows.",
+        'To comment, open the row and tap the comment icon beside a value.',
+        'Open a picture and tap [[Read text]]. Correct the words if needed, then tap [[Copy]] or [[Add to the cell]].',
+      ],
+    },
+    shortcuts: [{ keys: '{{Shift+F2}}', action: 'Open the comments of the selected cell' }],
+    notes: [
+      'Groups are only how you see the table on this device. Choose **Grouped by …** above the table to stop.',
+      'Comments stay in Onedesk: they are not written to Excel.',
+      'Reading text works best with clear English text. It happens on your device; the picture is not sent anywhere.',
+    ],
+    related: ['tables-log', 'tables-editing', 'sort-filter'],
   },
   {
     id: 'tables-editing',

@@ -99,6 +99,18 @@ export function PlannerProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [todayKey, settings.loaded]);
 
+  // Logs add the rows that repeat today, and look for rows waiting too long: on opening, and when the date changes.
+  useEffect(() => {
+    import('../services/dailyRows')
+      .then((m) => m.runDay())
+      .then((done) => {
+        const added = done.filter((d) => d.added);
+        if (added.length) toast.push({ message: `Added ${added.map((d) => `${plural(d.added, 'repeating row')} to "${d.title}"`).join(', ')}.`, duration: 6000 });
+      })
+      .catch((err) => toast.error(`Couldn't add the repeating rows: ${err.message}`));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayKey]);
+
   const openTaskEditor = useCallback((taskOrId = null, defaults = {}) => {
     const taskId = typeof taskOrId === 'string' ? taskOrId : taskOrId?.id ?? null;
     setQuickAdd(null);

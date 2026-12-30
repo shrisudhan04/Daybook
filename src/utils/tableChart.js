@@ -4,7 +4,7 @@
  */
 import { addDays, addMonths, addWeeks, endOfWeek, format, startOfMonth, startOfWeek } from 'date-fns';
 import { fromDayKey, toDayKey } from './date';
-import { dayColumn, numberColumn, subjectColumn } from './rowTools';
+import { dayColumn, numberColumn, repeatingColumns } from './rowTools';
 import { cellText, isSection, liveRows, mainColumn, tidy } from './tables';
 import { hoursByDay, hoursColumn, round2, toHours } from './timeSpent';
 
@@ -17,18 +17,6 @@ export function chartMeasures(table) {
   const hours = hoursColumn(table);
   const columns = table.columns.filter((c) => (c.type === 'number' && c !== number) || c === hours);
   return [{ value: '', label: 'Number of rows' }, ...columns.map((c) => ({ value: c.id, label: c.name }))];
-}
-
-/** Text columns that work as a choice: the same few words come back in them (a service from an Excel file, say). */
-export function repeatingColumns(table) {
-  const rows = liveRows(table).filter((r) => !isSection(r));
-  const skip = [numberColumn(table), subjectColumn(table), hoursColumn(table)];
-  return table.columns.filter((c) => {
-    if (c.type !== 'text' || skip.includes(c)) return false;
-    const values = rows.map((r) => tidy(r.cells[c.id])).filter(Boolean);
-    const kinds = new Set(values.map((v) => v.toLowerCase())).size;
-    return kinds > 1 && kinds <= MOST_GROUPS && kinds <= values.length / 2 && values.length >= rows.length / 2;
-  });
 }
 
 /** What it can be split by: [{ value, label }]. Text columns count when the same few words come back in them. */

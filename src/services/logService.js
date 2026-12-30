@@ -1,6 +1,6 @@
 /** Finished tasks as rows of a daily log, and the timers of rows (utils/timeSpent). */
 import { db } from '../db/database';
-import { fillsRows, dayColumn, subjectColumn } from '../utils/rowTools';
+import { isLog, dayColumn, subjectColumn } from '../utils/rowTools';
 import { isSection, liveRows, mainColumn, sameText } from '../utils/tables';
 import { running, stopTimer, withTimer } from '../utils/timeSpent';
 import { toDayKey } from '../utils/date';
@@ -11,7 +11,7 @@ const LAST = 'daybook-task-log';
 /** The tables that are a log (a Logbook, or one with Fill in new rows on) with Work view on, the one used last first. */
 export async function logTables() {
   const modules = new Set((await db.notes.filter((n) => n.kind === 'module' && !n.deletedAt).toArray()).map((m) => m.id));
-  const tables = await db.notes.filter((n) => n.kind === 'table' && !n.deletedAt && !!n.table && n.workView && modules.has(n.moduleId) && fillsRows(n)).toArray();
+  const tables = await db.notes.filter((n) => n.kind === 'table' && !n.deletedAt && !!n.table && n.workView && modules.has(n.moduleId) && isLog(n)).toArray();
   const usable = tables.filter((t) => dayColumn(t.table) && logSubject(t.table));
   const last = localStorage.getItem(LAST);
   return usable.sort((a, b) => (b.id === last) - (a.id === last) || (b.updatedAt || '').localeCompare(a.updatedAt || ''));

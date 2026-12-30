@@ -49,7 +49,7 @@ export async function deleteReminder(row, toast) {
 }
 
 /** The days of the week it rings on, in the order of your week. */
-function DayPicker({ days, onChange, error }) {
+export function DayPicker({ days, onChange, error }) {
   const { settings } = usePlanner();
   const flip = (d) => onChange(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort());
   return (

@@ -4,7 +4,7 @@ import { cellText, isSection, tidy } from '../../utils/tables';
 import { dayColumn, numberColumn, subjectColumn } from '../../utils/rowTools';
 import { hoursColumn } from '../../utils/timeSpent';
 import { cx, plural } from '../../utils/cx';
-import { repeatingColumns } from '../../utils/tableChart';
+import { repeatingColumns } from '../../utils/rowTools';
 import { Elapsed } from './TableTools';
 
 const PAGE = 50;

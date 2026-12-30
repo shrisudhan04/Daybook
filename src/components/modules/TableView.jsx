@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowRight, ArrowUp, Bell, CalendarCheck, Kanban, Play, Square, Check, ClipboardCopy, History, ListPlus, Image as ImageIcon, Columns3, Eye, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Rows3, Search, SearchX, Share2, Sheet, Table2, TableProperties, Trash2, X, ChevronsDown, ChevronsUp } from 'lucide-react';
+  CalendarRange, ChevronDown, ChevronRight, Clock, Group, MessageSquareText, NotebookPen, PanelRightOpen, Repeat, ArrowDown, ArrowRight, ArrowUp, Bell, CalendarCheck, Kanban, Play, Square, Check, ClipboardCopy, History, Image as ImageIcon, Columns3, Eye, FileDown, FileUp, FilterX, Heading, ListFilter, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, Replace, Rows3, Search, SearchX, Share2, Sheet, Table2, TableProperties, Trash2, X, ChevronsDown, ChevronsUp } from 'lucide-react';
 import { format } from 'date-fns';
 import { usePlanner } from '../../context/plannerContextObject';
 import { useClock } from '../../context/ClockContext';
@@ -9,7 +9,7 @@ import { useNewKey } from '../../hooks/useNewKey';
 import { ReminderEditor } from '../reminders/ReminderEditor';
 import { RowHistoryDialog } from './RowHistoryDialog';
 import { copyText } from '../../platform/vault';
-import { dayColumn, fillsRows, numberColumn, rowsOfDay, subjectColumn, updateText } from '../../utils/rowTools';
+import { dayColumn, numberColumn, rowsOfDay, subjectColumn, updateText } from '../../utils/rowTools';
 import { addDaysKey, formatMoment, fromDayKey } from '../../utils/date';
 import { isOpen, nextReminderAt } from '../../utils/taskLogic';
 import { LIMITS } from '../../utils/validation';
@@ -17,12 +17,12 @@ import { useColumnResize } from '../../hooks/useColumnResize';
 import { moveColumn, useColumnDrag } from '../../hooks/useColumnDrag';
 import { useRowMotion } from '../../hooks/useRowMotion';
 import {
-  addRow, bringBackRow, deleteEntry, moveRow, removeRow, restoreEntry, setCell, setColumns, setColumnWidths, setFillRows, setSection, setWorkView,
+  addRow, bringBackRow, deleteEntry, moveRow, removeRow, restoreEntry, setCell, setColumns, setColumnWidths, setSection, setWorkView,
   editTable,
 } from '../../services/moduleService';
-import { cellText, columnWidths, isSection, isWorkingStatus, liveRows, mainColumn, progress, tidy } from '../../utils/tables';
+import { cellText, cleanValue, columnWidths, isSection, isWorkingStatus, liveRows, mainColumn, progress, tidy } from '../../utils/tables';
 import { allRowCount, rowCount, SORT_LABELS, splitMatches, usableFilters, viewRows } from '../../utils/tableView';
-import { cx, plural } from '../../utils/cx';
+import { cx, newId, plural } from '../../utils/cx';
 import { afterAnimation, justCompletedTable, reducedMotion } from '../../utils/motion';
 import { Button, IconButton } from '../ui/Button';
 import { Confetti } from '../ui/Confetti';
@@ -44,6 +44,14 @@ import { startRowTimer, stopRowTimer, undoStop } from '../../services/logService
 import { running } from '../../utils/timeSpent';
 import { TableBoard } from './TableBoard';
 import { ChartsIcon, TableChartsDialog, TimerBar, TimeTotals } from './TableTools';
+import { CommentDialog } from './CommentDialog';
+import { GroupDialog } from './GroupDialog';
+import { LogSettingsDialog } from './LogSettings';
+import { RowPage } from './RowPage';
+import { WeekReportDialog } from './WeekReport';
+import { chartGroups } from '../../utils/tableChart';
+import { repeatCells, waitingTooLong } from '../../utils/logRules';
+import { canGroup, groupRows } from '../../utils/rowGroups';
 import { Segmented } from '../ui/Segmented';
 import { headingsToRows, mergeLayout, rowsToHeadings } from '../../utils/tableEdits';
 import { evaluateTable, isFormula, withResults } from '../../utils/formulas';
@@ -79,7 +87,7 @@ function useSavedView(id) {
     (next) => {
       setView(next);
       try {
-        if (next.sort || Object.keys(next.filters || {}).length) localStorage.setItem(key, JSON.stringify(next));
+        if (next.sort || next.group || Object.keys(next.filters || {}).length) localStorage.setItem(key, JSON.stringify(next));
         else localStorage.removeItem(key);
       } catch {
         // It still works until you leave the page.
@@ -255,7 +263,11 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
   const [onlyToday, setOnlyToday] = useState(false);
   const [remind, setRemind] = useState(null); // the row to set a reminder for
   const [history, setHistory] = useState(null); // the id of the row whose status history shows
-  const { reminders } = usePlanner();
+  const [onlyLate, setOnlyLate] = useState(false); // only the rows waiting too long
+  const [page, setPage] = useState(null); // the id of the row open as a page
+  const [comment, setComment] = useState(null); // the cell whose comments are open: { rowId, colId }
+  const [repeating, setRepeating] = useState(null); // the cells of a row to repeat
+  const { reminders, settings } = usePlanner();
   const { todayKey } = useClock();
   const [view, setView] = useSavedView(id);
   const [finding, setFinding] = useState(null); // a new number each time Find is asked for
@@ -283,21 +295,40 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
   const todayCount = rowsOfDay(table, todayKey);
   const byDay = onlyToday && !!dateColumn;
   const dateId = dateColumn?.id;
+  const late = useMemo(() => waitingTooLong(table, entry.waitDays, todayKey), [table, entry.waitDays, todayKey]);
+  const byLate = onlyLate && late.size > 0;
   const shown = useMemo(
-    () => viewRows(table, { query, status: filter, ...view, day: byDay ? { column: dateId, value: todayKey } : null }),
-    [table, query, filter, view, byDay, dateId, todayKey],
+    () => viewRows(table, { query, status: filter, ...view, day: byDay ? { column: dateId, value: todayKey } : null, only: byLate ? late : null }),
+    [table, query, filter, view, byDay, dateId, todayKey, byLate, late],
   );
-  const motion = useRowMotion(shown, { slideIn: !goTo?.id });
+  // Formulas: what each works out to; highlight rules: the colours they give (both from the whole table).
+  const calc = useMemo(() => evaluateTable(table), [table]);
+  const ruled = useMemo(() => ruleStyles(table, calc), [table, calc]);
+  const textOf = (row, c) => {
+    const value = row.cells[c.id];
+    if (isFormula(value)) return calc.get(row.id, c.id)?.text ?? '';
+    if (c.type === 'date' && value) return format(fromDayKey(value), 'd MMM yyyy');
+    return cellText(c, value);
+  };
+  // The rows as laid out: under a heading for each status, service or week, when they are grouped.
+  const grouped = view.group && canGroup(table, view.group) ? view.group : null;
+  const groupName = grouped && (table.columns.find((c) => c.id === grouped)?.name || { day: 'Day', week: 'Week', month: 'Month' }[grouped]);
+  const layOut = (rows, folded = view.folded) => (grouped ? groupRows(table, rows, grouped, { today: todayKey, weekStartsOn: settings.weekStartsOn, text: textOf, folded }) : rows);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const laid = useMemo(() => layOut(shown), [table, shown, grouped, view.folded, todayKey, settings.weekStartsOn, calc]);
+  const foldGroup = (key) => setView({ ...view, folded: { ...view.folded, [key]: !view.folded?.[key] } });
+  const motion = useRowMotion(laid, { slideIn: !goTo?.id });
   const filters = usableFilters(table, view.filters);
   const sorted = view.sort && table.columns.find((c) => c.id === view.sort.column);
-  const filtered = !!query.trim() || !!filter || byDay || filters.length > 0;
+  const filtered = !!query.trim() || !!filter || byDay || byLate || filters.length > 0;
   // Export and Share as Excel: only the rows the filter or search shows, when one is on; otherwise every row.
   const toExport = filtered ? { ...entry, table: withResults(table, shown) } : entry;
   const showAll = ({ keepToday = false } = {}) => {
     setQuery('');
     setStatus(null);
     if (!keepToday) setOnlyToday(false);
-    if (view.filters) setView({ ...view, filters: {} });
+    setOnlyLate(false);
+    if (view.filters || view.folded) setView({ ...view, filters: {}, folded: {} });
   };
   const clearFilter = (columnId) => setView({ ...view, filters: Object.fromEntries(Object.entries(view.filters).filter(([k]) => k !== columnId)) });
 
@@ -308,7 +339,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
   // Going to a row: show all rows, far enough to include it, then scroll to it.
   useEffect(() => {
     if (!goTo?.id) return undefined;
-    const i = viewRows(table, { sort: view.sort }).findIndex((r) => r.id === goTo.id);
+    const i = layOut(viewRows(table, { sort: view.sort }), {}).findIndex((r) => r.id === goTo.id);
     if (i < 0) return undefined;
     showAll();
     setLimit((n) => Math.max(n, i + 1));
@@ -352,7 +383,8 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   const showFound = (cell) => {
-    const i = shown.findIndex((r) => r.id === cell.rowId);
+    if (grouped && view.folded) setView({ ...view, folded: {} });
+    const i = layOut(shown, {}).findIndex((r) => r.id === cell.rowId);
     setLimit((n) => Math.max(n, i + 1));
     setFoundCell(cell);
   };
@@ -360,7 +392,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
 
   const run = (promise) => promise.catch((err) => toast.error(err.message));
   // Excel's way of selecting and editing (useTableSelection): which cell is open for typing, and with what key.
-  const visible = shown.slice(0, limit);
+  const visible = laid.slice(0, limit);
   const merges = mergeLayout(visible, table.columns); // merged cells as shown now
   const [editing, setEditing] = useState(null); // { rowId, colId, seed, at }
   const [look, setLook] = useTableLook(id);
@@ -421,6 +453,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
   const pick = useTableSelection({
     entry,
     onLink: () => askLink(),
+    onComment: (rowId, colId) => setComment({ rowId, colId }),
     rows: visible,
     hidden: hiddenAt,
     onHide: hideCols,
@@ -438,9 +471,6 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
     onError: (err) => toast.error(err.message),
     onDone: (message) => toast.push({ message }),
   });
-  // Formulas: what each works out to; highlight rules: the colours they give (both from the whole table).
-  const calc = useMemo(() => evaluateTable(table), [table]);
-  const ruled = useMemo(() => ruleStyles(table, calc), [table, calc]);
   const showFormulas = !!look.showFormulas;
   // Ctrl+` shows the formulas in place of their results, as in Excel.
   useEffect(() => {
@@ -506,7 +536,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
     return run(
       addRow(id, options).then((row) => {
         showAll({ keepToday: !!row.cells && !!dateId && row.cells[dateId] === todayKey });
-        if (!options?.afterId && options?.afterId !== null) setLimit((n) => Math.max(n, all.length + 1));
+        if (!options?.afterId && options?.afterId !== null) setLimit((n) => Math.max(n, all.length + laid.length - shown.length + 2));
         setAdded(row.id);
       }),
     );
@@ -552,13 +582,6 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
     [reminders, id],
   );
   const subject = subjectColumn(table);
-  const fills = fillsRows(entry);
-  const textOf = (row, c) => {
-    const value = row.cells[c.id];
-    if (isFormula(value)) return calc.get(row.id, c.id)?.text ?? '';
-    if (c.type === 'date' && value) return format(fromDayKey(value), 'd MMM yyyy');
-    return cellText(c, value);
-  };
   // What a row is about, in one line, or with its own `lines` (blank ones left out).
   const aboutRow = (row, lines = false) => {
     const text = String((subject && textOf(row, subject)) || table.columns.filter((c) => c.type === 'text' && c !== numbers).map((c) => textOf(row, c)).find(Boolean) || `Row ${(numbers && textOf(row, numbers)) || all.indexOf(row) + 1}`);
@@ -575,8 +598,22 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
       () => toast.error("Couldn't copy. Click the page and try again."),
     );
   };
-  const switchFills = () =>
-    run(setFillRows(id, !fills).then(() => toast.push({ message: fills ? 'New rows start empty again.' : 'New rows now start with the next number, today, and the choices of the row before.' })));
+  /** Comments sit next to a cell's text, as { id, at, by, text }. */
+  const changeComments = (rowId, colId, change, message) =>
+    pick.perform(
+      (t, now) => ({
+        ...t,
+        rows: t.rows.map((r) => {
+          if (r.id !== rowId) return r;
+          const { [colId]: mine = [], ...others } = r.comments || {};
+          const next = change(mine, now);
+          const comments = next.length ? { ...others, [colId]: next } : others;
+          const { comments: _, ...rest } = r;
+          return { ...rest, ...(Object.keys(comments).length ? { comments } : {}), updatedAt: now };
+        }),
+      }),
+      message,
+    );
 
   const move = (row, by) => {
     motion.expect('move');
@@ -618,6 +655,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
   const menuFor = (row) => {
     const i = all.findIndex((r) => r.id === row.id);
     return [
+      ...(isSection(row) ? [] : [{ icon: PanelRightOpen, label: 'Open row', onClick: () => setPage(row.id) }]),
       { icon: Plus, label: 'Add row below', onClick: () => add({ afterId: row.id }) },
       { icon: Heading, label: 'Add heading above', onClick: () => add({ afterId: all[i - 1]?.id ?? null, section: '' }) },
       isSection(row)
@@ -632,10 +670,11 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
                 ? [{ icon: Play, label: 'Start timer', tone: 'green', onClick: () => startTimer(row) }]
                 : []),
             { icon: Bell, label: rowReminders.has(row.id) ? 'Change reminder' : 'Remind me', onClick: () => setRemind(row) },
+            ...(subject ? [{ icon: Repeat, label: 'Repeat this row…', tone: 'teal', onClick: () => setRepeating(repeatCells(table, row)) }] : []),
             ...(main ? [{ icon: History, label: `${main.name} history`, onClick: () => setHistory(row.id) }] : []),
           ]),
-      { icon: ArrowUp, label: 'Move up', disabled: !!sorted || i === 0, onClick: () => move(row, -1) },
-      { icon: ArrowDown, label: 'Move down', disabled: !!sorted || i === all.length - 1, onClick: () => move(row, 1) },
+      { icon: ArrowUp, label: 'Move up', disabled: !!sorted || !!grouped || i === 0, onClick: () => move(row, -1) },
+      { icon: ArrowDown, label: 'Move down', disabled: !!sorted || !!grouped || i === all.length - 1, onClick: () => move(row, 1) },
       { icon: Trash2, label: isSection(row) ? 'Delete heading' : 'Delete row', danger: true, onClick: () => remove(row) },
     ];
   };
@@ -643,7 +682,8 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
   // The first column you type into, for a row that was just added.
   const numbers = numberColumn(table); // fills itself in, so it isn't where typing starts
   const typed = table.columns.filter((c) => (c.type === 'text' && c.id !== numbers?.id) || c.type === 'number');
-  const firstTyped = (typed.find((c) => c.type === 'text') || typed[0])?.id;
+  const fresh = added && all.find((r) => r.id === added); // what filled itself in needs no typing
+  const firstTyped = (typed.find((c) => c.type === 'text' && !fresh?.cells?.[c.id]) || typed[0])?.id;
 
   // Columns with long texts get more room.
   const long = new Set(
@@ -658,7 +698,8 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
     return !!here && splitMatches(cellText(c, row.cells[c.id]), here.find, here).some((p) => p.match);
   };
 
-  const renderCell = (row, c) => {
+  /** A cell, ready to change. On the row's own page (`onPage`) a click opens it, whatever is selected in the table. */
+  const renderCell = (row, c, onPage = false) => {
     const value = row.cells[c.id];
     const save = (v) => {
       pick.remember();
@@ -680,7 +721,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
         className={isFormula(value) ? cx('is-formula', calc.get(row.id, c.id)?.error && 'is-formula-error') : undefined}
         label={c.name}
         numeric={c.type === 'number'}
-        startOpen={added === row.id && c.id === firstTyped}
+        startOpen={!onPage && added === row.id && c.id === firstTyped}
         search={searchIn(c.id)}
         onSave={save}
         cell={{ rowId: row.id, colId: c.id }}
@@ -704,10 +745,11 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
               }
             : undefined
         }
-        editing={editing?.rowId === row.id && editing?.colId === c.id}
+        editing={onPage ? undefined : editing?.rowId === row.id && editing?.colId === c.id}
         seed={editing?.rowId === row.id && editing?.colId === c.id ? editing.seed : null}
         at={editing?.rowId === row.id && editing?.colId === c.id ? editing.at : null}
         onClose={(enter) => {
+          if (onPage) return;
           setEditing(null);
           if (enter) pick.move(1, 0, false);
           document.querySelector(`[data-table="${id}"] .mtable-wrap`)?.focus({ preventScroll: true });
@@ -725,6 +767,11 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
   const todayChip = dateColumn && (
     <button type="button" className={cx('status-chip', byDay && 'is-active')} aria-pressed={byDay} title={`Rows with today in ${dateColumn.name}`} onClick={() => setOnlyToday(!byDay)}>
       <CalendarCheck size={14} aria-hidden /> Today <CountUp value={todayCount} />
+    </button>
+  );
+  const lateChip = late.size > 0 && (
+    <button type="button" className={cx('status-chip status--amber', byLate && 'is-active')} aria-pressed={byLate} title={`Waiting for ${plural(entry.waitDays, 'day')} or longer`} onClick={() => setOnlyLate(!byLate)}>
+      <Clock size={14} aria-hidden /> Waiting too long <CountUp value={late.size} />
     </button>
   );
 
@@ -776,7 +823,9 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
               { icon: Columns3, label: 'Columns and statuses', onClick: () => setDialog('columns') },
               { icon: Replace, label: 'Find and replace (Ctrl+H)', hidden: !all.length, onClick: () => setFinding((n) => (n || 0) + 1) },
               { icon: Heading, label: 'Add heading', onClick: () => add({ section: '' }) },
-              { icon: ListPlus, label: fills ? 'Stop filling in new rows' : 'Fill in new rows', tone: 'teal', hidden: asSheet || (!dateColumn && !numbers), onClick: switchFills },
+              { icon: Group, label: 'Group rows…', tone: 'teal', hidden: asSheet || asBoard || !chartGroups(table).length, onClick: () => setDialog('group') },
+              { icon: NotebookPen, label: 'Daily log…', tone: 'teal', hidden: asSheet || (!dateColumn && !numbers && !main), onClick: () => setDialog('log') },
+              { icon: CalendarRange, label: 'Weekly report', tone: 'blue', hidden: !dateColumn || !all.length, onClick: () => setDialog('report') },
               '-',
               { icon: FileUp, label: 'Import Excel', onClick: () => setDialog('import') },
               { icon: FileDown, label: filtered ? 'Export the filtered rows to Excel' : 'Export to Excel', onClick: () => excel.exportTables([toExport], entry.title, filtered ? `Exported the ${plural(toExport.table.rows.filter((r) => !isSection(r)).length, 'row')} shown by the filter.` : null) },
@@ -807,7 +856,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
           {/* In the spreadsheet, Data → Filter does this; the chips only filter the classic table. */}
           {!asSheet && (
           <div className="status-filter" role="group" aria-label={`Show by ${main.name}`}>
-            <button type="button" className={cx('status-chip', !filter && !byDay && 'is-active')} aria-pressed={!filter && !byDay} onClick={() => { setStatus(null); setOnlyToday(false); }}>
+            <button type="button" className={cx('status-chip', !filter && !byDay && !byLate && 'is-active')} aria-pressed={!filter && !byDay && !byLate} onClick={() => { setStatus(null); setOnlyToday(false); setOnlyLate(false); }}>
               All <CountUp value={summary.total} />
             </button>
             {summary.counts.map(({ option, count }) => (
@@ -827,6 +876,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
               </button>
             )}
             {todayChip}
+            {lateChip}
           </div>
           )}
         </div>
@@ -905,8 +955,13 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
 
       {work && <TimeTotals table={table} rows={shown} text={textOf} onOpen={() => setDialog('hours')} />}
 
-      {(sorted || filtered || hidden.size > 0) && (
+      {(sorted || filtered || hidden.size > 0 || (grouped && !asBoard)) && (
         <div className="view-chips" role="group" aria-label="Sorting and filters in use">
+          {grouped && !asBoard && (
+            <button type="button" className="status-chip is-active" onClick={() => setView({ ...view, group: null, folded: {} })} aria-label={`Stop grouping by ${groupName}`}>
+              Grouped by {groupName} <X size={12} aria-hidden />
+            </button>
+          )}
           {sorted && (
             <button type="button" className="status-chip is-active" onClick={() => setView({ ...view, sort: null })} aria-label={`Stop sorting by ${sorted.name}`}>
               {sorted.name}: {SORT_LABELS[sorted.type][view.sort.dir === 'desc' ? 1 : 0].replace('Sort ', '')} <X size={12} aria-hidden />
@@ -962,7 +1017,7 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
           onOpen={(rowId) => {
             setLook({ board: false });
             showAll();
-            setLimit((n) => Math.max(n, viewRows(table, { sort: view.sort }).findIndex((r) => r.id === rowId) + 1));
+            setLimit((n) => Math.max(n, layOut(viewRows(table, { sort: view.sort }), {}).findIndex((r) => r.id === rowId) + 1));
             setMarked(rowId);
             setTimeout(() => setMarked(null), 2600);
           }}
@@ -1039,7 +1094,21 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
             </thead>
             <tbody ref={motion.ref}>
               {visible.map((row, r) =>
-                isSection(row) ? (
+                row.group ? (
+                  <tr key={row.id} data-row={row.id} className="mtable__section mtable__group">
+                    <th colSpan={shownCols.length + 1} scope="colgroup">
+                      <button type="button" className={cx('group-head', row.group.color && `status--${row.group.color}`)} aria-expanded={!row.group.folded} onClick={() => foldGroup(row.group.key)}>
+                        {row.group.folded ? <ChevronRight size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
+                        {row.group.color && <span className="status-dot" aria-hidden />}
+                        <span>{row.section}</span>
+                        <span className="group-head__count">
+                          {plural(row.group.count, 'row')}
+                          {row.group.hours > 0 && ` · ${row.group.hours} h`}
+                        </span>
+                      </button>
+                    </th>
+                  </tr>
+                ) : isSection(row) ? (
                   <tr key={row.id} data-row={row.id} className={cx('mtable__section', row.id === marked && 'is-marked')} ref={rowRef(row)}>
                     <th colSpan={shownCols.length} scope="colgroup" className={isFound(row, null) ? 'is-found' : undefined} ref={isFound(row, null) ? foundRef : undefined}>
                       <EditableText value={row.section} label="Heading" placeholder="Untitled heading" startOpen={added === row.id} search={searchIn(null)} onSave={(v) => run(setSection(id, row.id, v))} />
@@ -1096,6 +1165,25 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
                             <Bell size={13} aria-hidden />
                           </button>
                         )}
+                        {c === main && late.has(row.id) && (
+                          <span className="cell-wait" title={`Waiting for ${plural(late.get(row.id), 'day')}`}>
+                            <Clock size={12} aria-hidden /> {plural(late.get(row.id), 'day')}
+                          </span>
+                        )}
+                        {row.comments?.[c.id]?.length > 0 && (
+                          <button
+                            type="button"
+                            className="cell-note"
+                            title={row.comments[c.id].map((x) => (x.by ? `${x.by}: ${x.text}` : x.text)).join('\n')}
+                            aria-label={`Open ${plural(row.comments[c.id].length, 'comment')} on ${c.name}`}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onDoubleClick={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setComment({ rowId: row.id, colId: c.id });
+                            }}
+                          />
+                        )}
                         {pick.corner(r, ci)}
                         {c.type !== 'status' && saved?.cell === `${row.id} ${c.id}` && <Check key={saved.n} size={14} strokeWidth={3} className="saved-tick" aria-hidden />}
                       </td>
@@ -1109,9 +1197,9 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
               )}
             </tbody>
           </table>
-          {shown.length > limit && (
+          {laid.length > limit && (
             <button type="button" className="mtable__more" onClick={() => setLimit(limit + PAGE)}>
-              Show {plural(Math.min(PAGE, shown.length - limit), 'more row', 'more rows')} of {shown.length - limit}
+              Show {plural(Math.min(PAGE, laid.length - limit), 'more row', 'more rows')} of {laid.length - limit}
             </button>
           )}
         </div>
@@ -1121,6 +1209,58 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
       )}
 
       {pick.ui}
+      {page && (() => {
+        const order = laid.filter((r) => !isSection(r));
+        const row = all.find((r) => r.id === page && !isSection(r));
+        const place = order.findIndex((r) => r.id === page);
+        if (!row) return null;
+        return (
+          <RowPage
+            key={page}
+            tableId={id}
+            table={table}
+            row={row}
+            title={aboutRow(row)}
+            main={main}
+            field={(r, c) => renderCell(r, c, true)}
+            place={Math.max(0, place)}
+            count={Math.max(order.length, 1)}
+            step={(by) => setPage(order[place + by]?.id ?? page)}
+            onPicture={(image) => setViewing({ rowId: page, colId: image.colId, image: image.id })}
+            onComment={(colId) => setComment({ rowId: page, colId })}
+            onClose={() => setPage(null)}
+          />
+        );
+      })()}
+      {comment && (() => {
+        const row = all.find((r) => r.id === comment.rowId);
+        const column = table.columns.find((c) => c.id === comment.colId);
+        if (!row || !column) return null;
+        return (
+          <CommentDialog
+            name={column.name}
+            comments={row.comments?.[column.id] || []}
+            onAdd={(words) => changeComments(row.id, column.id, (list, now) => [...list, { id: newId(), at: now, ...(settings.name ? { by: settings.name } : {}), text: words }], 'Comment added.')}
+            onRemove={(x) => changeComments(row.id, column.id, (list) => list.filter((y) => y.id !== x.id), 'Comment deleted. Ctrl+Z brings it back.')}
+            onClose={() => {
+              setComment(null);
+              if (!page) setTimeout(pick.focusGrid, 0);
+            }}
+          />
+        );
+      })()}
+      {(dialog === 'log' || repeating) && (
+        <LogSettingsDialog
+          entry={entry}
+          start={repeating}
+          onClose={() => {
+            setDialog(null);
+            setRepeating(null);
+          }}
+        />
+      )}
+      {dialog === 'report' && <WeekReportDialog title={entry.title} table={table} text={textOf} onClose={() => setDialog(null)} />}
+      {dialog === 'group' && <GroupDialog options={chartGroups(table)} value={grouped} onPick={(by) => setView({ ...view, group: by, folded: {} })} onClose={() => setDialog(null)} />}
       {viewing && (() => {
         const row = table.rows.find((x) => x.id === viewing.rowId);
         const column = table.columns.find((x) => x.id === viewing.colId);
@@ -1132,6 +1272,21 @@ export function TableView({ entry, goTo, onDeleted, onReplaced, full = false, on
           <CellImageViewer
             tableId={id}
             images={images}
+            start={viewing.image}
+            onText={(image, words) => {
+              // In the picture's own cell when that holds text, else in the row's main text.
+              const to = table.columns.find((x) => x.id === image.colId && x.type === 'text') || subject;
+              if (!to) return Promise.resolve(toast.push({ message: 'This table has no text column to put it in. Use Copy.' }));
+              return pick.perform((t, now) => ({
+                ...t,
+                rows: t.rows.map((x) => {
+                  if (x.id !== viewing.rowId) return x;
+                  const before = String(x.cells[to.id] ?? '');
+                  const next = before ? `${before}\n${words}` : words;
+                  return withRuns({ ...x, cells: { ...x.cells, [to.id]: cleanValue(to, next) }, updatedAt: now }, to.id, next, runsOf(x, to.id, before));
+                }),
+              }), `Added to ${to.name}. Ctrl+Z takes it out again.`);
+            }}
             title={across ? `${images.length} pictures in this row` : images.length > 1 ? `${column?.name || 'Cell'}: ${images.length} pictures` : column?.name || 'Picture'}
             onDraw={async (image, file) => {
               const [stored] = await storeImages(id, [file]);

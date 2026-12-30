@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, ClipboardPaste, Columns3, Copy, Eraser, ExternalLink, EyeOff, Grid2x2Plus, Heading, ImagePlus, Link2, Pencil, TableCellsMerge, TableCellsSplit, Rows3, Scissors, TableColumnsSplit, TableRowsSplit } from 'lucide-react';
+import { Check, ChevronDown, ClipboardPaste, MessageSquareText, Columns3, Copy, Eraser, ExternalLink, EyeOff, Grid2x2Plus, Heading, ImagePlus, Link2, Pencil, TableCellsMerge, TableCellsSplit, Rows3, Scissors, TableColumnsSplit, TableRowsSplit } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { Popup } from '../ui/Popup';
@@ -54,7 +54,7 @@ const TYPING = 'textarea, input, [contenteditable="true"]';
  */
 const NONE = new Set();
 
-export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, onLink, onError, onDone }) {
+export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, onLink, onComment, onError, onDone }) {
   const { id, table } = entry;
   const columns = table.columns;
   const [sel, setSel] = useState(null); // { a: [r, c], f: [r, c], kind: 'cells' | 'rows' | 'cols' }
@@ -126,6 +126,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
     };
   }, [!!sel]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const commentActive = () => active && !isSection(rows[active[0]]) && onComment(rows[active[0]].id, columns[active[1]].id);
   const focusGrid = () => grid.current?.focus({ preventScroll: true });
 
   // Dragging the fill handle: the cell it has reached (mouse or finger) says how far, and which way, to fill.
@@ -363,6 +364,7 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
     if (k === 'ArrowRight') return handled(), move(0, mod(e) ? lastCol : 1, e.shiftKey);
     if (k === 'ArrowLeft') return handled(), move(0, mod(e) ? -lastCol : -1, e.shiftKey);
     if (k === 'Tab') return handled(), move(0, e.shiftKey ? -1 : 1, false);
+    if (k === 'F2' && e.shiftKey && onComment) return handled(), commentActive();
     if (k === 'Enter' || k === 'F2') return handled(), editActive();
     if (k === 'Escape') return handled(), setSel(null);
     if (k === 'Delete' || k === 'Backspace') return handled(), picked && perform((t, now) => clearCells(t, picked, now));
@@ -570,6 +572,9 @@ export function useTableSelection({ entry, rows, hidden = NONE, onHide, onEdit, 
             ...(canLink ? [{ icon: Link2, label: firstLink ? 'Change link…' : 'Add link…', keys: 'Ctrl+K', onClick: onLink }, '-'] : []),
             { icon: TableRowsSplit, label: 'Insert…', keys: 'Ctrl++', onClick: askInsert },
             { icon: ImagePlus, label: 'Insert picture…', onClick: chooseImages },
+            ...(onComment && !many && active && !isSection(rows[active[0]])
+              ? [{ icon: MessageSquareText, label: rows[active[0]].comments?.[columns[active[1]].id]?.length ? 'Open comments' : 'Add comment…', tone: 'orange', keys: 'Shift+F2', onClick: commentActive }]
+              : []),
             { icon: TableColumnsSplit, label: 'Delete…', keys: 'Ctrl+−', danger: true, onClick: askDelete },
             { icon: Eraser, label: many ? 'Clear contents' : 'Clear', keys: 'Del', onClick: () => perform((t, now) => clearCells(t, picked, now)) },
             '-',

@@ -3,6 +3,9 @@
  * themselves in, and when each row's status changed. Pure rules; the table's own shape is in utils/tables.js.
  */
 import { cellText, isSection, liveRows, mainColumn, sameText, tidy } from './tables';
+import { hoursColumn } from './timeSpent';
+
+const MOST_CHOICES = 12;
 
 /** The column that says which day a row belongs to: the first date column. */
 export const dayColumn = (table) => table.columns.find((c) => c.type === 'date') || null;
@@ -32,8 +35,23 @@ export function subjectColumn(table) {
   return table.columns.filter((c) => c.type === 'text' && c !== number).reduce((best, c) => (!best || size(c) > size(best) ? c : best), null);
 }
 
-/** Whether new rows fill themselves in: as switched in the table's menu, else only for a table called a log or logbook. */
-export const fillsRows = (entry) => entry.fillRows ?? /\blog(s|book|books)?\b/i.test(entry.title || '');
+/** Text columns that work as a choice: the same few words come back in them (a service from an Excel file, say). */
+export function repeatingColumns(table) {
+  const rows = liveRows(table).filter((r) => !isSection(r));
+  const skip = [numberColumn(table), subjectColumn(table), hoursColumn(table)];
+  return table.columns.filter((c) => {
+    if (c.type !== 'text' || skip.includes(c)) return false;
+    const values = rows.map((r) => tidy(r.cells[c.id])).filter(Boolean);
+    const kinds = new Set(values.map((v) => v.toLowerCase())).size;
+    return kinds > 1 && kinds <= MOST_CHOICES && kinds <= values.length / 2 && values.length >= rows.length / 2;
+  });
+}
+
+/** Whether a table is a daily log: as switched in its log settings, else by its name (Log, Logbook). */
+export const isLog = (entry) => entry.fillRows ?? /\blog(s|book|books)?\b/i.test(entry.title || '');
+
+/** Whether new rows fill themselves in: as switched, else in a log, and in a table used as one (Work view on, or with rows that repeat). */
+export const fillsRows = (entry) => entry.fillRows ?? (isLog(entry) || !!entry.workView || entry.repeats?.length > 0);
 
 /**
  * The values a new row starts with in such a table: the next number, today, and what the row before it has in the
@@ -53,7 +71,9 @@ export function filledCells(table, day, afterId) {
   const at = afterId === undefined ? all.length : all.findIndex((r) => r.id === afterId) + 1;
   const last = all.slice(0, at).findLast((r) => !isSection(r));
   const main = mainColumn(table);
+  const words = repeatingColumns(table); // a service that came from Excel as text
   for (const c of table.columns.slice(0, table.columns.indexOf(main))) {
+    if (words.includes(c) && last?.cells[c.id]) cells[c.id] = last.cells[c.id];
     if (c.type === 'status' && last && c.options.some((o) => o.id === last.cells[c.id])) cells[c.id] = last.cells[c.id];
   }
   return cells;
