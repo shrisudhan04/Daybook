@@ -1,12 +1,13 @@
 import { forwardRef } from 'react';
 import { cx } from '../../utils/cx';
 
+/** Cancel is red everywhere (btn--cancel), whichever variant it has. */
 export const Button = forwardRef(function Button(
   { variant = 'secondary', size = 'md', icon: Icon, children, className, ...rest },
   ref,
 ) {
   return (
-    <button ref={ref} type="button" className={cx('btn', `btn--${variant}`, `btn--${size}`, className)} {...rest}>
+    <button ref={ref} type="button" className={cx('btn', `btn--${variant}`, `btn--${size}`, children === 'Cancel' && 'btn--cancel', className)} {...rest}>
       {Icon && <Icon size={size === 'sm' ? 14 : 16} aria-hidden />}
       {children != null && <span>{children}</span>}
     </button>

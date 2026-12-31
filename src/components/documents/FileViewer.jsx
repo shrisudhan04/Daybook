@@ -899,7 +899,7 @@ export function FileViewer({ doc: first, docs, getFile, onOpenElsewhere, onSave,
         <div className={cx('file-viewer__edit', warn && 'is-warning')} role="status">
           <Pencil size={15} aria-hidden />
           <span>{warn ? 'Save your changes, or cancel them, first.' : dirty ? 'Changed. Save when you are done (Ctrl+S).' : 'Type, select words to format them, or add a picture.'}</span>
-          <button type="button" className="file-viewer__edit-btn" onClick={() => stopEditing(true)} disabled={saving}>
+          <button type="button" className="file-viewer__edit-btn btn--cancel" onClick={() => stopEditing(true)} disabled={saving}>
             Cancel
           </button>
           <button type="button" className="file-viewer__edit-btn is-primary" onClick={saveEdits} disabled={!dirty || saving}>

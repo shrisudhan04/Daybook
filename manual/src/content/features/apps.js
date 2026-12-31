@@ -37,7 +37,7 @@ export const APPS = [
         "On the Dashboard, choose the small window button at the top of today's tasks. You can also switch it on in [[Settings]] › **Small window**, or right-click the Onedesk icon in the tray and choose **Small window on top**.",
         'Drag it by its top to where you want it, and pull its edges to change its size.',
         'Tick a task to mark it done, or choose a task or the reminder to open it in Onedesk.',
-        'Choose the red cross to close it.',
+        'Choose the cross to close it.',
       ],
     },
     notes: ['It remembers its place and size, and comes back when Onedesk starts if it was open.'],

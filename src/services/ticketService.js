@@ -1,7 +1,7 @@
 import { db } from '../db/database';
 import { newId } from '../utils/cx';
-import { TICKET_MODES, emptyTicket, readTicket, remindAt, ticketTitle, tripOver } from '../utils/tickets';
-import { FILE_LIMIT, thisDevice } from './documentService';
+import { TICKET_MODES, detailsToAdd, emptyTicket, hasAll, lacksDetails, readTicket, remindAt, ticketTitle, tripOver } from '../utils/tickets';
+import { FILE_LIMIT, fileOf, thisDevice } from './documentService';
 import { createNote, restoreNote, softDeleteNote, updateNote } from './noteService';
 import { saveReminder } from './reminderService';
 import { purgeTask, restoreTask, softDeleteTask } from './taskService';
@@ -53,7 +53,19 @@ function check(ticket) {
   return t;
 }
 
-/** The words in a ticket file: a PDF's text, or a text file's. '' for a picture or when nothing can be read. */
+const SCAN_WIDTH = 2000; // pixels across a page: small print stays readable
+
+/** A page of a PDF drawn on a canvas, for reading a scan. */
+async function drawPage(page) {
+  const viewport = page.getViewport({ scale: SCAN_WIDTH / page.getViewport({ scale: 1 }).width });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(viewport.width);
+  canvas.height = Math.round(viewport.height);
+  await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport, background: '#fff' }).promise;
+  return canvas;
+}
+
+/** The words in a ticket file: a PDF's text, a text file's, or what a picture or a scanned PDF shows. '' when nothing can be read. */
 export async function ticketText(file) {
   const type = file.type || '';
   const name = (file.name || '').toLowerCase();
@@ -65,12 +77,29 @@ export async function ticketText(file) {
       const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
       const pdf = await task.promise;
       let text = '';
+      const pages = [];
       for (let p = 1; p <= Math.min(pdf.numPages, 3); p += 1) {
-        const { items } = await (await pdf.getPage(p)).getTextContent();
+        const page = await pdf.getPage(p);
+        pages.push(page);
+        const { items } = await page.getTextContent();
         text += `${items.map((i) => i.str + (i.hasEOL ? '\n' : ' ')).join('')}\n`;
+      }
+      // A scan has pictures of the words, not the words.
+      if (text.replace(/\s/g, '').length < 40) {
+        const { readPages } = await import('./pictureText');
+        text = await readPages(pages.map((page) => () => drawPage(page)), { enough: (read) => hasAll(readTicket(read)) });
       }
       task.destroy();
       return text;
+    }
+    if (type.startsWith('image/') || /\.(png|jpe?g|webp|bmp|gif)$/.test(name)) {
+      const url = URL.createObjectURL(file);
+      try {
+        const { readPicture } = await import('./pictureText');
+        return await readPicture(url);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
     }
     if (type.startsWith('text/') || /\.(txt|html?|eml)$/.test(name)) {
       const raw = await file.text();
@@ -91,6 +120,36 @@ export async function readTicketFile(file) {
   return { ticket, found: !!(ticket.from || ticket.to || ticket.date || ticket.pnr) };
 }
 
+const FILLED_KEY = 'onedesk-tickets-read';
+const filled = () => (globalThis.localStorage?.getItem(FILLED_KEY) || '').split(' ').filter(Boolean);
+const setFilled = (id) => globalThis.localStorage?.setItem(FILLED_KEY, [...new Set([...filled(), id])].slice(-500).join(' '));
+
+/**
+ * Reads the files of tickets saved without a train number, seat or PNR once more on this device and adds what they
+ * lack; what was typed stays. A file that isn't here is asked of `store`. Returns how many tickets gained something.
+ */
+export async function fillInTickets(store = null) {
+  const done = filled();
+  const notes = await db.notes.filter((n) => n.kind === 'ticket' && !n.deletedAt && !done.includes(n.id) && lacksDetails(n.ticket)).toArray();
+  let gained = 0;
+  for (const note of notes) {
+    const blob = await fileOf(note, store).catch(() => null);
+    if (!blob) continue; // Not here yet: another time.
+    const text = await ticketText(new File([blob], note.fileName || '', { type: blob.type || note.fileType || '' }));
+    const read = readTicket(text);
+    await db.transaction('rw', db.notes, async () => {
+      // It may have been changed or deleted while its file was read.
+      const now = await db.notes.get(note.id);
+      const patch = now && !now.deletedAt && detailsToAdd(now.ticket, read);
+      if (!patch) return;
+      await db.notes.update(note.id, { ticket: clean({ ...now.ticket, ...patch }), updatedAt: new Date().toISOString() });
+      gained += 1;
+    });
+    setFilled(note.id);
+  }
+  return gained;
+}
+
 /** Saves a new ticket with its file. */
 export async function addTicket(file, details) {
   if (!file) throw new Error('Choose the ticket file first.');
@@ -105,6 +164,7 @@ export async function addTicket(file, details) {
       extra: { ticket, fileName: (file.name || 'Ticket').slice(0, 200), fileType: file.type || '', size: file.size, device, fileVersion: newId() },
     });
     await db.files.put({ id: note.id, data, type: file.type || '', version: note.fileVersion, uploaded: false });
+    setFilled(note.id); // Its details were checked just now: what is empty is meant to be.
     return note;
   }).then(syncReminder);
 }
@@ -122,6 +182,7 @@ export async function saveTicket(id, details, file = null) {
     if (file) Object.assign(patch, { fileName: (file.name || 'Ticket').slice(0, 200), fileType: file.type || '', size: file.size, device, fileVersion: newId() });
     const saved = await updateNote(id, patch);
     if (file) await db.files.put({ id, data, type: file.type || '', version: saved.fileVersion, uploaded: false });
+    setFilled(id);
     return saved;
   }).then(syncReminder);
 }

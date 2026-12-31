@@ -18,6 +18,14 @@ export const TICKET_ACCEPT = 'application/pdf,image/*,.pdf,.txt,.html,.htm,.eml'
  * Adds a ticket from its file (`file`, with the details read from it in `read`), or shows and changes one (`item`).
  * `read.found` is false when nothing could be read, so the details are typed in.
  */
+/** What the ticket is for, by its kind: [label, example]. */
+const OPERATOR = {
+  bus: ['Bus operator or number', 'KSRTC'],
+  train: ['Train number and name', '12007 Shatabdi Express'],
+  flight: ['Flight number', '6E 5123'],
+  other: ['Operator', ''],
+};
+
 /** "On Dec 30 at 9:10 PM", so the reminder's own time is plain to see. */
 function reminderHint(form) {
   const at = remindAt(form);
@@ -157,9 +165,12 @@ export function TicketDialog({ item, file: firstFile, read, people = [], onClose
             picksLabel="People who travelled before"
           />
         </Field>
+        <Field label={(OPERATOR[form.mode] || OPERATOR.other)[0]}>
+          <input className="input" value={form.operator} maxLength={200} placeholder={(OPERATOR[form.mode] || OPERATOR.other)[1]} onChange={(e) => set({ operator: e.target.value })} />
+        </Field>
         <div className="ticket-form__pair">
           <Field label="Seat">
-            <input className="input" value={form.seat} maxLength={200} onChange={(e) => set({ seat: e.target.value })} />
+            <input className="input" value={form.seat} maxLength={200} placeholder={form.mode === 'train' ? 'C4, 32' : ''} onChange={(e) => set({ seat: e.target.value })} />
           </Field>
           <Field label="PNR or booking number">
             <input className="input" value={form.pnr} maxLength={200} autoCapitalize="characters" spellCheck={false} onChange={(e) => set({ pnr: e.target.value })} />

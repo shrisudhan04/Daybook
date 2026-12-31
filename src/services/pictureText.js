@@ -26,8 +26,11 @@ async function ready(url) {
 export const cleanText = (text) => text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
 /** The text of the picture at this address. `onProgress` hears how far it is, from 0 to 1. */
-export async function readPicture(url, onProgress) {
-  const [{ createWorker }, canvas] = await Promise.all([import('tesseract.js'), ready(url)]);
+export const readPicture = (url, onProgress) => readPages([() => ready(url)], { onProgress });
+
+/** The text of a scan's pages. Each of `pages` gives its canvas; once `enough(text)` says so the rest are left out. */
+export async function readPages(pages, { onProgress, enough } = {}) {
+  const { createWorker } = await import('tesseract.js');
   const full = (path) => new URL(path, window.location.href).href;
   const worker = await createWorker('eng', 1, {
     // It asks for langPath/eng.traineddata.gz: after a # that part is ignored, so it gets our own file.
@@ -39,8 +42,12 @@ export async function readPicture(url, onProgress) {
     logger: (m) => m.status === 'recognizing text' && onProgress?.(m.progress),
   });
   try {
-    const { data } = await worker.recognize(canvas);
-    return cleanText(data.text);
+    let text = '';
+    for (const page of pages) {
+      text = cleanText(`${text}\n${(await worker.recognize(await page())).data.text}`);
+      if (enough?.(text)) break;
+    }
+    return text;
   } finally {
     await worker.terminate();
   }

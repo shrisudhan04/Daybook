@@ -155,7 +155,7 @@ function CategoryRow({ category, usage }) {
         <form className="category-row__form" onSubmit={save}>
           <input className="input input--sm" value={name} onChange={(e) => setName(e.target.value)} aria-label="Category name" autoFocus />
           <IconButton icon={Check} label="Save name" type="submit" />
-          <IconButton icon={X} label="Cancel" onClick={() => { setEditing(false); setName(category.name); setError(''); }} />
+          <IconButton icon={X} label="Cancel" className="btn--cancel" onClick={() => { setEditing(false); setName(category.name); setError(''); }} />
           {error && <p className="field__error">{error}</p>}
         </form>
       ) : (

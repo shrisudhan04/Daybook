@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../src/db/database';
-import { addTicket, deleteTicket, readTicketFile, restoreTicketWithReminder, saveTicket } from '../src/services/ticketService';
+import { addTicket, deleteTicket, fillInTickets, readTicketFile, restoreTicketWithReminder, saveTicket } from '../src/services/ticketService';
 import { createFolder, addFiles, fileOf, moveDocument, moveFolder, uploadPendingFiles } from '../src/services/documentService';
 import { indexByDay } from '../src/components/calendar/CalendarItems';
 
@@ -22,6 +22,25 @@ describe('tickets', () => {
     expect(found).toBe(true);
     expect(ticket).toMatchObject({ mode: 'bus', from: 'Bengaluru', to: 'Chennai', date: '2026-12-30', time: '22:00' });
     expect((await readTicketFile(file('p.png', 'x', 'image/png'))).found).toBe(false);
+  });
+
+  it('fills in tickets saved earlier from their file, once', async () => {
+    const kept = {};
+    globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
+    try {
+      const day = later(10);
+      const [y, m, d] = day.split('-');
+      const text = `IRCTC\nFrom: Chennai\nTo: Salem\nDate of Journey: ${d}/${m}/${y}\nTrain No: 12007\nPNR: 4500000012\n1. ASHA RAO 34 F CNF/C4/32`;
+      const note = await addTicket(file('t.txt', text), { mode: 'train', from: 'Chennai', to: 'Salem', date: day, seat: 'B1, 4' });
+      // Checked when it was added: left as it is.
+      expect(await fillInTickets()).toBe(0);
+      for (const k of Object.keys(kept)) delete kept[k];
+      expect(await fillInTickets()).toBe(1);
+      expect((await db.notes.get(note.id)).ticket).toMatchObject({ operator: '12007', seat: 'B1, 4', pnr: '4500000012', travellers: ['Asha Rao'] });
+      expect(await fillInTickets()).toBe(0);
+    } finally {
+      delete globalThis.localStorage;
+    }
   });
 
   it('keeps the file and adds a reminder that shows in the Calendar, not as a task', async () => {

@@ -86,7 +86,8 @@ const titleCase = (s) =>
   s
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/[A-Za-z][A-Za-z']*/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase())
+    // Letters that aren't a word stay as they are: MGR Chennai, KSR Bengaluru, SF.
+    .replace(/[A-Za-z][A-Za-z']*/g, (w) => (/^[B-DF-HJ-NP-TV-XZ]{2,5}$/.test(w) && !/^(JN|JR|ST|RD|DR|MR|MRS|MS|MT|FT)$/.test(w) ? w : w[0].toUpperCase() + w.slice(1).toLowerCase()))
     .replace(/\(([a-z]+)\)/gi, (_, c) => `(${c.toUpperCase()})`);
 
 const cleanPlace = (s) => {
@@ -108,6 +109,16 @@ export function guessMode(text) {
 
 function places(text) {
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  // IRCTC's headings in one line, "Booked From Boarding At To", with the stations in the next: you board at the second.
+  const heads = lines.findIndex((l) => /^(?:booked\s+)?from\b.*\bto$/i.test(l) && /\bboarding\s+at\b/i.test(l));
+  if (heads !== -1) {
+    const stations = [...lines.slice(heads + 1, heads + 3).join(' ').matchAll(/([A-Za-z][A-Za-z .'&-]*?)\s*\(([A-Z]{1,5})\)/g)].slice(0, 3).map((m) => cleanPlace(`${m[1]} (${m[2]})`));
+    if (stations.length > 1) return [stations[stations.length - 2], stations[stations.length - 1]];
+    lines.splice(heads, 1);
+  }
+  // The railway's SMS: "...,DOJ:01-01-27,CC,MAS-SBC,DP:06:00,...".
+  const sms = /\bDOJ\b[^\n]*?,\s*([A-Z]{1,5})\s*-\s*([A-Z]{1,5})\s*,/.exec(text);
+  if (sms) return [sms[1], sms[2]];
   // "From: Chennai ... To: Bengaluru", on one line or on lines of their own.
   for (let i = 0; i < lines.length; i += 1) {
     const one = /\bfrom\s*[:\-]?\s*(.+?)\s+to\s*[:\-]?\s*(.+)$/i.exec(lines[i]);
@@ -122,7 +133,7 @@ function places(text) {
     }
     return '';
   };
-  const from = label(/^(?:booked\s+)?(?:from|origin|source|boarding\s+(?:at|from))\s*[:\-]?\s*(.*)$/i);
+  const from = label(/^boarding\s+at\s*[:\-]?\s*(.*)$/i) || label(/^(?:booked\s+)?(?:from|origin|source|boarding\s+from)\s*[:\-]?\s*(.*)$/i);
   const to = label(/^(?:to|destination|reservation\s+upto|upto|going\s+to)\s*[:\-]?\s*(.*)$/i);
   if (from && to) return [from, to];
   // "Chennai → Bengaluru", "Chennai to Bengaluru", "Chennai - Bengaluru".
@@ -165,6 +176,10 @@ function timeAfter(text, label, times) {
   return '';
 }
 
+/** The class of travel, which follows the train's name on an IRCTC ticket. */
+const CLASS_NAME = /\s+(?:sleeper|second\s+sitting|first\s+class|exec(?:utive)?\.?\s|anubhuti|vistadome|ac\s+(?:chair|first|[123]|two|three|economy|\w*\s*tier)|a\.?c\.?\s*\d|chair\s+car)\b.*$/i;
+const seatList = (s) => s.split(',').map((x) => x.trim()).filter(Boolean).join(', ');
+
 /** What a ticket says, read from its text. Anything not found is ''. */
 export function readTicket(raw) {
   const text = (raw || '').replace(/\r/g, '').replace(/[ \t ]+/g, ' ');
@@ -192,27 +207,58 @@ export function readTicket(raw) {
   }
   if (t.endDate === t.date && !t.endTime) t.endDate = '';
 
-  const pnr = /\bPNR\s*(?:No\.?|Number|#)?\s*[:\-]?\s*([A-Z0-9]{5,12})\b/i.exec(text) || /\b(?:ticket|booking)\s*(?:no\.?|number|id|ref(?:erence)?)\s*[:\-]?\s*([A-Z0-9-]{5,20})\b/i.exec(text);
+  // A train's PNR has ten digits, on an IRCTC ticket in the line under its heading.
+  const pnr = (t.mode === 'train' && /\bPNR\b[\s\S]{0,80}?\b(\d{10}|\d{3}-\d{7})\b/i.exec(text)) || /\bPNR\s*(?:No\.?|Number|#)?\s*[:\-]?\s*(?!(?:train|class|status|number|date|ticket|flight|booking)\b)([A-Z0-9]{5,12})\b/i.exec(text) || /\b(?:ticket|booking)\s*(?:no\.?|number|id|ref(?:erence)?)\s*[:\-]?\s*([A-Z0-9-]{5,20})\b/i.exec(text);
   if (pnr) t.pnr = pnr[1].toUpperCase();
 
-  const berth = /\b(?:CNF|RAC|WL)\s*\/\s*([A-Z]{1,2}\d{1,2})\s*\/\s*(\d{1,3})/i.exec(text);
+  const berths = findBerths(text);
   const coach = /\b(?:coach|car)\s*(?:no\.?)?\s*[:\-]?\s*([A-Z]{1,2}\d{1,2})\b/i.exec(text);
   const seat = /\bseats?\s*(?:no\.?s?|numbers?|\(s\))?\s*[:\-]?\s*([A-Z]{0,2}\d{1,3}[A-Z]?(?:\s*,\s*[A-Z]{0,2}\d{1,3}[A-Z]?)*)/i.exec(text);
-  if (berth) t.seat = `Coach ${berth[1].toUpperCase()}, seat ${berth[2]}`;
-  else if (coach && seat) t.seat = `Coach ${coach[1].toUpperCase()}, seat ${seat[1].replace(/\s+/g, '')}`;
-  else if (seat) t.seat = `Seat ${seat[1].replace(/\s+/g, '')}`;
+  const inSms = /\bDOJ\b[^\n]*,\s*([A-Z]{1,2}\d{1,2})\s+(\d{1,3})\b/.exec(text);
+  const inRows = [...text.matchAll(/\b(?:male|female)\)?\s+([A-Z]{0,2}\d{1,3}[A-Z]?)\s*$/gim)].map((m) => m[1].toUpperCase());
+  if (berths) t.seat = berths;
+  else if (inSms) t.seat = `Coach ${inSms[1]}, seat ${inSms[2]}`;
+  else if (coach && seat) t.seat = `Coach ${coach[1].toUpperCase()}, seat ${seatList(seat[1])}`;
+  else if (seat) t.seat = `Seat ${seatList(seat[1])}`;
+  else if (inRows.length) t.seat = `Seat ${[...new Set(inRows)].join(', ')}`;
 
-  const train = /\b(\d{5})\s*[/\-]\s*([A-Z][A-Za-z .]{2,30}?)(?=\s{2,}|\n|$|\s+(?:class|quota|date|from|to)\b)/.exec(text);
-  const trainName = /train\s*(?:no\.?\s*\/\s*name|name)\s*[:\-]?\s*([^\n]{3,40})/i.exec(text);
-  const operator = /\b(?:bus\s+)?operator\s*(?:name)?\s*[:\-]?\s*([^\n]{2,40})/i.exec(text) || /^\s*([A-Za-z][A-Za-z .&]{1,30}\b(?:travels|tours|transport|roadways))\b/im.exec(text);
+  const train = /\b(\d{5})\s*[/\-]\s*([A-Z][A-Za-z .]{2,60}?)(?=\s{2,}|\n|$|\s*\(|\s+(?:class|quota|date|from|to)\b)/.exec(text);
+  const trainName = /train\s*(?:no\.?\s*\/\s*name|name)\s*[:\-]?\s*(?!\s|class\b)([^\n]{3,40})/i.exec(text);
+  const trainNo = /\b(?:train|trn)\s*(?:no\.?|number|#)?\s*[:\-]?\s*(\d{5})\b/i.exec(text);
+  const flightNo = /\bflight\s*(?:no\.?|number|#)?\s*[:\-]?\s*((?=[A-Z0-9]?[A-Z])[A-Z0-9]{2})[\s-]?(\d{2,4})\b/i.exec(text);
+  const operator = /\b(?:bus\s+)?operator\s*(?:name)?\s*[:\-]?\s*([^\n]{2,40})/i.exec(text) || /^\s*([A-Za-z][A-Za-z .&]{1,30}\b(?:travels|tours|transport|roadways))\b/im.exec(text) || /\b(tnstc|ksrtc|setc|apsrtc|tsrtc|tgsrtc|msrtc|gsrtc|rsrtc|upsrtc)\b/i.exec(text);
   const airline = /\b(indigo|air india(?: express)?|vistara|akasa air|spicejet|emirates|qatar airways|etihad|flydubai)\b/i.exec(text);
-  if (t.mode === 'train' && train) t.operator = `${titleCase(train[2])} (${train[1]})`;
+  const trainTitle = train && titleCase(train[2].replace(CLASS_NAME, '').trim());
+  if (t.mode === 'train' && train) t.operator = trainTitle ? `${trainTitle} (${train[1]})` : train[1];
   else if (t.mode === 'train' && trainName) t.operator = titleCase(trainName[1]);
-  else if (t.mode === 'flight' && airline) t.operator = titleCase(airline[1]);
-  else if (operator) t.operator = cleanOperator(operator[1]);
+  else if (t.mode === 'train' && trainNo) t.operator = trainNo[1];
+  else if (t.mode === 'flight' && (airline || flightNo)) t.operator = [airline && titleCase(airline[1]), flightNo && `${flightNo[1].toUpperCase()} ${flightNo[2]}`].filter(Boolean).join(' ');
+  else if (operator) t.operator = /^[a-z]*(?:srtc|tnstc|setc|ksrtc)$/i.test(operator[1].trim()) ? operator[1].trim().toUpperCase() : cleanOperator(operator[1]);
   t.travellers = findTravellers(text);
   return t;
 }
+
+const WANTED = ['operator', 'seat', 'pnr'];
+/** Headings of an IRCTC ticket that Onedesk used to take for the details under them. */
+const HEADING = /^(?:train|class|quota|status)$/i;
+const missing = (v) => !v || HEADING.test(v);
+
+/** Whether a saved ticket lacks something that its row shows. */
+export const lacksDetails = (t) => WANTED.some((k) => missing(t?.[k]));
+
+/**
+ * What reading its file again adds to a saved ticket: the train, seat, PNR and travellers it lacks. What is there
+ * stays, except a heading taken by mistake. Null when nothing is new, or the file is for another day.
+ */
+export function detailsToAdd(saved, read) {
+  if (!read.date || read.date !== saved.date) return null;
+  const patch = Object.fromEntries(WANTED.filter((k) => missing(saved[k]) && read[k]).map((k) => [k, read[k]]));
+  if (!saved.travellers?.length && read.travellers.length) patch.travellers = read.travellers;
+  return Object.keys(patch).length ? patch : null;
+}
+
+/** Whether the ticket's text has given everything its row shows, so further pages needn't be read. */
+export const hasAll = (t) => !!(t.from && t.to && t.date) && !lacksDetails(t);
 
 /**
  * Who travels, from the ticket: an IRCTC passenger table ("1 RAVI KUMAR 34 M CNF/S4/32"), a "Passenger name:" line,
@@ -226,11 +272,59 @@ export function findTravellers(text) {
     const name = v === v.toUpperCase() || v === v.toLowerCase() ? titleCase(v) : v;
     if (!names.some((n) => n.toLowerCase() === name.toLowerCase())) names.push(name);
   };
-  const row = /^\s*(?:\d{1,2}[.)]?\s+)?((?:mr|mrs|ms|miss|master|dr)\.?\s+)?([A-Za-z][A-Za-z.']*(?: [A-Za-z][A-Za-z.']*){0,3})\s+(\d{1,3})\s*(?:yrs?|years?)?\s*[,/|]?\s*(m|f|t|male|female|transgender)\b/gim;
+  const row = /^\s*(?:\d{1,2}[.)]?\s+)?((?:mr|mrs|ms|miss|master|dr)\.?\s+)?([A-Za-z][A-Za-z.']*(?: [A-Za-z][A-Za-z.']*){0,3})\s+\(?(\d{1,3})\s*(?:yrs?|years?)?\s*[,/|]?\s*(m|f|t|male|female|transgender)\b/gim;
   for (let m = row.exec(text); m; m = row.exec(text)) add(m[2]);
   const labelled = /\b(?:passenger|traveller|traveler)(?:'s)?\s*(?:name)?\s*(?:\d{1,2})?\s*[:\-]\s*([A-Za-z][A-Za-z .']{1,40})/gi;
   for (let m = labelled.exec(text); m; m = labelled.exec(text)) add(m[1].split(/\s{2,}|\s+(?:age|gender|seat)\b/i)[0]);
+  const sms = /\bDP:[\d:.]+,\s*([A-Z][A-Z .]{1,40}?)(?:\+\d+)?,/.exec(text);
+  if (sms) add(sms[1]);
   return names.slice(0, 12);
+}
+
+/**
+ * Every passenger's place on a train ticket ("CNF/S4/32"): "Coach S4, seat 32, 33", or "S4 32, S5 10" in two coaches.
+ * A row that has the status at booking and the current one counts with the last, the current one.
+ */
+function findBerths(text) {
+  const found = [];
+  for (const line of text.split('\n')) {
+    const last = [...line.matchAll(/\b(?:CNF|RAC|WL)\s*\/\s*([A-Z]{1,2}\d{1,2})\s*\/\s*(\d{1,3})/gi)].pop();
+    const berth = last && { coach: last[1].toUpperCase(), seat: last[2] };
+    if (berth && !found.some((b) => b.coach === berth.coach && b.seat === berth.seat)) found.push(berth);
+  }
+  if (!found.length) return '';
+  if (found.every((b) => b.coach === found[0].coach)) return `Coach ${found[0].coach}, seat ${found.map((b) => b.seat).join(', ')}`;
+  return found.map((b) => `${b.coach} ${b.seat}`).join(', ');
+}
+
+/** The number and the name in "Cheran Exp (12673)", "12673 Cheran Exp" or "Indigo 6E 5123"; a bus has only a name. */
+function numberAndName(t) {
+  const text = (t.operator || '').trim();
+  const re = t.mode === 'train' ? /\b\d{4,5}\b/ : t.mode === 'flight' ? /\b(?=[A-Z0-9]?[A-Z])[A-Z0-9]{2}[\s-]?\d{2,4}\b/ : null;
+  const number = re?.exec(text)?.[0] || '';
+  const name = number ? text.replace(number, ' ').replace(/\(\s*\)/, ' ').replace(/^[\s/,·-]+|[\s/,·-]+$/g, '').replace(/\s+/g, ' ') : text;
+  return { number, name };
+}
+
+const COACH_AND_SEAT = /^(?:coach|car)?\s*([A-Z]{1,3}\d{1,2})\s*[,/ -]\s*(?:seats?\s*)?(\d{1,3}[A-Z]?(?:\s*,\s*\d{1,3}[A-Z]?)*)$/i;
+const MODE_LABEL = { bus: 'Bus', train: 'Train', flight: 'Flight', other: 'With' };
+
+/**
+ * What a ticket's row says under its route: `name` of the train or airline, and `facts`, the numbers looked up on the
+ * way there, as [{ id, label, value }]. Without a number the name (a bus operator) stands among the facts.
+ */
+export function ticketFacts(t) {
+  const { number, name } = numberAndName(t);
+  const seat = (t.seat || '').trim();
+  const split = t.mode === 'train' && COACH_AND_SEAT.exec(seat);
+  const seats = split ? split[2] : seat.replace(/^seats?\s*(?:no\.?)?\s*[:-]?\s*/i, '');
+  const facts = [
+    { id: 'number', label: MODE_LABEL[t.mode] || MODE_LABEL.other, value: number || name },
+    { id: 'coach', label: 'Coach', value: split ? split[1].toUpperCase() : '' },
+    { id: 'seat', label: seats.includes(',') ? 'Seats' : 'Seat', value: seats },
+    { id: 'pnr', label: t.mode === 'train' || t.mode === 'flight' ? 'PNR' : 'Booking', value: t.pnr || '' },
+  ].filter((f) => f.value);
+  return { name: number ? name : '', facts };
 }
 
 const cleanOperator = (s) => {

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, CalendarClock, ChevronDown, CircleCheck, Luggage, Plus, Ticket, Users } from 'lucide-react';
@@ -15,8 +15,9 @@ import { TripPage } from '../components/trips/TripPage';
 import { Button } from '../components/ui/Button';
 import { EmptyState, SectionBadge } from '../components/ui/misc';
 import { Segmented } from '../components/ui/Segmented';
-import { deleteTicket, readTicketFile, restoreTicketWithReminder } from '../services/ticketService';
+import { deleteTicket, fillInTickets, readTicketFile, restoreTicketWithReminder } from '../services/ticketService';
 import { TICKET_MODES, journeyDay, shortDay, ticketTitle, ticketsByMonth, travellersOf } from '../utils/tickets';
+import { cloudFiles } from '../sync/syncService';
 import { Select } from '../components/ui/Select';
 import { howFar, packed, sortTrips, tripDates, tripWhen } from '../utils/trips';
 import { format } from 'date-fns';
@@ -114,7 +115,7 @@ function TripPages({ trips, todayKey, onOpen }) {
                 </span>
                 <span className="ticket-row__text">
                   <span className="ticket-row__route">{n.trip.name}</span>
-                  <span className="ticket-row__facts">{[tripWhen(n.trip, todayKey), !past && all > 0 && `${done} of ${all} packed`].filter(Boolean).join(' · ')}</span>
+                  <span className="ticket-row__about">{[tripWhen(n.trip, todayKey), !past && all > 0 && `${done} of ${all} packed`].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className="ticket-row__when">
                   <span className="ticket-row__day">{tripDates(n.trip)}</span>
@@ -163,6 +164,10 @@ function Tickets({ openTrip }) {
     setFolded(next);
     globalThis.localStorage?.setItem(FOLD_KEY, next.join(' '));
   };
+  // Tickets saved before Onedesk could read their train number, seat or PNR get them from their file.
+  useEffect(() => {
+    fillInTickets(cloudFiles()).catch((err) => console.warn('Could not fill in the tickets', err));
+  }, []);
   const [dialog, setDialog] = useState(null); // { item } or { file, read }
   const [reading, setReading] = useState(false);
   const [over, setOver] = useState(false);

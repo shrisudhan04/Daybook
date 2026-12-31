@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findDates, readTicket, ticketsByMonth, ticketTitle } from '../src/utils/tickets';
+import { detailsToAdd, findDates, hasAll, lacksDetails, readTicket, ticketFacts, ticketsByMonth, ticketTitle } from '../src/utils/tickets';
 
 const TRAIN = `Electronic Reservation Slip (ERS)
 Booked From
@@ -44,6 +44,92 @@ describe('reading a ticket', () => {
 
   it('finds dates written in different ways', () => {
     expect(findDates('30-Dec-2026, 2027-01-11, Jan 11, 2027, 05/01/2027').map((d) => d.key)).toEqual(['2026-12-30', '2027-01-11', '2027-01-11', '2027-01-05']);
+  });
+});
+
+// The words a scanned IRCTC ticket gives: headings in one line, what they head in the next.
+const SCAN = `Electronic Reservation Slip (ERS)-Normal User
+IRCTC
+Booked From Boarding At To
+SALEM JN (SA) KARUR (KRR) MGR CHENNAI CTL (MAS)
+Start Date* 14-Feb-2027 Departure* N.A. Arrival* N.A.
+PNR Train No./Name Class
+4500000012 12999 / KRR MAS SF EXP SLEEPER CLASS (SL)
+Quota Distance Booking Date
+GENERAL (GN) 400 KM 02-Dec-2026 10:00:00 HRS
+Passenger Details
+# Name Age Gender Booking Status Current Status
+1. ASHA RAO 34 F CNF/S5/14/LOWER CNF /S5/14/LOWER
+A RE`;
+
+describe('more kinds of tickets', () => {
+  it('reads a scanned IRCTC ticket', () => {
+    const t = readTicket(SCAN);
+    expect(t).toMatchObject({ mode: 'train', from: 'Karur (KRR)', to: 'MGR Chennai CTL (MAS)', date: '2027-02-14', time: '', endDate: '', operator: 'KRR Mas SF Exp (12999)', seat: 'Coach S5, seat 14', pnr: '4500000012', travellers: ['Asha Rao'] });
+    expect(hasAll(t)).toBe(true);
+  });
+
+  it('reads the railway SMS', () => {
+    expect(readTicket('PNR:4500000012,TRN:12007,DOJ:01-01-27,CC,MAS-SBC,DP:06:00,ASHA RAO,C4 32,Fare:1200. IRCTC')).toMatchObject({
+      mode: 'train', from: 'MAS', to: 'SBC', date: '2027-01-01', time: '06:00', operator: '12007', seat: 'Coach C4, seat 32', pnr: '4500000012', travellers: ['Asha Rao'],
+    });
+  });
+
+  it('reads the seats beside bus passengers, and a state bus', () => {
+    const red = readTicket('Chennai to Bengaluru\nFriday, January 1, 2027\nKPN Travels\nDeparture time 22:00\nPassenger Details (Age, Gender) Seat No.\nAsha Rao (34, FEMALE) L7\nRavi (31, MALE) L8\nTicket no: TT8YZ12345');
+    expect(red).toMatchObject({ mode: 'bus', operator: 'KPN Travels', seat: 'Seat L7, L8', travellers: ['Asha Rao', 'Ravi'] });
+    expect(readTicket('TNSTC\nPNR Number : T12345678\nDate of Journey : 01/01/2027\nSeat No. : 14, 15\nFrom : CHENNAI\nTo : MADURAI\nBus ID No.')).toMatchObject({ operator: 'TNSTC', seat: 'Seat 14, 15', pnr: 'T12345678' });
+  });
+});
+
+describe('filling in a saved ticket', () => {
+  const read = readTicket(SCAN);
+  const saved = { ...read, operator: '', seat: '', pnr: '', travellers: [] };
+
+  it('adds what is missing and corrects a heading', () => {
+    expect(detailsToAdd(saved, read)).toEqual({ operator: read.operator, seat: read.seat, pnr: read.pnr, travellers: ['Asha Rao'] });
+    expect(detailsToAdd({ ...read, operator: 'Class', pnr: 'TRAIN' }, read)).toEqual({ operator: read.operator, pnr: read.pnr });
+  });
+
+  it('keeps what was typed, and leaves a ticket of another day alone', () => {
+    expect(detailsToAdd({ ...saved, seat: 'B1, 4' }, read)).not.toHaveProperty('seat');
+    expect(detailsToAdd({ ...saved, date: '2027-02-15' }, read)).toBeNull();
+    expect(detailsToAdd(read, read)).toBeNull();
+    expect([lacksDetails(read), lacksDetails(saved)]).toEqual([false, true]);
+  });
+});
+
+describe('the numbers under a ticket', () => {
+  const show = (t) => {
+    const { name, facts } = ticketFacts(t);
+    return [name, ...facts.map((f) => `${f.label} ${f.value}`)];
+  };
+
+  it('shows them for tickets that were read', () => {
+    expect(show(readTicket(TRAIN))).toEqual(['Cheran Exp', 'Train 12673', 'Coach S4', 'Seat 32', 'PNR 4521873390']);
+    expect(show(readTicket(BUS))).toEqual(['', 'Bus Sample Travels', 'Seat L7', 'Booking TT8YZ12345']);
+  });
+
+  it('understands what is typed', () => {
+    expect(show({ mode: 'train', operator: '12007 Shatabdi Express', seat: 'C4, 32' })).toEqual(['Shatabdi Express', 'Train 12007', 'Coach C4', 'Seat 32']);
+    expect(show({ mode: 'train', operator: '12007', seat: 'c4 32, 33' })).toEqual(['', 'Train 12007', 'Coach C4', 'Seats 32, 33']);
+    expect(show({ mode: 'train', operator: 'Shatabdi', seat: 'S4 32, S5 10' })).toEqual(['', 'Train Shatabdi', 'Seats S4 32, S5 10']);
+    expect(show({ mode: 'flight', operator: 'Indigo 6E 5123', seat: 'Seat 14A', pnr: 'QX7R2K' })).toEqual(['Indigo', 'Flight 6E 5123', 'Seat 14A', 'PNR QX7R2K']);
+    expect(show({ mode: 'bus', operator: 'KSRTC 1204', seat: '14' })).toEqual(['', 'Bus KSRTC 1204', 'Seat 14']);
+    expect(show({ mode: 'other' })).toEqual(['']);
+  });
+
+  it('reads every seat, and the current one when it changed', () => {
+    const rows = (...status) => readTicket(`Train No: 12007\nPNR 4521873390\n${status.map((s, i) => `${i + 1}. NAME 34 M ${s}`).join('\n')}`);
+    expect(rows('CNF/S4/32/LOWER', 'CNF/S4/33/MIDDLE')).toMatchObject({ operator: '12007', seat: 'Coach S4, seat 32, 33' });
+    expect(rows('RAC/S4/7 CNF/S5/40')).toMatchObject({ seat: 'Coach S5, seat 40' });
+    expect(rows('CNF/S4/32', 'CNF/S5/10').seat).toBe('S4 32, S5 10');
+  });
+
+  it('reads the flight number', () => {
+    expect(readTicket('IndiGo boarding pass\nFlight No: 6E-5123\nGate 4').operator).toBe('Indigo 6E 5123');
+    expect(readTicket('Airline e-ticket\nFlight AI 502\nTerminal 2').operator).toBe('AI 502');
+    expect(readTicket('IndiGo flight details\nTerminal 1').operator).toBe('Indigo');
   });
 });
 

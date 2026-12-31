@@ -1273,37 +1273,37 @@ input[type='datetime-local'].input {
   border-top: 1px solid var(--border);
 }
 
-/* Every button that closes something is red: the crosses softly filled, the word Close outlined. */
+/* Every button that closes something is grey with a black cross or word; every Cancel is red. */
 button.icon-btn--close,
-button.close-x {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-button.icon-btn--close:hover:not(:disabled),
-button.close-x:hover {
-  background: color-mix(in srgb, var(--danger) 24%, var(--surface));
-  color: var(--danger);
-}
+button.close-x,
 .btn--close {
-  background: var(--surface);
-  border-color: var(--danger);
-  color: var(--danger);
+  background: var(--surface-sunken);
+  color: var(--text);
 }
-.btn--close:hover:not(:disabled) {
-  background: var(--danger-soft);
+:root[data-theme='dark'] :is(button.icon-btn--close, button.close-x, .btn--close) {
+  background: var(--border);
 }
-/* Messages have a dark strip in the light theme and a light one in the dark theme. */
-.toast__close {
-  color: #f2766d;
+:is(button.icon-btn--close, button.close-x, .btn--close):hover:not(:disabled) {
+  background: var(--border-strong);
+  color: var(--text);
+}
+button.btn--cancel {
+  background: #c4372f; /* in both themes: white reads well on it */
+  border-color: transparent;
+  color: #fff;
+}
+button.btn--cancel:hover:not(:disabled) {
+  background: #a82c25;
+  color: #fff;
+}
+/* The same on a message, whose strip is dark in one theme and light in the other. */
+.toast .toast__close {
+  background: #e5e9f0;
+  color: #182034;
   opacity: 1;
 }
-:root[data-theme='dark'] .toast__close {
-  color: #c4372f;
-}
-:is(.toast--error, .toast--warning) .toast__close,
-:root[data-theme='dark'] :is(.toast--error, .toast--warning) .toast__close {
-  background: #fff;
-  color: #c4372f;
+.toast .toast__close:hover {
+  background: #c3cad6;
 }
 .toast .toast__close svg {
   color: inherit;
