@@ -17,7 +17,7 @@ import { EmptyState, SectionBadge } from '../components/ui/misc';
 import { Segmented } from '../components/ui/Segmented';
 import { deleteTicket, fillInTickets, readTicketFile, restoreTicketWithReminder } from '../services/ticketService';
 import { TICKET_MODES, journeyDay, shortDay, ticketTitle, ticketsByMonth, travellersOf } from '../utils/tickets';
-import { cloudFiles } from '../sync/syncService';
+import { cloudFiles, getSyncState, subscribeSync } from '../sync/syncService';
 import { Select } from '../components/ui/Select';
 import { howFar, packed, sortTrips, tripDates, tripWhen } from '../utils/trips';
 import { format } from 'date-fns';
@@ -166,7 +166,16 @@ function Tickets({ openTrip }) {
   };
   // Tickets saved before Onedesk could read their train number, seat or PNR get them from their file.
   useEffect(() => {
-    fillInTickets(cloudFiles()).catch((err) => console.warn('Could not fill in the tickets', err));
+    // Again once signed in: a ticket added on another device has its file in the cloud.
+    let signedIn = null;
+    const fill = () => {
+      const now = !!getSyncState().user;
+      if (now === signedIn) return;
+      signedIn = now;
+      fillInTickets(cloudFiles()).catch((err) => console.warn('Could not fill in the tickets', err));
+    };
+    fill();
+    return subscribeSync(fill);
   }, []);
   const [dialog, setDialog] = useState(null); // { item } or { file, read }
   const [reading, setReading] = useState(false);

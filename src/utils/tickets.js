@@ -306,26 +306,52 @@ function numberAndName(t) {
   return { number, name };
 }
 
-const COACH_AND_SEAT = /^(?:coach|car)?\s*([A-Z]{1,3}\d{1,2})\s*[,/ -]\s*(?:seats?\s*)?(\d{1,3}[A-Z]?(?:\s*,\s*\d{1,3}[A-Z]?)*)$/i;
-const MODE_LABEL = { bus: 'Bus', train: 'Train', flight: 'Flight', other: 'With' };
+const BERTHS = { lb: 'Lower', lower: 'Lower', mb: 'Middle', middle: 'Middle', ub: 'Upper', upper: 'Upper', sl: 'Side lower', 'side lower': 'Side lower', su: 'Side upper', 'side upper': 'Side upper', ws: 'Window', window: 'Window', 'window side': 'Window' };
+const BERTH = /(^|[\s/(,-])(side\s*lower|side\s*upper|window\s*side|lower|middle|upper|window|lb|mb|ub|sl|su|ws)(?:\s*berth)?\)?\s*$/i;
+
+/** The places in a train ticket's seat, as [{ coach, seat, berth }]: "S2/27/UB", "C4, 32, 33", "Coach S4, seat 32". Null for anything else. */
+function trainSeats(text) {
+  const list = [];
+  let coach = '';
+  for (const part of text.split(',')) {
+    let v = part.trim();
+    const berth = BERTH.exec(v);
+    if (berth) v = v.slice(0, berth.index);
+    v = v.replace(/\b(?:coach|car|seats?|berth|no\.?)(?=[\s:.]|$)[\s:.]*/gi, '').replace(/^[\s/-]+|[\s/-]+$/g, '');
+    const name = berth ? BERTHS[berth[2].toLowerCase().replace(/\s+/g, ' ')] || '' : '';
+    if (!v && berth && list.length) {
+      list[list.length - 1].berth = name; // "S2, 27, Upper"
+      continue;
+    }
+    const m = /^(?:([A-Z]{1,3}\d{1,2})(?:[\s/-]+|$))?(\d{1,3}[A-Z]?)?$/i.exec(v);
+    if (!v || !m) return null;
+    if (m[1]) coach = m[1].toUpperCase();
+    if (m[2]) list.push({ coach, seat: m[2].toUpperCase(), berth: name });
+  }
+  return list.length ? list : null;
+}
 
 /**
- * What a ticket's row says under its route: `name` of the train or airline, and `facts`, the numbers looked up on the
- * way there, as [{ id, label, value }]. Without a number the name (a bus operator) stands among the facts.
+ * What a ticket's row shows besides its route and times: the `name` of a train or airline, the `number` of the train or flight (a bus operator's name, or
+ * just "Bus", without one) and the `place`, with `label` under it: "S2 · 27" and "Upper".
  */
 export function ticketFacts(t) {
   const { number, name } = numberAndName(t);
-  const seat = (t.seat || '').trim();
-  const split = t.mode === 'train' && COACH_AND_SEAT.exec(seat);
-  const seats = split ? split[2] : seat.replace(/^seats?\s*(?:no\.?)?\s*[:-]?\s*/i, '');
-  const facts = [
-    { id: 'number', label: MODE_LABEL[t.mode] || MODE_LABEL.other, value: number || name },
-    { id: 'coach', label: 'Coach', value: split ? split[1].toUpperCase() : '' },
-    { id: 'seat', label: seats.includes(',') ? 'Seats' : 'Seat', value: seats },
-    { id: 'pnr', label: t.mode === 'train' || t.mode === 'flight' ? 'PNR' : 'Booking', value: t.pnr || '' },
-  ].filter((f) => f.value);
-  return { name: number ? name : '', facts };
+  const text = (t.seat || '').trim();
+  const seats = t.mode === 'train' && text ? trainSeats(text) : null;
+  let place = text.replace(/^seats?\s*(?:no\.?)?\s*[:-]?\s*/i, '');
+  let label = place.includes(',') ? 'Seats' : 'Seat';
+  if (seats) {
+    const { coach } = seats[0];
+    const oneCoach = seats.every((s) => s.coach === coach);
+    place = oneCoach ? [coach, seats.map((s) => s.seat).join(', ')].filter(Boolean).join(' · ') : seats.map((s) => `${s.coach} ${s.seat}`).join(', ');
+    label = seats.length > 1 ? 'Seats' : seats[0].berth || 'Seat';
+  }
+  return { name: number ? name : '', number: number || name || TICKET_MODES.find((m) => m.value === t.mode)?.label || 'Ticket', place, label: place ? label : '' };
 }
+
+/** A station without its code: "Chennai Central (MAS)" is Chennai Central. */
+export const shortPlace = (s) => (s || '').replace(/\s*\([A-Z]{1,5}\)$/, '');
 
 const cleanOperator = (s) => {
   const v = s.split(/\s{2,}|\|/)[0].trim();

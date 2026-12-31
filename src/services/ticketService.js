@@ -128,7 +128,15 @@ const setFilled = (id) => globalThis.localStorage?.setItem(FILLED_KEY, [...new S
  * Reads the files of tickets saved without a train number, seat or PNR once more on this device and adds what they
  * lack; what was typed stays. A file that isn't here is asked of `store`. Returns how many tickets gained something.
  */
-export async function fillInTickets(store = null) {
+let filling = Promise.resolve();
+export function fillInTickets(store = null) {
+  // One at a time: asked again while reading (signed in meanwhile), it starts after.
+  const run = filling.catch(() => {}).then(() => fillIn(store));
+  filling = run;
+  return run;
+}
+
+async function fillIn(store) {
   const done = filled();
   const notes = await db.notes.filter((n) => n.kind === 'ticket' && !n.deletedAt && !done.includes(n.id) && lacksDetails(n.ticket)).toArray();
   let gained = 0;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detailsToAdd, findDates, hasAll, lacksDetails, readTicket, ticketFacts, ticketsByMonth, ticketTitle } from '../src/utils/tickets';
+import { detailsToAdd, findDates, hasAll, lacksDetails, readTicket, shortPlace, ticketFacts, ticketsByMonth, ticketTitle } from '../src/utils/tickets';
 
 const TRAIN = `Electronic Reservation Slip (ERS)
 Booked From
@@ -101,22 +101,34 @@ describe('filling in a saved ticket', () => {
 
 describe('the numbers under a ticket', () => {
   const show = (t) => {
-    const { name, facts } = ticketFacts(t);
-    return [name, ...facts.map((f) => `${f.label} ${f.value}`)];
+    const { number, place, label } = ticketFacts(t);
+    return [number, place, label];
   };
+  const train = (seat, operator = '12007') => show({ mode: 'train', operator, seat });
 
   it('shows them for tickets that were read', () => {
-    expect(show(readTicket(TRAIN))).toEqual(['Cheran Exp', 'Train 12673', 'Coach S4', 'Seat 32', 'PNR 4521873390']);
-    expect(show(readTicket(BUS))).toEqual(['', 'Bus Sample Travels', 'Seat L7', 'Booking TT8YZ12345']);
+    expect(show(readTicket(TRAIN))).toEqual(['12673', 'S4 · 32', 'Seat']);
+    expect(show(readTicket(BUS))).toEqual(['Sample Travels', 'L7', 'Seat']);
   });
 
   it('understands what is typed', () => {
-    expect(show({ mode: 'train', operator: '12007 Shatabdi Express', seat: 'C4, 32' })).toEqual(['Shatabdi Express', 'Train 12007', 'Coach C4', 'Seat 32']);
-    expect(show({ mode: 'train', operator: '12007', seat: 'c4 32, 33' })).toEqual(['', 'Train 12007', 'Coach C4', 'Seats 32, 33']);
-    expect(show({ mode: 'train', operator: 'Shatabdi', seat: 'S4 32, S5 10' })).toEqual(['', 'Train Shatabdi', 'Seats S4 32, S5 10']);
-    expect(show({ mode: 'flight', operator: 'Indigo 6E 5123', seat: 'Seat 14A', pnr: 'QX7R2K' })).toEqual(['Indigo', 'Flight 6E 5123', 'Seat 14A', 'PNR QX7R2K']);
-    expect(show({ mode: 'bus', operator: 'KSRTC 1204', seat: '14' })).toEqual(['', 'Bus KSRTC 1204', 'Seat 14']);
-    expect(show({ mode: 'other' })).toEqual(['']);
+    expect(train('S2/27/UB', '12007 Shatabdi Express')).toEqual(['12007', 'S2 · 27', 'Upper']);
+    expect(train('S1/17/lb')).toEqual(['12007', 'S1 · 17', 'Lower']);
+    expect(train('S2, 27, Side upper')).toEqual(['12007', 'S2 · 27', 'Side upper']);
+    expect(train('Coach B1, seat 7 (SL)')).toEqual(['12007', 'B1 · 7', 'Side lower']);
+    expect(train('c4 32, 33')).toEqual(['12007', 'C4 · 32, 33', 'Seats']);
+    expect(train('S2/27/UB, S2/28/MB')).toEqual(['12007', 'S2 · 27, 28', 'Seats']);
+    expect(train('S4 32, S5 10')).toEqual(['12007', 'S4 32, S5 10', 'Seats']);
+    expect(train('27')).toEqual(['12007', '27', 'Seat']);
+    expect(train('WL 12', 'Shatabdi')).toEqual(['Shatabdi', 'WL 12', 'Seat']);
+    expect(show({ mode: 'flight', operator: 'Indigo 6E 5123', seat: 'Seat 14A' })).toEqual(['6E 5123', '14A', 'Seat']);
+    expect(show({ mode: 'bus', operator: 'KSRTC 1204', seat: '14' })).toEqual(['KSRTC 1204', '14', 'Seat']);
+    expect(show({ mode: 'bus', seat: '51, 52' })).toEqual(['Bus', '51, 52', 'Seats']);
+    expect(show({ mode: 'other' })).toEqual(['Other', '', '']);
+  });
+
+  it('leaves the station code out of the row', () => {
+    expect([shortPlace('Chennai Central (MAS)'), shortPlace('Karur'), shortPlace('')]).toEqual(['Chennai Central', 'Karur', '']);
   });
 
   it('reads every seat, and the current one when it changed', () => {

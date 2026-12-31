@@ -128,34 +128,6 @@
   text-overflow: ellipsis;
 }
 
-/* Like the tear-off line of a printed ticket: train number, coach, seat and PNR, in line with the route. */
-.ticket-row__facts {
-  grid-column: 2 / -1;
-  display: flex;
-  gap: var(--space-5);
-  min-width: 0;
-  padding-top: var(--space-2);
-  border-top: 1px dashed var(--border-strong);
-}
-.ticket-fact {
-  flex: none;
-  display: grid;
-  max-width: 45%;
-  line-height: 1.35;
-}
-.ticket-fact__label {
-  color: var(--text-3);
-  font-size: var(--text-xs);
-}
-.ticket-fact__value {
-  overflow: hidden;
-  font-size: var(--text-base);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .ticket-row__when {
   flex: none;
   display: grid;
@@ -300,7 +272,7 @@
   .ticket-row__open {
     display: grid;
     grid-template-columns: 30px minmax(0, 1fr);
-    grid-template-areas: 'icon text' 'icon when' '. facts';
+    grid-template-areas: 'icon text' 'icon when';
     column-gap: var(--space-2);
     row-gap: 5px;
     align-items: center;
@@ -309,16 +281,6 @@
 
   .ticket-row__icon { grid-area: icon; }
   .ticket-row__text { grid-area: text; }
-
-  .ticket-row__facts {
-    grid-area: facts;
-    padding-top: 5px;
-  }
-  /* The list keeps to what you look for on the platform; the PNR is in the ticket. */
-  .ticket-fact.is-pnr,
-  .ticket-row__facts:not(:has(.ticket-fact:not(.is-pnr))) {
-    display: none;
-  }
 
   .ticket-row__icon {
     width: 30px;
@@ -590,4 +552,215 @@
 
 @media (max-width: 900px) {
   .trip-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* A ticket: its day on a calendar leaf in the colour of its kind, the train number as a tag, the seat at the end. */
+.is-pass {
+  --kind: #7066d6;
+  --kind-text: color-mix(in srgb, var(--kind) 72%, var(--text));
+  --kind-soft: color-mix(in srgb, var(--kind) 13%, var(--surface));
+}
+.ticket-row__open.is-pass {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: none;
+  gap: var(--space-4);
+}
+.is-pass.is-bus { --kind: #d85a30; }
+.is-pass.is-train { --kind: #3b7d18; }
+.is-pass.is-flight { --kind: #185fa5; }
+:root[data-theme='dark'] .is-pass {
+  --kind-text: color-mix(in srgb, var(--kind) 45%, #fff);
+  --kind-soft: color-mix(in srgb, var(--kind) 32%, var(--surface));
+}
+.ticket-date {
+  display: grid;
+  justify-items: center;
+  width: 52px;
+  padding: 5px 0 6px;
+  border-radius: 10px;
+  background: var(--kind-soft);
+  color: var(--kind-text);
+  font-size: var(--text-xs);
+  line-height: 1.25;
+}
+.ticket-date__month {
+  font-weight: 600;
+}
+.ticket-date__day {
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.is-pass .ticket-row__text {
+  grid-area: auto;
+  gap: 5px;
+}
+.ticket-row__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px var(--space-2);
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+.ticket-number {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 45%;
+  padding: 1px 8px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--kind-soft);
+  color: var(--kind-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ticket-number svg {
+  flex: none;
+}
+.is-pass .ticket-row__time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.ticket-row__time sup {
+  margin-left: 2px;
+  font-size: 0.6875rem;
+  line-height: 0;
+}
+.ticket-place {
+  display: grid;
+  justify-items: end;
+  max-width: 180px;
+  text-align: right;
+}
+.ticket-place__seat {
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.ticket-place__label {
+  color: var(--text-2);
+  font-size: var(--text-xs);
+}
+.ticket-row.is-past :is(.ticket-date, .ticket-number, .ticket-place) {
+  opacity: 0.65;
+}
+
+/* On a phone tickets fold like an accordion: a short line each, the rest under the open one. */
+.ticket-fold {
+  flex: 1;
+  min-width: 0;
+}
+.ticket-fold__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ticket-fold__head::-webkit-details-marker {
+  display: none;
+}
+.ticket-fold .ticket-date {
+  width: 40px;
+  padding: 4px 0 5px;
+}
+.ticket-fold .ticket-date__day {
+  font-size: var(--text-md);
+}
+.ticket-fold__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ticket-fold__route {
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ticket-fold[open] .ticket-fold__route {
+  white-space: normal;
+}
+.ticket-fold__route svg {
+  display: inline-block;
+  vertical-align: -1px;
+  color: var(--text-3);
+}
+.ticket-fold__sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ticket-fold__sub :is(svg, b) {
+  color: var(--kind-text);
+}
+.ticket-fold__sub svg {
+  flex: none;
+}
+.ticket-fold__sub b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ticket-fold__seat {
+  max-width: 84px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ticket-fold__chev {
+  color: var(--text-3);
+  transition: transform 0.18s ease;
+}
+.ticket-fold[open] .ticket-fold__chev {
+  transform: rotate(180deg);
+}
+.ticket-fold__body {
+  display: grid;
+  gap: var(--space-3);
+  padding: 2px 4px var(--space-3) 54px;
+}
+.ticket-fold__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+.ticket-fold__facts dt {
+  color: var(--text-2);
+  font-size: var(--text-xs);
+}
+.ticket-fold__facts dd {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ticket-fold__do {
+  display: flex;
+  gap: var(--space-2);
+}
+.ticket-row.is-past .ticket-fold__head {
+  opacity: 0.7;
+}
+.is-fold:is(.is-today, .is-tomorrow) {
+  padding-left: 4px;
 }

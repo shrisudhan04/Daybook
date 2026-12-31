@@ -46,7 +46,7 @@ export const TICKETS = [
     platforms: ['desktop', 'phone'],
     updated: '2026-12-31',
     keywords: ['seat number', 'train number', 'coach', 'pnr', 'traveller filter', 'sort tickets', 'trips timeline', 'past trips'],
-    purpose: ['Tickets are grouped by month of travel. Past trips are dimmed. The **Trips** panel lists them in date order with "today", "tomorrow" or "in 3 days".', 'Under each ticket are its train or flight number, coach and seat, and the PNR on a computer. For several passengers every seat is listed.'],
+    purpose: ['Tickets are grouped by month of travel. Past trips are dimmed. The **Trips** panel lists them in date order with "today", "tomorrow" or "in 3 days".', 'Each ticket shows its day, the route, the train or flight number with the times, and the coach and seat at the end with the berth under it. "+1" after a time means it arrives the next day. The PNR is in the ticket itself: choose the pencil.', 'On a phone each ticket is one short line. Tap it to unfold its train, seat, times, PNR and travellers, with [[Open ticket]] and [[Edit]]; tap another and the first folds away. The trip of today or tomorrow starts open.'],
     steps: {
       all: [
         'Choose **All**, **Bus**, **Train** (and **Flight** or **Other** once used) to show one kind.',
